@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this Lean 4 formalization, parameter certificates, or manuscript, please cite it as below."
+title: "Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based Post-Quantum Signatures for Bitcoin BIP-360"
+type: software
+version: "1.0.0"
+date-released: "2026-12-17"
+license: "MIT"
+authors:
+  - family-names: "Bešević"
+    given-names: "Ivan"
+    orcid: "https://orcid.org/0009-0004-4124-1465"
+    email: "b.ivan.fr@gmail.com"
+    affiliation: "Independent Researcher"
+keywords:
+  - "post-quantum cryptography"
+  - "Bitcoin"
+  - "BIP-360"
+  - "P2MR"
+  - "WOTS+C"
+  - "FORS+C"
+  - "SLH-DSA"
+  - "Lean 4"
+  - "formal verification"

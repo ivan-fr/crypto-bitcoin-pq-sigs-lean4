@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
+Exact int/Fraction Cryptographic Verifier, and LaTeX Table Consistency Checker.
+
+Design invariant (verified by --ast-zero-float):
+  - ZERO floating-point literals
+  - ZERO true-division (/) operators (uses // and fractions.Fraction exclusively)
+  - ZERO float() calls or math module imports
+"""
+
+import argparse
+import ast
+import hashlib
+import json
+import re
+import sys
+from fractions import Fraction
+from pathlib import Path
+
+
+def assert_ast_zero_float(script_path: Path) -> None:
+    """Parse this verifier with Python's AST and reject any float literal, `/` op, or float call."""
+    tree = ast.parse(script_path.read_text(encoding="utf-8"), filename=str(script_path))
+    float_literals: list[int] = []
+    true_div_ops: list[int] = []
+    float_calls: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, float):
+            float_literals.append(node.lineno)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            true_div_ops.append(node.lineno)
+        elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Div):
+            true_div_ops.append(node.lineno)
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "float":
+                float_calls.append(node.lineno)
+            elif isinstance(node.func, ast.Attribute) and node.func.attr in ("float", "log2", "exp"):
+                float_calls.append(node.lineno)
+    if float_literals or true_div_ops or float_calls:
+        raise AssertionError(
+            f"Zero-float AST audit FAILED: float_literals={float_literals}, "
+            f"true_div_ops={true_div_ops}, float_calls={float_calls}"
+        )
+
+
+def verify_sha256_manifest(repo_dir: Path) -> int:
+    data_dir = repo_dir.joinpath("data")
+    manifest = data_dir.joinpath("SHA256SUMS")
+    if not manifest.exists():
+        raise AssertionError("Missing data/SHA256SUMS")
+    lines = [ln.strip() for ln in manifest.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if len(lines) != 4:
+        raise AssertionError(f"Expected 4 entries in data/SHA256SUMS, got {len(lines)}")
+    for ln in lines:
+        parts = ln.split()
+        if len(parts) != 2:
+            raise AssertionError(f"Malformed SHA256SUMS line: {ln}")
+        expected_hex, filename = parts
+        target = data_dir.joinpath(filename)
+        if not target.exists():
+            raise AssertionError(f"Missing manifest target: {filename}")
+        actual_hex = hashlib.sha256(target.read_bytes()).hexdigest()
+        if actual_hex != expected_hex:
+            raise AssertionError(f"SHA-256 mismatch for {filename}: {actual_hex} != {expected_hex}")
+    return len(lines)
+
+
+def dp_count_hybrid(w1: int, l1: int, w2: int, l2: int, target_sum: int) -> int:
+    dp = [1]
+    for w, cnt in ((w1, l1), (w2, l2)):
+        for _ in range(cnt):
+            new_len = min(len(dp) + w - 1, target_sum + 1)
+            ndp = [0] * new_len
+            running = 0
+            for s in range(new_len):
+                if s < len(dp):
+                    running += dp[s]
+                if s >= w and (s - w) < len(dp):
+                    running -= dp[s - w]
+                ndp[s] = running
+            dp = ndp
+    return dp[target_sum] if target_sum < len(dp) else 0
+
+
+def ceil_div(num: int, den: int) -> int:
+    return (num + den - 1) // den
+
+
+def dyadic_pow2_upper(num: int, den: int, s: int, prec_bits: int) -> int:
+    cur = ceil_div(num << prec_bits, den)
+    two_b = 1 << prec_bits
+    for _ in range(s):
+        cur = (cur * cur + two_b - 1) >> prec_bits
+    return cur
+
+
+def dyadic_pow_upper_scaled(base: int, k: int, prec_bits: int) -> int:
+    two_b = 1 << prec_bits
+    acc = two_b
+    for _ in range(k):
+        acc = (acc * base + two_b - 1) >> prec_bits
+    return acc
+
+
+def verify_fors_c_exact_fraction(q_log2: int, h: int, k: int, a: int, b_fc: int,
+                                 target_bits: int, r_cut: int) -> bool:
+    prec_bits = target_bits + 64
+    two_b = 1 << prec_bits
+    if h == 0:
+        two_a = 1 << a
+        cur = ((two_a - 1) << prec_bits) // two_a
+        for _ in range(q_log2):
+            cur = (cur * cur) >> prec_bits
+        leaf_ub = two_b - cur
+        f_ub = dyadic_pow_upper_scaled(leaf_ub, k, prec_bits)
+        return Fraction(f_ub, 1 << (prec_bits + b_fc)) <= Fraction(1, 1 << target_bits)
+    if q_log2 == 0:
+        return (b_fc + h + a * k) >= target_bits
+
+    q = 1 << q_log2
+    denom_step = (1 << h) - 1
+    u0_num = dyadic_pow2_upper(denom_step, 1 << h, q_log2, prec_bits)
+    two_a = 1 << a
+    one_m_2a_fl = ((two_a - 1) << prec_bits) // two_a
+
+    t_r = Fraction(u0_num, two_b)
+    pow_lb = two_b
+    total = Fraction(0, 1)
+    r_steps = min(q, r_cut)
+    for r in range(1, r_steps + 1):
+        t_r = t_r * Fraction(q - r + 1, r * denom_step)
+        pow_lb = (pow_lb * one_m_2a_fl) >> prec_bits
+        leaf_ub = two_b - pow_lb
+        f_ub = Fraction(dyadic_pow_upper_scaled(leaf_ub, k, prec_bits), two_b)
+        total += t_r * f_ub
+
+    if r_steps == q:
+        ub = total * Fraction(1, 1 << b_fc)
+        return ub <= Fraction(1, 1 << target_bits)
+
+    if 2 * (q - r_steps) > (r_steps + 1) * denom_step:
+        raise AssertionError("Geometric tail ratio exceeds 1/2")
+    next_t = t_r * Fraction(q - r_steps, (r_steps + 1) * denom_step)
+    ub = (total + 2 * next_t) * Fraction(1, 1 << b_fc)
+    return ub <= Fraction(1, 1 << target_bits)
+
+
+def verify_wotsc_json_and_lean(repo_dir: Path) -> tuple[int, int]:
+    wdata = json.loads(repo_dir.joinpath("data", "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
+    counts = wdata["pareto_dominance_counts"]
+    if counts["bits_128"] + counts["bits_160"] + counts["bits_192"] + counts["bits_256"] != counts["total"]:
+        raise AssertionError("Pareto dominance counts do not sum to total")
+    if counts["total"] != 783:
+        raise AssertionError(f"Expected 783 total dominance points, got {counts['total']}")
+
+    all_recs = list(wdata["flagship_records"])
+    for pair in wdata["hybrid_dominance_pairs"]:
+        u = pair["uniform"]
+        h = pair["hybrid"]
+        if u["sig_bytes_no_r"] > pair["sig_bytes_cap"] or h["sig_bytes_no_r"] != pair["sig_bytes_cap"]:
+            raise AssertionError(f"Byte cap violation in dominance pair {pair['id']}")
+        if u["total_verif_sha256"] - h["total_verif_sha256"] != pair["verif_savings_ops"]:
+            raise AssertionError(f"Savings mismatch in dominance pair {pair['id']}")
+        if pair["verif_savings_ops"] <= 0:
+            raise AssertionError(f"Non-positive savings in {pair['id']}")
+        all_recs.append(u)
+        all_recs.append(h)
+
+    for rec in all_recs:
+        w1, l1, w2, l2 = rec["w1"], rec["l1"], rec["w2"], rec["l2"]
+        bz, s_target, ctr = rec["b_z"], rec["target_sum"], rec["ctr_bytes"]
+        n_b, sec, g_log2 = rec["n_bytes"], rec["security_bits"], rec["grind_budget_log2"]
+        w_prod = (w1 ** l1) * (w2 ** l2)
+        m_full = w_prod << bz
+        max_sum = l1 * (w1 - 1) + l2 * (w2 - 1)
+        verif_chain = max_sum - s_target
+        n_valid = dp_count_hybrid(w1, l1, w2, l2, s_target)
+        if str(w_prod) != rec["w_prod"] or str(m_full) != rec["m_full"] or str(n_valid) != rec["n_valid"]:
+            raise AssertionError(f"Exact BigInt DP mismatch in {rec['id']}")
+        if rec["max_sum"] != max_sum or rec["verif_chain_hashes"] != verif_chain:
+            raise AssertionError(f"Verify ops mismatch in {rec['id']}")
+        if rec["total_verif_sha256"] != verif_chain + 2:
+            raise AssertionError(f"Total verify SHA-256 mismatch in {rec['id']}")
+        if rec["sig_bytes_no_r"] != (l1 + l2) * n_b + ctr:
+            raise AssertionError(f"sig_bytes_no_r mismatch in {rec['id']}")
+        if m_full < (1 << sec):
+            raise AssertionError(f"Domain security failed for {rec['id']}")
+        if rec["model"] == "strict_antichain" and (bz != 0 or n_valid < (1 << sec)):
+            raise AssertionError(f"Strict antichain condition failed for {rec['id']}")
+        if m_full > (1 << g_log2) * n_valid:
+            raise AssertionError(f"Grinding bound failed for {rec['id']}")
+        g_frac = Fraction(m_full, n_valid)
+        if str(g_frac.numerator) != rec["grind_ratio_num"] or str(g_frac.denominator) != rec["grind_ratio_den"]:
+            raise AssertionError(f"Exact grinding Fraction mismatch in {rec['id']}")
+
+    # Sync check against Lean WotsCExactDP.lean
+    lean_src = repo_dir.joinpath("BtcPQSigs", "WotsCExactDP.lean").read_text(encoding="utf-8")
+    lean_tuples = set()
+    for m in re.finditer(
+        r"def\s+(?:rec_\w+|dom_\w+)\s*:\s*WotsCRecord\s*:=\s*⟨(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)⟩",
+        lean_src,
+    ):
+        lean_tuples.add(tuple(int(x) for x in m.groups()))
+    json_tuples = {
+        (r["n_bytes"], r["security_bits"], r["w1"], r["l1"], r["w2"], r["l2"],
+         r["b_z"], r["target_sum"], r["ctr_bytes"], r["grind_budget_log2"])
+        for r in all_recs
+    }
+    missing = lean_tuples - json_tuples
+    if missing:
+        raise AssertionError(f"Lean WotsCRecord tuples missing from JSON: {missing}")
+    return len(all_recs), len(lean_tuples)
+
+
+def verify_slh_json_and_lean(repo_dir: Path) -> tuple[int, int]:
+    sdata = json.loads(repo_dir.joinpath("data", "slhdsa_c_stateless_records.json").read_text(encoding="utf-8"))
+    for p in sdata["stateless_profiles"]:
+        n, h, d, k, a, b_fc = p["n_bytes"], p["h"], p["d"], p["k_active"], p["a"], p["b_fc"]
+        wl, ctr = p["wots_l"], p["wots_ctr_bytes"]
+        calc_sig = (n + k * (a + 1) * n) if d == 0 else (n + k * (a + 1) * n + h * n + d * (wl * n + ctr))
+        if calc_sig != p["sig_bytes"] or sum(p["layer_heights"]) != h or len(p["layer_heights"]) != d:
+            raise AssertionError(f"SLH-DSA-C byte/layer mismatch in {p['id']}")
+        if not verify_fors_c_exact_fraction(p["q_max_log2"], h, k, a, b_fc, p["security_target_bits"], p["r_cutoff"]):
+            raise AssertionError(f"Exact Fraction FORS+C bound failed for {p['id']}")
+
+    for fp in sdata["nist_fips205_baselines"]:
+        n, h, d, k, a, wl = fp["n_bytes"], fp["h"], fp["d"], fp["k_active"], fp["a"], fp["wots_l"]
+        calc_sig = n * (1 + k * (a + 1) + h + d * wl)
+        if calc_sig != fp["sig_bytes"]:
+            raise AssertionError(f"FIPS 205 byte mismatch in {fp['name']}")
+        if not verify_fors_c_exact_fraction(fp["q_max_log2"], h, k, a, fp["b_fc"], fp["security_target_bits"], fp["r_cutoff"]):
+            raise AssertionError(f"FIPS 205 exact Fraction bound failed in {fp['name']}")
+
+    # Sync check against Lean ForsCRationalBound.lean
+    lean_src = repo_dir.joinpath("BtcPQSigs", "ForsCRationalBound.lean").read_text(encoding="utf-8")
+    lean_slh = set()
+    for m in re.finditer(
+        r"slhDsaCSigBytes\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*(\d+)",
+        lean_src,
+    ):
+        lean_slh.add(tuple(int(x) for x in m.groups()))
+    json_slh = {
+        (p["n_bytes"], p["h"], p["d"], p["k_active"], p["a"], p["wots_l"], p["wots_ctr_bytes"], p["sig_bytes"])
+        for p in sdata["stateless_profiles"]
+    }
+    missing = lean_slh - json_slh
+    if missing:
+        raise AssertionError(f"Lean SLH-DSA-C profiles missing from JSON: {missing}")
+    return len(sdata["stateless_profiles"]), len(sdata["nist_fips205_baselines"])
+
+
+def compact_size_len(n: int) -> int:
+    if n < 253:
+        return 1
+    if n <= 0xFFFF:
+        return 3
+    if n <= 0xFFFFFFFF:
+        return 5
+    return 9
+
+
+def script_push_overhead(length: int) -> int:
+    if length <= 75:
+        return 1
+    if length <= 255:
+        return 2
+    return 3
+
+
+def verify_bip360_json(repo_dir: Path) -> int:
+    edata = json.loads(repo_dir.joinpath("data", "bip360_economics.json").read_text(encoding="utf-8"))
+    p2tr_tx = 4000000 // 616
+    for r in edata["schemes"]:
+        sig_b, pk_b, nw = r["sig_bytes"], r["pk_bytes"], r["non_witness_bytes"]
+        if nw != 137:
+            raise AssertionError(f"Unexpected non_witness_bytes in {r['label']}")
+        if not r["quantum_safe"]:
+            wit0, wit1 = 68, 68
+        else:
+            leaf_len = script_push_overhead(pk_b) + pk_b + 1
+            wit0 = 2 + 1 + compact_size_len(sig_b) + sig_b + compact_size_len(leaf_len) + leaf_len + 2
+            wit1 = 2 + 1 + compact_size_len(sig_b) + sig_b + compact_size_len(leaf_len) + leaf_len + 34
+        wu0 = 4 * nw + wit0
+        wu1 = 4 * nw + wit1
+        vb0 = (wu0 + 3) // 4
+        vb1 = (wu1 + 3) // 4
+        tx0 = 4000000 // wu0
+        tx1 = 4000000 // wu1
+        if (wit0, wu0, vb0, tx0) != (r["witness_bytes_m0"], r["weight_wu_m0"], r["vbytes_m0"], r["tx_per_block_m0"]):
+            raise AssertionError(f"BIP-360 m=0 mismatch in {r['label']}")
+        if (wit1, wu1, vb1, tx1) != (r["witness_bytes_m1"], r["weight_wu_m1"], r["vbytes_m1"], r["tx_per_block_m1"]):
+            raise AssertionError(f"BIP-360 m=1 mismatch in {r['label']}")
+        bps0 = (tx0 * 10000 + p2tr_tx // 2) // p2tr_tx
+        bps1 = (tx1 * 10000 + p2tr_tx // 2) // p2tr_tx
+        if bps0 != r["ratio_vs_p2tr_bps_m0"] or bps1 != r["ratio_vs_p2tr_bps_m1"]:
+            raise AssertionError(f"BIP-360 ratio bps mismatch in {r['label']}")
+    return len(edata["schemes"])
+
+
+def verify_p2mr_vectors(repo_dir: Path) -> int:
+    vdata = json.loads(repo_dir.joinpath("data", "p2mr_test_vectors.json").read_text(encoding="utf-8"))
+    for cv in vdata["fips180_4_cavp_vectors"]:
+        got = hashlib.sha256((cv["message"] * cv["repeat"]).encode("ascii")).hexdigest()
+        if got != cv["sha256_hex"]:
+            raise AssertionError(f"CAVP vector mismatch: {cv['name']}")
+
+    def tagged_hash(tag: bytes, msg: bytes) -> bytes:
+        th = hashlib.sha256(tag).digest()
+        return hashlib.sha256(th + th + msg).digest()
+
+    for vec in vdata["p2mr_signed_vectors"]:
+        n = vec["n_bytes"]
+        radices = vec["radices"]
+        bz = vec["b_z"]
+        target_sum = vec["target_sum"]
+        pk_seed = bytes.fromhex(vec["pk_seed_hex"])
+        pk_root = bytes.fromhex(vec["pk_root_hex"])
+        sighash = bytes.fromhex(vec["sighash_hex"])
+        ctr = vec["ctr"]
+        chains = [bytes.fromhex(c) for c in vec["chains_hex"]]
+        if len(chains) != len(radices):
+            raise AssertionError(f"Chain length mismatch in {vec['name']}")
+
+        digest = hashlib.sha256(b"WOTSC_MSG" + pk_seed + sighash + ctr.to_bytes(4, "big")).digest()[:n]
+        val = int.from_bytes(digest, "big")
+        if bz > 0 and (val >> (8 * n - bz)) != 0:
+            raise AssertionError(f"Leading zero bits failed in {vec['name']}")
+        digits = []
+        for w in radices:
+            digits.append(val % w)
+            val //= w
+        if val != 0 or sum(digits) != target_sum or digits != vec["digits"]:
+            raise AssertionError(f"Digest decode mismatch in {vec['name']}")
+
+        tips = []
+        for i, (w, d) in enumerate(zip(radices, digits)):
+            x = chains[i]
+            for step in range(d, w - 1):
+                x = hashlib.sha256(
+                    b"WOTSC_F" + pk_seed + i.to_bytes(2, "big") + step.to_bytes(2, "big") + x
+                ).digest()[:n]
+            tips.append(x)
+        comp_root = hashlib.sha256(b"WOTSC_PK" + pk_seed + b"".join(tips)).digest()[:n]
+        if comp_root != pk_root:
+            raise AssertionError(f"WOTS+C PK root mismatch in {vec['name']}")
+
+        leaf0 = bytes.fromhex(vec["leaf0_script_hex"])
+        cb = bytes.fromhex(vec["control_block_hex"])
+        expected_p2mr = bytes.fromhex(vec["p2mr_root_hex"])
+        h0 = tagged_hash(b"P2MRLeaf", bytes([cb[0] & 0xFE, len(leaf0)]) + leaf0)
+        sib = cb[1:33]
+        p2mr_root = tagged_hash(b"P2MRBranch", (h0 + sib) if h0 <= sib else (sib + h0))
+        if p2mr_root != expected_p2mr:
+            raise AssertionError(f"P2MR root mismatch in {vec['name']}")
+    return len(vdata["p2mr_signed_vectors"])
+
+
+def check_paper_sync(repo_dir: Path) -> int:
+    """Row-by-row check that key numerical values in paper/Bitcoin_PQ_Sigs_Lean4.tex match verified JSON."""
+    tex_path = repo_dir.joinpath("paper", "Bitcoin_PQ_Sigs_Lean4.tex")
+    if not tex_path.exists():
+        raise AssertionError("Missing paper/Bitcoin_PQ_Sigs_Lean4.tex")
+    tex = tex_path.read_text(encoding="utf-8")
+
+    wdata = json.loads(repo_dir.joinpath("data", "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
+    sdata = json.loads(repo_dir.joinpath("data", "slhdsa_c_stateless_records.json").read_text(encoding="utf-8"))
+    edata = json.loads(repo_dir.joinpath("data", "bip360_economics.json").read_text(encoding="utf-8"))
+
+    # Normalize commas (plain or LaTeX {,}) inside numbers for robust matching
+    tex_nocomma = re.sub(r"(\d)(?:,|\{,\})(\d{3})", r"\1\2", tex)
+    checks = 0
+
+    # Check dominance count 783
+    if "783" not in tex_nocomma:
+        raise AssertionError("Paper missing exact total hybrid dominance count 783")
+    checks += 1
+
+    # Check all 6 hybrid dominance rows (cap bytes, uniform verif, hybrid verif)
+    for pair in wdata["hybrid_dominance_pairs"]:
+        cap = str(pair["sig_bytes_cap"])
+        uv = str(pair["uniform"]["total_verif_sha256"])
+        hv = str(pair["hybrid"]["total_verif_sha256"])
+        pat = re.compile(rf"\b{cap}\b[^\n]*\b{uv}\b[^\n]*\b{hv}\b")
+        if not pat.search(tex_nocomma):
+            raise AssertionError(f"Paper missing hybrid dominance row ({cap} B, {uv} -> {hv})")
+        checks += 1
+
+    # Check flagship stateless SLH-DSA-C byte sizes appear on their regime rows
+    key_slh = [
+        ("4912", "4204"), ("3727", "3280"), ("3352", "3036"), ("3260", "2924"), ("2822", "2568"),
+        ("11016", "9450"), ("6630", "6078"), ("19963", "16786"), ("12105", "11046"),
+    ]
+    slh_bytes_set = {str(p["sig_bytes"]) for p in sdata["stateless_profiles"]}
+    for comp_b, ult_b in key_slh:
+        if comp_b not in slh_bytes_set or ult_b not in slh_bytes_set:
+            raise AssertionError(f"JSON missing expected SLH-DSA-C pair ({comp_b}, {ult_b})")
+        pat = re.compile(rf"\b{comp_b}\b[^\n]*\b{ult_b}\b")
+        if not pat.search(tex_nocomma):
+            raise AssertionError(f"Paper missing SLH-DSA-C table row ({comp_b} B / {ult_b} B)")
+        checks += 1
+
+    # Check flagship BIP-360 economics rows (sig_bytes, vbytes_m0, tx_per_block_m0)
+    key_econ_sigs = {64, 7856, 6304, 4912, 4204, 2420, 3352, 2822, 2568, 666, 325, 212, 196}
+    for r in edata["schemes"]:
+        if r["sig_bytes"] in key_econ_sigs:
+            sb = str(r["sig_bytes"])
+            vb = str(r["vbytes_m0"])
+            tx = str(r["tx_per_block_m0"])
+            pat = re.compile(rf"\b{sb}\b[^\n]*\b{vb}\b[^\n]*\b{tx}\b")
+            if not pat.search(tex_nocomma):
+                raise AssertionError(f"Paper missing BIP-360 table row (sig={sb}, vB={vb}, tx/blk={tx})")
+            checks += 1
+
+    return checks
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4")
+    parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
+    parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
+    parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
+    args = parser.parse_args()
+
+    if args.ast_zero_float:
+        assert_ast_zero_float(Path(__file__).resolve())
+        print("[PASS] Chain 4-AST: Strictly zero-float AST audit passed (0 float literals, 0 `/` ops, 0 float calls).")
+
+    n_sha = verify_sha256_manifest(args.repo_dir)
+    print(f"[PASS] Chain 4A: All {n_sha}/{n_sha} data/SHA256SUMS entries verified.")
+
+    n_wots, n_lean_wots = verify_wotsc_json_and_lean(args.repo_dir)
+    print(f"[PASS] Chain 4B: Verified {n_wots} exact WOTS+C DP records & {n_lean_wots} Lean sync tuples.")
+
+    n_slh, n_fips = verify_slh_json_and_lean(args.repo_dir)
+    print(f"[PASS] Chain 4C: Verified {n_slh} stateless BTC-SLH-DSA-C + {n_fips} FIPS 205 bounds in exact Fraction.")
+
+    n_econ = verify_bip360_json(args.repo_dir)
+    print(f"[PASS] Chain 4D: Verified all {n_econ}/{n_econ} BIP-141/BIP-360 economics rows.")
+
+    n_vec = verify_p2mr_vectors(args.repo_dir)
+    print(f"[PASS] Chain 4E: Verified 5/5 NIST CAVP SHA-256 + {n_vec}/{n_vec} live P2MR signed vectors.")
+
+    if args.check_paper:
+        n_paper = check_paper_sync(args.repo_dir)
+        print(f"[PASS] Chain 4F: Verified {n_paper}/{n_paper} paper LaTeX table rows against JSON certificates.")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

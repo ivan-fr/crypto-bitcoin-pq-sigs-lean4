@@ -1,0 +1,6 @@
+name = "BtcPQSigs"
+version = "1.0.0"
+defaultTargets = ["BtcPQSigs"]
+
+[[lean_lib]]
+name = "BtcPQSigs"

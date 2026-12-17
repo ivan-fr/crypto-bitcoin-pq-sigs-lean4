@@ -1,0 +1,148 @@
+name: Pure-Kernel 4-Chain Zero-Float Verification & AMS Paper Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lean4-pure-kernel:
+    name: "Chain 1 — Pure-Kernel Lean 4.37.0 Build, Token Scan & Axiom Audit"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan & Lean 4.37.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+
+      - name: Build BtcPQSigs (zero Mathlib, zero warnings)
+        run: |
+          lake build 2>&1 | tee /tmp/lake_build.log
+          if grep -E "(^| )warning:" /tmp/lake_build.log; then
+            echo "ERROR: Lean compiler warnings detected!"
+            exit 1
+          fi
+
+      - name: Scan Lean sources for forbidden tokens (with nested comment stripping)
+        run: |
+          python3 - << 'EOF'
+          import re
+          from pathlib import Path
+
+          def strip_lean_comments(src: str) -> str:
+              out = []
+              i, n = 0, len(src)
+              depth = 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  else:
+                      if depth == 0:
+                          out.append(src[i])
+                      i += 1
+              return "".join(out)
+
+          forbidden = [
+              r"\bsorry\b", r"\bsorryAx\b", r"\badmit\b", r"\baxiom\b",
+              r"\bnative_decide\b", r"\bbv_decide\b", r"\bunsafe\b",
+              r"\bimplemented_by\b", r"\bmaxHeartbeats\b", r"\bmaxRecDepth\b",
+          ]
+          lean_files = sorted(Path("BtcPQSigs").rglob("*.lean")) + [Path("BtcPQSigs.lean")]
+          hits = []
+          for p in lean_files:
+              clean = strip_lean_comments(p.read_text(encoding="utf-8"))
+              # Ignore `#print axioms` command in Audit.lean
+              clean = re.sub(r"#print\s+axioms\b", "", clean)
+              for pat in forbidden:
+                  if re.search(pat, clean):
+                      hits.append((str(p), pat))
+          assert not hits, f"Forbidden Lean tokens detected: {hits}"
+          print(f"[PASS] Forbidden-token scan clean across {len(lean_files)} Lean files.")
+          EOF
+
+      - name: Multi-line pure-kernel axiom audit (105 theorems)
+        run: |
+          lake env lean BtcPQSigs/Audit.lean > /tmp/audit_axioms.txt 2>&1
+          cat /tmp/audit_axioms.txt
+          python3 - << 'EOF'
+          import re
+          text = open("/tmp/audit_axioms.txt", encoding="utf-8").read()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          entries = re.findall(
+              r"'([^']+)'\s+(?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",
+              text,
+              re.S,
+          )
+          assert len(entries) == 105, f"Expected 105 audited theorems, found {len(entries)}"
+          bad = []
+          for name, ax_str in entries:
+              axs = [a.strip() for a in ax_str.split(",") if a.strip()] if ax_str else []
+              extra = [a for a in axs if a not in allowed]
+              if extra:
+                  bad.append((name, extra))
+          assert not bad, f"Non-standard axioms found: {bad}"
+          print(f"[PASS] Multi-line axiom audit passed for all {len(entries)}/105 theorems.")
+          EOF
+
+  c99-verifier:
+    name: "Chain 2 — Strict C99 (-Werror) FIPS 180-4 / WOTS+C / BIP-360 & 8-Case Tamper Suite"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run strict C99 verifier
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Werror c99/verify_btc_pq_sigs.c -o c99/verify_btc_pq_sigs
+          ./c99/verify_btc_pq_sigs
+
+  julia-verifier:
+    name: "Chain 3 — Pure-Stdlib Julia Exact BigInt/Rational Direct-Lean Verifier"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.10"
+      - name: Run pure-stdlib Julia direct-Lean verifier
+        run: julia julia/verify_btc_pq_lean.jl
+
+  python-zero-float:
+    name: "Chain 4 — Strictly Zero-Float Python Sync, AST Audit, SHA-256, --check-paper & 8-Case Tamper"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run zero-float verifier (--ast-zero-float --check-paper)
+        run: python3 python/verify_btc_pq_json.py --ast-zero-float --check-paper
+      - name: Run 8-case adversarial negative tamper suite
+        run: python3 python/test_python_negative.py
+
+  latex-paper:
+    name: "Chain 5 — Publication-Grade AMS LaTeX Paper Build"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile AMS LaTeX paper (pdflatex)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: Bitcoin_PQ_Sigs_Lean4.tex
+          working_directory: paper
+          compiler: pdflatex
+          args: -interaction=nonstopmode -halt-on-error
+      - name: Verify compiled PDF exists and is non-empty
+        run: |
+          test -s paper/Bitcoin_PQ_Sigs_Lean4.pdf
+          ls -lh paper/Bitcoin_PQ_Sigs_Lean4.pdf
