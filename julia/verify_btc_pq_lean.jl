@@ -1,13 +1,13 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.1.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.2.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
-     - BtcPQSigs/WotsCExactDP.lean (27 WotsCRecord defs under exact XOF domain)
+     - BtcPQSigs/WotsCExactDP.lean (29 WotsCRecord defs under exact XOF domain)
      - BtcPQSigs/ForsCRationalBound.lean (4 FIPS 205 + 22 BTC-SLH-DSA-C theorems)
      - BtcPQSigs/Bip360Economics.lean (14 p2mrWeight defs incl. SHRINCS BIP-363)
-2. Cross-checks EVERY parsed Lean record AND EVERY SINGLE ONE of the 1,434 hybrid-dominance
+2. Cross-checks EVERY parsed Lean record AND EVERY SINGLE ONE of the 1,439 hybrid-dominance
    Pareto points in data/wotsc_hybrid_pareto_certified.json under the exact XOF verifier
    domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
 3. Independently verifies official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch
@@ -166,14 +166,14 @@ function p2mr_weight_wu(sig_bytes::Int, pk_bytes::Int, m::Int)::Int
 end
 
 # ------------------------------------------------------------------------------
-# 2. Direct Lean Source Parsing & Exact Verification (WOTS+C + 1,434 Pareto Points)
+# 2. Direct Lean Source Parsing & Exact Verification (WOTS+C + 1,439 Pareto Points)
 # ------------------------------------------------------------------------------
 
 function verify_lean_wotsc_and_pareto()
     src = read("BtcPQSigs/WotsCExactDP.lean", String)
     pat = r"def\s+(rec_\w+|dom_\w+)\s*:\s*WotsCRecord\s*:=\s*⟨(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)⟩"
     records = collect(eachmatch(pat, src))
-    @assert length(records) == 27 "Expected 27 WotsCRecord defs in Lean, got $(length(records))"
+    @assert length(records) == 29 "Expected 29 WotsCRecord defs in Lean, got $(length(records))"
 
     for m in records
         name = m.captures[1]
@@ -192,16 +192,20 @@ function verify_lean_wotsc_and_pareto()
         end
     end
 
-    # Cross-check ALL 1,434 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json!
+    # Cross-check ALL 1,439 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json!
     pjson = read("data/wotsc_hybrid_pareto_certified.json", String)
     ppat = r"\{\"security_bits\":(\d+),\"n_bytes\":(\d+),\"grind_budget_log2\":(\d+),\"hybrid\":\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\},\"dominance_type\":\"([^\"]+)\",\"best_uniform\":(null|\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\}),\"verif_savings_ops\":(null|\d+)\}"
     pmatches = collect(eachmatch(ppat, pjson))
-    @assert length(pmatches) == 1434 "Expected 1434 certified Pareto points, got $(length(pmatches))"
+    @assert length(pmatches) == 1439 "Expected 1439 certified Pareto points, got $(length(pmatches))"
 
+    found_466_le_259 = false
     for pm in pmatches
         sec, nb, g_log2 = parse.(Int, pm.captures[1:3])
         hw1, hl1, hw2, hl2, hbz, hB, hS, hctr, hsig, hvops = parse.(Int, pm.captures[4:13])
         hnv = parse(BigInt, pm.captures[14])
+        if sec == 128 && g_log2 == 8 && hsig == 466 && hvops <= 259
+            found_466_le_259 = true
+        end
         hW = (big(hw1)^hl1) * (big(hw2)^hl2)
         @assert xof_bits_of(hW) == hB && (hW << hbz) >= (big(1) << sec)
         hxof = big(1) << (hB + hbz)
@@ -223,7 +227,8 @@ function verify_lean_wotsc_and_pareto()
             @assert usig <= hsig && uvops - hvops == sav && sav > 0
         end
     end
-    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1434 certified Pareto dominance pairs in exact BigInt/Rational{BigInt}!")
+    @assert found_466_le_259 "Regression: 128-bit 466B G<=2^8 frontier point with verif_ops <= 259 missing!"
+    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1439 certified Pareto dominance pairs in exact BigInt/Rational{BigInt}!")
 end
 
 function verify_lean_fors_c()
@@ -296,5 +301,5 @@ end
 verify_lean_wotsc_and_pareto()
 verify_lean_fors_c()
 verify_lean_bip360_and_tapleaf()
-println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean & 1,434-point Pareto audit succeeded.")
+println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean & 1,439-point Pareto audit succeeded.")
 flush(stdout)

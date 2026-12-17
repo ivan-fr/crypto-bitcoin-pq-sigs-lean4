@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""9-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.1.0).
+"""10-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.2.0).
 
 Mutates temporary copies of data/*.json, data/SHA256SUMS, Lean sources, and
 paper/Bitcoin_PQ_Sigs_Lean4.tex and asserts that verify_btc_pq_json.py REJECTS
 every single mutation with a non-zero exit code!
 Includes Case 9 specifically catching the exact XOF digest-domain audit bug
-(a record satisfying W * 2^bz <= G * N but violating 2^(B + bz) <= G * N)!
+(a record satisfying W * 2^bz <= G * N but violating 2^(B + bz) <= G * N) and
+Case 10 catching any premature-pruning regression at 128-bit 466 B, G <= 2^8
+(261 ops vs the true unpruned 259 ops)!
 """
 
 import hashlib
@@ -149,10 +151,10 @@ def main() -> int:
             assert_rejected("8. Desynchronized LaTeX table value in paper (4,912 -> 4,911)", run_verifier(d8, check_paper=True))
         else:
             j8 = json.loads((d8 / "data" / "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
-            j8["pareto_dominance_counts"]["total"] = 1433
+            j8["pareto_dominance_counts"]["total"] = 1438
             (d8 / "data" / "wotsc_hybrid_records.json").write_text(json.dumps(j8, indent=2), encoding="utf-8")
             update_sha256sums(d8)
-            assert_rejected("8. Tampered total Pareto dominance count (1434 -> 1433)", run_verifier(d8))
+            assert_rejected("8. Tampered total Pareto dominance count (1439 -> 1438)", run_verifier(d8))
 
         # Case 9: Exact audit-bug regression test — inject a non-power-of-2 record (96^4 * 64^17, S=761, G=2^8)
         # that passes W * 2^bz <= G * N (255.0 <= 256) but FAILS exact XOF domain 2^(B + bz) <= G * N (403.0 > 256)!
@@ -177,7 +179,28 @@ def main() -> int:
         update_sha256sums(d9)
         assert_rejected("9. Exact XOF digest-domain violation (2^(B+bz) > G*N while W*2^bz <= G*N)", run_verifier(d9))
 
-    print("[PASS] Chain 4-Negative: All 9/9 Python adversarial tamper tests passed!")
+        # Case 10: Premature-pruning regression test — downgrade 128-bit 466B G<=2^8 back to the
+        # old v1.1.0 pruned candidate (24x25 + 12x4, S=360, verif_ops=261) and assert rejection!
+        d10 = clone_repo_to_temp(tmp / "c10")
+        p10 = json.loads((d10 / "data" / "wotsc_hybrid_pareto_certified.json").read_text(encoding="utf-8"))
+        patched = False
+        for pt in p10["points"]:
+            if pt["security_bits"] == 128 and pt["grind_budget_log2"] == 8 and pt["hybrid"]["sig_bytes"] == 466:
+                nv_old = dp_count(24, 25, 12, 4, 360)
+                pt["hybrid"].update({
+                    "w1": 24, "l1": 25, "w2": 12, "l2": 4, "b_z": 0, "xof_bits": 129,
+                    "target_sum": 360, "ctr_bytes": 2, "sig_bytes": 466, "verif_ops": 261,
+                    "n_valid": str(nv_old),
+                })
+                pt["verif_savings_ops"] = pt["best_uniform"]["verif_ops"] - 261
+                patched = True
+                break
+        assert patched, "Failed to locate 128-bit 466B G<=2^8 point for Case 10"
+        (d10 / "data" / "wotsc_hybrid_pareto_certified.json").write_text(json.dumps(p10, indent=2), encoding="utf-8")
+        update_sha256sums(d10)
+        assert_rejected("10. Premature-pruning regression at 128-bit 466B G<=2^8 (261 ops > 259)", run_verifier(d10))
+
+    print("[PASS] Chain 4-Negative: All 10/10 Python adversarial tamper tests passed!")
     return 0
 
 

@@ -885,7 +885,7 @@ int main(void) {
         }
         vec_count++;
 
-        /* Run 7 cryptographic tamper tests on vector 3 (Hybrid_W64x18_W32x4_bz0) */
+        /* Run 8 cryptographic tamper tests on vector 3 (Hybrid_W64x18_W32x4_bz0) */
         if (vec_count == 3) {
             uint8_t bad_msg[32];
             memcpy(bad_msg, sighash, 32);
@@ -924,13 +924,21 @@ int main(void) {
                              pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, chains, chains_len - 1)) {
                 fprintf(stderr, "FAIL Tamper 7\n"); free(vec_json); return 1;
             }
-            tamper_tested = 7;
+            /* Tamper 10: 1-bit flip in pk_seed MUST be rejected */
+            uint8_t bad_pk_seed[32];
+            memcpy(bad_pk_seed, pk_seed, 32);
+            bad_pk_seed[0] ^= 0x01U;
+            if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
+                             bad_pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, chains, chains_len)) {
+                fprintf(stderr, "FAIL Tamper 10\n"); free(vec_json); return 1;
+            }
+            tamper_tested = 8;
         }
         cur = obj_end + 1;
     }
     free(vec_json);
-    if (vec_count != 5 || tamper_tested != 7) {
-        fprintf(stderr, "FAIL: expected 5 signed vectors & 7 crypto tamper tests, got %d & %d\n", vec_count, tamper_tested);
+    if (vec_count != 5 || tamper_tested != 8) {
+        fprintf(stderr, "FAIL: expected 5 signed vectors & 8 crypto tamper tests, got %d & %d\n", vec_count, tamper_tested);
         return 1;
     }
     printf("[PASS] Chain 2B2: All 5/5 live exact-XOF WOTS+C + BIP-360 P2MR vectors verified (incl. 260B script & 140-bit XOF).\n");
@@ -991,6 +999,6 @@ int main(void) {
         return 1;
     }
     printf("[PASS] Chain 2C: All 20/20 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. SHRINCS BIP-363).\n");
-    printf("[PASS] Chain 2D: All 9/9 adversarial tamper rejection tests passed (incl. legacy P2MRLeaf & 3B CompactSize).\n");
+    printf("[PASS] Chain 2D: All 10/10 adversarial tamper rejection tests passed (incl. legacy P2MRLeaf, 3B CompactSize & pk_seed).\n");
     return 0;
 }

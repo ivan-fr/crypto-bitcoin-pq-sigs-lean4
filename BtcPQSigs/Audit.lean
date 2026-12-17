@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 123 Core & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 124 Core & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -37,7 +37,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCAntichain.verifySteps_valid
 #print axioms BtcPQSigs.WotsCAntichain.prodList_replicate
 
--- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (26 theorems)
+-- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (27 theorems)
 #print axioms BtcPQSigs.WotsCExactDP.dpCount_eq_countValidSum
 #print axioms BtcPQSigs.WotsCExactDP.length_enumValid
 #print axioms BtcPQSigs.WotsCExactDP.sumList_dpPoly_eq_prodList
@@ -64,6 +64,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_434B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_354B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_323B
+#print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_466B
 
 -- 4. Exact Rational FORS+C Bounds & Stateless BTC-SLH-DSA-C (35 theorems)
 #print axioms BtcPQSigs.ForsCRationalBound.RatQ.le_trans

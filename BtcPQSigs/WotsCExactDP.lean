@@ -12,11 +12,12 @@ Formalizes the exact mixed-radix fixed-sum cardinality `N(ws, S) = |{d ∈ ∏ F
    - `dpCountFast_eq_dpCount`: exact equivalence of `O(S)` prefix-sum window convolution
      with `dpCount`, enabling sub-second pure-kernel certification even for `w = 1024`, `S = 8733`!
 3. Certifies in Lean 4's pure kernel (`decide +kernel`, ZERO `native_decide`) all flagship
-   128/160/192/256-bit `WOTS+C` records (`196 B`, `211 B`, `243 B`, `258 B`, `338 B`,
-   `383 B`, `555 B`, `996 B`) under the exact uniform XOF verifier domain
-   `2^(B + b_z) ≤ 2^G * N(w, S)` and all 7 strict hybrid-vs-uniform dominance theorems
-   (including `-27.9%` verifier `OP_SHA256` savings at `402 B`, `G ≤ 2^8`, and `-43.7%`
-   at `227 B`, `G ≤ 2^12`).
+   128/64-, 160/80-, 192/96-, and 256/128-bit (classical / generic Grover quantum) `WOTS+C`
+   records (`196 B`, `211 B`, `243 B`, `258 B`, `338 B`, `383 B`, `555 B`, `996 B`) under
+   the exact uniform XOF verifier domain `2^(B + b_z) ≤ 2^G * N(w, S)` and all 8 strict
+   hybrid-vs-uniform dominance theorems (including `-27.9%` verifier `OP_SHA256` savings at
+   `402 B`, `G ≤ 2^8`, `-43.7%` at `227 B`, `G ≤ 2^12`, and the zero-pruning `466 B`,
+   `G ≤ 2^8` theorem at `259` ops).
 -/
 
 namespace BtcPQSigs.WotsCExactDP
@@ -586,6 +587,9 @@ def dom_354B_hybrid  : WotsCRecord := ⟨16, 128, 64, 18, 32, 4, 0, 684, 2, 8⟩
 def dom_323B_uniform : WotsCRecord := ⟨16, 128, 96, 20, 96, 0, 0, 1220, 3, 12⟩
 def dom_323B_hybrid  : WotsCRecord := ⟨16, 128, 128, 8, 64, 12, 0, 1165, 3, 12⟩
 
+def dom_466B_uniform : WotsCRecord := ⟨16, 128, 24, 28, 24, 0, 0, 362, 2, 8⟩
+def dom_466B_hybrid  : WotsCRecord := ⟨16, 128, 24, 22, 16, 7, 0, 354, 2, 8⟩
+
 /-- **Flagship Hybrid Dominance Theorem (227 B, G ≤ 2^12)**:
 Power-of-2 hybrid `(1024×2 + 512×12)` saves **2,472 `OP_SHA256`** (`5,660 -> 3,188`, **-43.7%**!). -/
 theorem hybrid_strictly_beats_uniform_227B :
@@ -650,5 +654,18 @@ theorem hybrid_strictly_beats_uniform_323B :
     dom_323B_uniform.verifOps = 682 ∧
     dom_323B_hybrid.verifOps = 609 ∧
     dom_323B_hybrid.verifOps + 73 = dom_323B_uniform.verifOps := by decide +kernel
+
+/-- **Zero-Pruning Exhaustive-Grid Hybrid Dominance Theorem (466 B, G ≤ 2^8)**:
+Hybrid `(24×22 + 16×7, S = 354, B = 129)` achieves **259 `OP_SHA256`** (strictly beating
+both the best uniform `<= 466 B` at `284` ops by `-25` ops / `-8.8%` and the old `v1.1.0`
+prematurely-pruned hybrid `24×25 + 12×4, S = 360` at `261` ops!). -/
+theorem hybrid_strictly_beats_uniform_466B :
+    dom_466B_uniform.certValid = true ∧
+    dom_466B_hybrid.certValid = true ∧
+    dom_466B_hybrid.sigBytesNoR = 466 ∧
+    dom_466B_uniform.sigBytesNoR = 450 ∧
+    dom_466B_uniform.verifOps = 284 ∧
+    dom_466B_hybrid.verifOps = 259 ∧
+    dom_466B_hybrid.verifOps + 25 = dom_466B_uniform.verifOps := by decide +kernel
 
 end BtcPQSigs.WotsCExactDP

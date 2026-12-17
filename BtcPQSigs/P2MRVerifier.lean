@@ -15,9 +15,12 @@ import BtcPQSigs.WotsCExactDP
      bijection between `{0, ..., prodList ws - 1}` and `ValidDigits ws`.
    - `decodeDigestXOF_iff`: `decodeDigestXOF raw ws B bz S = some ds` iff
      `ValidDigits ws ds ∧ sumList ds = S ∧ raw = reconstructNat ds ws` (whenever
-     `prodList ws ≤ 2^B`), establishing that uniform sampling on `{0, ..., 2^(B+bz)-1}`
-     induces the EXACT uniform distribution on `A_S(ws)` with exact expected grinding
-     trials `E_exact = 2^(B + bz) / N(ws, S)` and ZERO truncation distortion!
+     `prodList ws ≤ 2^B`). This proves **exact deterministic bijection** between
+     accepted raw inputs and `A_S(ws)` — and hence exact uniformity with expected
+     grinding trials `E_exact = 2^(B + bz) / N(ws, S)` and ZERO truncation distortion
+     *under an idealized uniform random oracle* on `{0, ..., 2^(B + bz) - 1}`.
+     (Cryptographic uniformity / pseudorandomness of concrete counter-mode `SHA-256`
+     outputs is a standard cryptographic assumption, not proved inside Lean 4.)
    - `chainIter_split_valid` & `evalChains_complete`: universal `WOTS+C` completeness.
    - `p2mr_two_leaf_complete`: universal 2-leaf BIP-360 P2MR completeness via
      `tapBranchHash_comm`.
@@ -70,7 +73,8 @@ def xofBlocksLoop (pkSeed msg : List Nat) (ctr : Nat) : Nat → Nat → List Nat
       xofBlocksLoop pkSeed msg ctr rem (j + 1)
 
 /-- Extract exact `totalBits = B + b_z` low bits from counter-mode `SHA-256` XOF as a `Nat`
-    uniform over `{0, ..., 2^(B + b_z) - 1}`. -/
+    in `{0, ..., 2^(B + b_z) - 1}` (modeled as uniform under the standard random-oracle
+    assumption on `SHA-256`). -/
 def xofMsgNat (pkSeed msg : List Nat) (ctr totalBits : Nat) : Nat :=
   let numBlocks := (totalBits + 255) / 256
   let rawBytes := xofBlocksLoop pkSeed msg ctr numBlocks 0
@@ -197,12 +201,15 @@ theorem reconstructNat_extractDigits : ∀ (ws : List Nat) (val : Nat),
         omega
       · exact ih.2
 
-/-- **Universal Exact-XOF Bijection & Uniformity Theorem**:
+/-- **Universal Exact-XOF Deterministic Bijection Theorem**:
 Whenever `prodList ws ≤ 2^xofBits` and all radices are positive, `decodeDigestXOF` accepts
-`raw` with output `some ds` IF AND ONLY IF `ds ∈ A_S(ws)` AND `raw = reconstructNat ds ws`!
-Consequently, over uniform `raw ∈ {0, ..., 2^(xofBits + b_z) - 1}`, the accepted outcomes
-are in exact 1-to-1 bijection with `A_S(ws)` (cardinality `N(ws, S)`), inducing the exact
-uniform distribution on `A_S(ws)` with exact expected grinding trials `2^(xofBits + b_z) / N(ws, S)`! -/
+`raw` with output `some ds` IF AND ONLY IF `ds ∈ A_S(ws)` AND `raw = reconstructNat ds ws`.
+Consequently, **under an idealized uniform random oracle** on `{0, ..., 2^(xofBits + b_z) - 1}`,
+accepted outcomes are in exact 1-to-1 bijection with `A_S(ws)` (cardinality `N(ws, S)`),
+inducing the exact uniform distribution on `A_S(ws)` with exact expected grinding trials
+`2^(xofBits + b_z) / N(ws, S)` and zero rejection-sampling bias.
+*Scope note:* Cryptographic uniformity of concrete counter-mode `SHA-256` outputs is a
+standard cryptographic assumption external to this deterministic Lean 4 bijection proof. -/
 theorem decodeDigestXOF_iff (ws : List Nat) (xofBits targetSum raw : Nat) (ds : List Nat)
     (hpos : ∀ w ∈ ws, 0 < w)
     (hB : prodList ws ≤ 2 ^ xofBits) :

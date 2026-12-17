@@ -6,7 +6,7 @@ import BtcPQSigs.Bip360Economics
 import BtcPQSigs.P2MRVerifier
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.1.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.2.0`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, BIP-341/BIP-350/BIP-360
 conformance, exact-XOF uniformity, and Bitcoin witness-economics theorems into unified
@@ -56,7 +56,8 @@ theorem master_wotsc_flagship_and_dominance :
     rec_192_555B_g20.certValid = true ∧ rec_192_555B_g20.sigBytesNoR = 555 ∧
     rec_256_996B_g24.certValid = true ∧ rec_256_996B_g24.sigBytesNoR = 996 ∧
     dom_402B_hybrid.verifOps + 146 = dom_402B_uniform.verifOps ∧
-    dom_227B_hybrid.verifOps + 2472 = dom_227B_uniform.verifOps :=
+    dom_227B_hybrid.verifOps + 2472 = dom_227B_uniform.verifOps ∧
+    dom_466B_hybrid.verifOps = 259 :=
   ⟨cert_wots_128_196B_g20.1, cert_wots_128_196B_g20.2.1,
    cert_wots_128_211B_g12.1, cert_wots_128_211B_g12.2.1,
    cert_wots_128_strict_243B_g12.1, cert_wots_128_strict_243B_g12.2.2.1,
@@ -65,7 +66,8 @@ theorem master_wotsc_flagship_and_dominance :
    cert_wots_192_555B_g20.1, cert_wots_192_555B_g20.2.1,
    cert_wots_256_996B_g24.1, cert_wots_256_996B_g24.2.1,
    hybrid_strictly_beats_uniform_402B.2.2.2.2.2.1,
-   hybrid_strictly_beats_uniform_227B.2.2.2.2.2.1⟩
+   hybrid_strictly_beats_uniform_227B.2.2.2.2.2.1,
+   hybrid_strictly_beats_uniform_466B.2.2.2.2.2.1⟩
 
 /-- **Master Theorem 3 (Stateless `BTC-SLH-DSA-C` & FIPS 205 Exact Security Certification)**:
 Certifies exact byte lengths and `P_forge ≤ 2^(-λ)` across 128-bit (`q = 2^64, 2^40, 2^32, 2^30, 2^20`),

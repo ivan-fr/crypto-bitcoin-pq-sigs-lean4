@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic & 1,434-Point Pareto Verifier, and LaTeX Table Checker (v1.1.0).
+Exact int/Fraction Cryptographic & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.2.0).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -166,8 +166,8 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
         raise AssertionError(f"Pareto counts mismatch between records and certified Pareto JSON: {counts} != {pcounts}")
     if counts["bits_128"] + counts["bits_160"] + counts["bits_192"] + counts["bits_256"] != counts["total"]:
         raise AssertionError("Pareto dominance counts do not sum to total")
-    if counts["total"] != len(pdata["points"]) or counts["total"] != 1434:
-        raise AssertionError(f"Expected 1434 certified Pareto points, got {counts['total']} / {len(pdata['points'])}")
+    if counts["total"] != len(pdata["points"]) or counts["total"] != 1439:
+        raise AssertionError(f"Expected 1439 certified Pareto points, got {counts['total']} / {len(pdata['points'])}")
 
     all_recs = list(wdata["flagship_records"])
     for pair in wdata["hybrid_dominance_pairs"]:
@@ -215,11 +215,18 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
         if str(g_frac.numerator) != rec["grind_ratio_num"] or str(g_frac.denominator) != rec["grind_ratio_den"]:
             raise AssertionError(f"Exact grinding Fraction mismatch in {rec['id']}")
 
-    # Independently verify ALL 1,434 hybrid-dominance Pareto points in exact int/Fraction!
+    # Independently verify ALL 1,439 hybrid-dominance Pareto points in exact int/Fraction!
+    found_466_g8_le_259 = False
     for pt in pdata["points"]:
         sec = pt["security_bits"]
         nb = pt["n_bytes"]
         g_log2 = pt["grind_budget_log2"]
+        if sec == 128 and g_log2 == 8 and pt["hybrid"]["sig_bytes"] == 466:
+            if pt["hybrid"]["verif_ops"] > 259:
+                raise AssertionError(
+                    f"Premature-pruning regression at 128-bit 466B G<=2^8: verif_ops={pt['hybrid']['verif_ops']} > 259"
+                )
+            found_466_g8_le_259 = True
         for side in ("hybrid", "best_uniform"):
             r = pt[side]
             if r is None:
@@ -247,6 +254,8 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
                 raise AssertionError("Pareto savings mismatch")
             if pt["verif_savings_ops"] <= 0:
                 raise AssertionError("Non-positive Pareto savings")
+    if not found_466_g8_le_259:
+        raise AssertionError("Missing required 128-bit 466B G<=2^8 zero-pruning frontier point (verif_ops <= 259)")
 
     # Sync check against Lean WotsCExactDP.lean
     lean_src = repo_dir.joinpath("BtcPQSigs", "WotsCExactDP.lean").read_text(encoding="utf-8")
@@ -551,7 +560,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.1.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.2.0)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
@@ -565,7 +574,7 @@ def main() -> int:
     print(f"[PASS] Chain 4A: All {n_sha}/{n_sha} data/SHA256SUMS entries verified.")
 
     n_wots, n_lean_wots, n_pareto = verify_wotsc_json_and_pareto(args.repo_dir)
-    print(f"[PASS] Chain 4B: Verified {n_wots} flagship/dominance WOTS+C records, {n_lean_wots} Lean tuples & ALL {n_pareto}/1434 certified Pareto points under exact XOF domain.")
+    print(f"[PASS] Chain 4B: Verified {n_wots} flagship/dominance WOTS+C records, {n_lean_wots} Lean tuples & ALL {n_pareto}/1439 certified Pareto points under exact XOF domain.")
 
     n_slh, n_fips = verify_slh_json_and_lean(args.repo_dir)
     print(f"[PASS] Chain 4C: Verified {n_slh} stateless BTC-SLH-DSA-C + {n_fips} FIPS 205 bounds in exact Fraction.")

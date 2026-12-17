@@ -1,9 +1,11 @@
 /-!
 # BIP-141 / BIP-360 P2MR Witness-Economics Inversion Theorems
 
-Exact integer formalization of Bitcoin SegWit v1/v2 (`BIP-141` / `BIP-360 P2MR`,
-1-input 2-output transaction, 4,000,000 WU block limit) weight units, virtual
-bytes (`vB`), and transactions per block.
+Exact integer formalization of an **idealized homogeneous 4,000,000 WU block-weight model**
+for standard 1-input, 2-output Bitcoin SegWit v1/v2 (`BIP-141` / draft `BIP-360 P2MR`)
+transactions: weight units, virtual bytes (`vB`), and transactions per block.
+(Not live Bitcoin Core validation benchmarks; draft BIP-360 defines only the P2MR output
+commitment and control block and does not itself define a PQ signature opcode.)
 
 Formally proves in Lean 4's pure kernel that because BIP-360 P2MR embeds the
 public key inside the spending witness (`<PK> OP_CHECKSIG_PQ`):
