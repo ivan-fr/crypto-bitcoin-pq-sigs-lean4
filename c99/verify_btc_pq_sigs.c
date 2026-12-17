@@ -1,10 +1,12 @@
 /*
- * Strict C99 (-std=c99 -O2 -Wall -Wextra -Werror) Independent Verifier
+ * Strict C99 (-std=c99 -O2 -Wall -Wextra -Werror) Independent Verifier (v1.1.0)
  * for crypto-bitcoin-pq-sigs-lean4:
  *   1. Official FIPS 180-4 SHA-256 (all 5 NIST CAVP vectors including 1M 'a')
- *   2. Live WOTS+C (uniform & hybrid-radix) + BIP-360 P2MR verification on data/p2mr_test_vectors.json
- *   3. Exact integer BIP-141 / BIP-360 P2MR weight, vbytes, and 4 MWU block throughput audit
- *   4. 8/8 Automated Adversarial Negative Tamper Rejection Suite
+ *   2. Official BIP-350 Bech32m (bc1p / bc1z) + BIP-341/BIP-360 TapLeaf/TapBranch/CompactSize/OP_2
+ *   3. Exact-XOF WOTS+C (uniform & hybrid-radix, including B=140 > 128 and 260B 3-byte CompactSize)
+ *      + BIP-360 P2MR verification on data/p2mr_test_vectors.json
+ *   4. Exact integer BIP-141 / BIP-360 P2MR weight, vbytes, and 4 MWU block throughput audit (20 rows)
+ *   5. 9/9 Automated Adversarial Negative Tamper Rejection Suite (including legacy P2MRLeaf & 3B CompactSize)
  *
  * ZERO floating-point arithmetic anywhere in this verifier.
  */
@@ -184,7 +186,141 @@ static void bytes_to_hex(const uint8_t *in, size_t len, char *out) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 2. WOTS+C & BIP-360 P2MR Verification                                      */
+/* 2. Full Bitcoin CompactSize, BIP-341/360 TapLeaf/TapBranch & BIP-350 Bech32m */
+/* -------------------------------------------------------------------------- */
+
+static size_t encode_compact_size(uint64_t n, uint8_t out[9]) {
+    if (n < 253U) {
+        out[0] = (uint8_t)n;
+        return 1;
+    } else if (n <= 0xffffU) {
+        out[0] = 0xfdU;
+        out[1] = (uint8_t)(n & 0xffU);
+        out[2] = (uint8_t)((n >> 8) & 0xffU);
+        return 3;
+    } else if (n <= 0xffffffffU) {
+        out[0] = 0xfeU;
+        for (int i = 0; i < 4; ++i) out[1 + i] = (uint8_t)((n >> (8 * i)) & 0xffU);
+        return 5;
+    } else {
+        out[0] = 0xffU;
+        for (int i = 0; i < 8; ++i) out[1 + i] = (uint8_t)((n >> (8 * i)) & 0xffU);
+        return 9;
+    }
+}
+
+static void tap_leaf_hash_with_tag(const char *tag, uint8_t leaf_version,
+                                   const uint8_t *script, size_t script_len,
+                                   int use_compact_size, uint8_t out[32]) {
+    uint8_t th[32];
+    sha256_oneshot((const uint8_t *)tag, strlen(tag), th);
+    sha256_ctx_t ctx;
+    sha256_init(&ctx);
+    sha256_update(&ctx, th, 32);
+    sha256_update(&ctx, th, 32);
+    sha256_update(&ctx, &leaf_version, 1);
+    if (use_compact_size) {
+        uint8_t cs[9];
+        size_t cs_len = encode_compact_size((uint64_t)script_len, cs);
+        sha256_update(&ctx, cs, cs_len);
+    } else {
+        uint8_t bad_len = (uint8_t)(script_len & 0xffU);
+        sha256_update(&ctx, &bad_len, 1);
+    }
+    sha256_update(&ctx, script, script_len);
+    sha256_final(&ctx, out);
+}
+
+static void tap_leaf_hash(uint8_t leaf_version, const uint8_t *script, size_t script_len, uint8_t out[32]) {
+    tap_leaf_hash_with_tag("TapLeaf", leaf_version, script, script_len, 1, out);
+}
+
+static void tap_branch_hash(const uint8_t a[32], const uint8_t b[32], uint8_t out[32]) {
+    uint8_t buf[64];
+    if (memcmp(a, b, 32) <= 0) {
+        memcpy(buf, a, 32);
+        memcpy(buf + 32, b, 32);
+    } else {
+        memcpy(buf, b, 32);
+        memcpy(buf + 32, a, 32);
+    }
+    tagged_hash("TapBranch", buf, 64, out);
+}
+
+static int p2mr_verify_control_block(const uint8_t expected_root[32],
+                                     const uint8_t *leaf_script, size_t leaf_script_len,
+                                     const uint8_t *cb, size_t cb_len) {
+    if (cb_len < 1 || ((cb_len - 1) % 32) != 0) return 0;
+    uint8_t leaf_version = (uint8_t)(cb[0] & 0xfeU);
+    uint8_t cur[32];
+    tap_leaf_hash(leaf_version, leaf_script, leaf_script_len, cur);
+    size_t m = (cb_len - 1) / 32;
+    for (size_t i = 0; i < m; ++i) {
+        uint8_t next[32];
+        tap_branch_hash(cur, cb + 1 + 32 * i, next);
+        memcpy(cur, next, 32);
+    }
+    return memcmp(cur, expected_root, 32) == 0;
+}
+
+static uint32_t bech32_polymod(const uint8_t *vals, size_t len) {
+    static const uint32_t GEN[5] = {0x3b6a57b2U, 0x26508e6dU, 0x1ea119faU, 0x3d4233ddU, 0x2a1462b3U};
+    uint32_t chk = 1U;
+    for (size_t i = 0; i < len; ++i) {
+        uint32_t b = chk >> 25;
+        chk = ((chk & 0x1ffffffU) << 5) ^ (uint32_t)vals[i];
+        for (int j = 0; j < 5; ++j) {
+            if ((b >> j) & 1U) chk ^= GEN[j];
+        }
+    }
+    return chk;
+}
+
+static int bech32m_encode_segwit(const char *hrp, uint8_t witver,
+                                 const uint8_t *prog, size_t prog_len,
+                                 char *out, size_t out_sz) {
+    static const char CHARSET[] = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    uint8_t data[128];
+    size_t dlen = 0;
+    data[dlen++] = witver;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (size_t i = 0; i < prog_len; ++i) {
+        acc = (acc << 8) | prog[i];
+        bits += 8;
+        while (bits >= 5) {
+            bits -= 5;
+            if (dlen >= sizeof(data)) return 0;
+            data[dlen++] = (uint8_t)((acc >> bits) & 31U);
+        }
+    }
+    if (bits > 0) {
+        if (dlen >= sizeof(data)) return 0;
+        data[dlen++] = (uint8_t)((acc << (5 - bits)) & 31U);
+    }
+
+    size_t hlen = strlen(hrp);
+    uint8_t poly_in[256];
+    size_t plen = 0;
+    for (size_t i = 0; i < hlen; ++i) poly_in[plen++] = (uint8_t)((unsigned char)hrp[i] >> 5);
+    poly_in[plen++] = 0;
+    for (size_t i = 0; i < hlen; ++i) poly_in[plen++] = (uint8_t)((unsigned char)hrp[i] & 31U);
+    for (size_t i = 0; i < dlen; ++i) poly_in[plen++] = data[i];
+    for (int i = 0; i < 6; ++i) poly_in[plen++] = 0;
+
+    uint32_t pm = bech32_polymod(poly_in, plen) ^ 0x2bc830a3U;
+    if (hlen + 1 + dlen + 6 + 1 > out_sz) return 0;
+    size_t pos = 0;
+    for (size_t i = 0; i < hlen; ++i) out[pos++] = hrp[i];
+    out[pos++] = '1';
+    for (size_t i = 0; i < dlen; ++i) out[pos++] = CHARSET[data[i]];
+    for (int i = 0; i < 6; ++i) out[pos++] = CHARSET[(pm >> (5 * (5 - i))) & 31U];
+    out[pos] = '\0';
+    return 1;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. Exact-XOF WOTS+C Verification (Full SHA-256 Counter-Mode XOF)           */
 /* -------------------------------------------------------------------------- */
 
 static void chain_hash(const uint8_t *pk_seed, size_t n, uint16_t chain_idx,
@@ -217,25 +353,75 @@ static void compress_pk(const uint8_t *pk_seed, size_t n,
     memcpy(out, dig, n);
 }
 
-static void hash_msg_with_ctr(const uint8_t *pk_seed, size_t n,
-                              const uint8_t *msg, size_t msg_len,
-                              uint32_t ctr, uint8_t *out) {
-    sha256_ctx_t ctx;
-    sha256_init(&ctx);
-    sha256_update(&ctx, (const uint8_t *)"WOTSC_MSG", 9);
-    sha256_update(&ctx, pk_seed, n);
-    sha256_update(&ctx, msg, msg_len);
+/* Compute exact XOF bit-width B = bitLength(prod(radices) - 1) using big-endian bytes. */
+static size_t compute_xof_bits(const uint16_t *radices, size_t l_total) {
+    uint8_t prod[64];
+    memset(prod, 0, sizeof(prod));
+    prod[63] = 1U;
+    for (size_t i = 0; i < l_total; ++i) {
+        uint32_t carry = 0;
+        for (int b = 63; b >= 0; --b) {
+            uint32_t cur = (uint32_t)prod[b] * (uint32_t)radices[i] + carry;
+            prod[b] = (uint8_t)(cur & 0xffU);
+            carry = cur >> 8;
+        }
+    }
+    /* Subtract 1 */
+    for (int b = 63; b >= 0; --b) {
+        if (prod[b] > 0) {
+            prod[b]--;
+            break;
+        }
+        prod[b] = 0xffU;
+    }
+    for (size_t b = 0; b < 64; ++b) {
+        if (prod[b] != 0) {
+            uint8_t v = prod[b];
+            size_t top = 0;
+            while (v != 0) { v >>= 1; top++; }
+            return (63U - b) * 8U + top;
+        }
+    }
+    return 0;
+}
+
+/* Generate counter-mode SHA-256 XOF bytes and mask to the exact low `total_bits` bits. */
+static size_t xof_msg_bytes_masked(const uint8_t *pk_seed, size_t n,
+                                   const uint8_t *msg, size_t msg_len,
+                                   uint32_t ctr, size_t total_bits,
+                                   uint8_t out[64]) {
+    size_t num_blocks = (total_bits + 255U) / 256U;
+    if (num_blocks == 0) num_blocks = 1;
+    if (num_blocks > 2) num_blocks = 2;
     uint8_t cbe[4] = {
         (uint8_t)(ctr >> 24), (uint8_t)(ctr >> 16),
         (uint8_t)(ctr >> 8), (uint8_t)(ctr & 0xffU)
     };
-    sha256_update(&ctx, cbe, 4);
-    uint8_t dig[32];
-    sha256_final(&ctx, dig);
-    memcpy(out, dig, n);
+    for (size_t j = 0; j < num_blocks; ++j) {
+        uint8_t blk_idx = (uint8_t)j;
+        sha256_ctx_t ctx;
+        sha256_init(&ctx);
+        sha256_update(&ctx, (const uint8_t *)"WOTSC_MSG", 9);
+        sha256_update(&ctx, pk_seed, n);
+        sha256_update(&ctx, msg, msg_len);
+        sha256_update(&ctx, cbe, 4);
+        sha256_update(&ctx, &blk_idx, 1);
+        sha256_final(&ctx, out + 32U * j);
+    }
+    size_t total_bytes = 32U * num_blocks;
+    size_t bit_cap = total_bytes * 8U;
+    if (total_bits < bit_cap) {
+        size_t clear_bits = bit_cap - total_bits;
+        size_t clear_bytes = clear_bits / 8U;
+        size_t rem_clear = clear_bits % 8U;
+        for (size_t i = 0; i < clear_bytes; ++i) out[i] = 0;
+        if (rem_clear > 0 && clear_bytes < total_bytes) {
+            out[clear_bytes] &= (uint8_t)(0xffU >> rem_clear);
+        }
+    }
+    return total_bytes;
 }
 
-/* Exact big-endian multi-byte division by small radix w (ZERO uint128 dependency, pure C99!). */
 static uint16_t be_divmod_u16(uint8_t *bytes, size_t n, uint16_t w) {
     uint32_t rem = 0;
     for (size_t i = 0; i < n; ++i) {
@@ -253,16 +439,18 @@ static int be_is_zero(const uint8_t *bytes, size_t n) {
     return 1;
 }
 
-static int leading_zeros_ok(const uint8_t *bytes, size_t n, size_t b_z) {
-    size_t full_bytes = b_z / 8;
-    size_t rem_bits = b_z % 8;
-    if (full_bytes > n) return 0;
+/* Check raw < 2^xof_bits (i.e., top (total_bytes*8 - xof_bits) bits are all 0). */
+static int xof_top_zero_ok(const uint8_t *bytes, size_t total_bytes, size_t xof_bits) {
+    size_t bit_cap = total_bytes * 8U;
+    if (xof_bits >= bit_cap) return 1;
+    size_t zero_bits = bit_cap - xof_bits;
+    size_t full_bytes = zero_bits / 8U;
+    size_t rem_bits = zero_bits % 8U;
     for (size_t i = 0; i < full_bytes; ++i) {
         if (bytes[i] != 0) return 0;
     }
-    if (rem_bits > 0) {
-        if (full_bytes >= n) return 0;
-        uint8_t mask = (uint8_t)(0xffU << (8 - rem_bits));
+    if (rem_bits > 0 && full_bytes < total_bytes) {
+        uint8_t mask = (uint8_t)(0xffU << (8U - rem_bits));
         if ((bytes[full_bytes] & mask) != 0) return 0;
     }
     return 1;
@@ -274,20 +462,23 @@ static int verify_wotsc(size_t n, const uint16_t *radices, size_t l_total,
                         const uint8_t *msg, size_t msg_len,
                         uint32_t ctr, const uint8_t chains[][32], size_t chains_len) {
     if (chains_len != l_total || n == 0 || n > 32 || l_total > 64) return 0;
-    uint8_t digest[32];
-    hash_msg_with_ctr(pk_seed, n, msg, msg_len, ctr, digest);
-    if (!leading_zeros_ok(digest, n, b_z)) return 0;
+    size_t xof_b = compute_xof_bits(radices, l_total);
+    size_t total_bits = xof_b + b_z;
+    if (total_bits == 0 || total_bits > 512) return 0;
 
-    uint8_t work[32];
-    memcpy(work, digest, n);
+    uint8_t work[64];
+    size_t wlen = xof_msg_bytes_masked(pk_seed, n, msg, msg_len, ctr, total_bits, work);
+    if (!xof_top_zero_ok(work, wlen, xof_b)) return 0;
+
     uint16_t digits[64];
     size_t sum = 0;
     for (size_t i = 0; i < l_total; ++i) {
         if (radices[i] < 2) return 0;
-        digits[i] = be_divmod_u16(work, n, radices[i]);
+        digits[i] = be_divmod_u16(work, wlen, radices[i]);
         sum += digits[i];
     }
-    if (!be_is_zero(work, n)) return 0;
+    /* Quotient == 0 iff raw < prod(radices) (exact rejection rule!). */
+    if (!be_is_zero(work, wlen)) return 0;
     if (sum != target_sum) return 0;
 
     uint8_t tips[64][32];
@@ -304,44 +495,8 @@ static int verify_wotsc(size_t n, const uint16_t *radices, size_t l_total,
     return memcmp(computed_root, pk_root, n) == 0;
 }
 
-static void p2mr_leaf_hash(uint8_t leaf_version, const uint8_t *script, size_t script_len, uint8_t out[32]) {
-    uint8_t buf[256];
-    buf[0] = leaf_version;
-    buf[1] = (uint8_t)script_len;
-    memcpy(buf + 2, script, script_len);
-    tagged_hash("P2MRLeaf", buf, 2 + script_len, out);
-}
-
-static void p2mr_branch_hash(const uint8_t a[32], const uint8_t b[32], uint8_t out[32]) {
-    uint8_t buf[64];
-    if (memcmp(a, b, 32) <= 0) {
-        memcpy(buf, a, 32);
-        memcpy(buf + 32, b, 32);
-    } else {
-        memcpy(buf, b, 32);
-        memcpy(buf + 32, a, 32);
-    }
-    tagged_hash("P2MRBranch", buf, 64, out);
-}
-
-static int p2mr_verify_control_block(const uint8_t expected_root[32],
-                                     const uint8_t *leaf_script, size_t leaf_script_len,
-                                     const uint8_t *cb, size_t cb_len) {
-    if (cb_len < 1 || ((cb_len - 1) % 32) != 0) return 0;
-    uint8_t leaf_version = (uint8_t)(cb[0] & 0xfeU);
-    uint8_t cur[32];
-    p2mr_leaf_hash(leaf_version, leaf_script, leaf_script_len, cur);
-    size_t m = (cb_len - 1) / 32;
-    for (size_t i = 0; i < m; ++i) {
-        uint8_t next[32];
-        p2mr_branch_hash(cur, cb + 1 + 32 * i, next);
-        memcpy(cur, next, 32);
-    }
-    return memcmp(cur, expected_root, 32) == 0;
-}
-
 /* -------------------------------------------------------------------------- */
-/* 3. Exact Integer BIP-141 / BIP-360 Weight Economics                        */
+/* 4. Exact Integer BIP-141 / BIP-360 Weight Economics                        */
 /* -------------------------------------------------------------------------- */
 
 static uint64_t compact_size_len(uint64_t n) {
@@ -367,7 +522,7 @@ static uint64_t p2mr_weight_wu(uint64_t sig_bytes, uint64_t pk_bytes, uint64_t m
 }
 
 /* -------------------------------------------------------------------------- */
-/* 4. Minimal Self-Contained JSON Field Helpers                               */
+/* 5. Minimal Self-Contained JSON Field Helpers                               */
 /* -------------------------------------------------------------------------- */
 
 static char *read_entire_file(const char *path) {
@@ -475,7 +630,7 @@ static int parse_hex_array(const char *start, const char *end, const char *key,
 }
 
 /* -------------------------------------------------------------------------- */
-/* 5. Main Verification & 8/8 Adversarial Tamper Suite                        */
+/* 6. Main Verification & 9/9 Adversarial Tamper Suite                        */
 /* -------------------------------------------------------------------------- */
 
 int main(void) {
@@ -514,15 +669,143 @@ int main(void) {
     }
     printf("[PASS] Chain 2A: All 5/5 NIST FIPS 180-4 SHA-256 CAVP vectors verified (including 1M 'a').\n");
 
-    /* Part B: Verify ALL 4 live WOTS+C + BIP-360 P2MR vectors from data/p2mr_test_vectors.json */
+    /* Part B1: Official BIP-350 Bech32m + BIP-341/BIP-360 Interop Vectors */
     char *vec_json = read_entire_file("data/p2mr_test_vectors.json");
     if (!vec_json) {
         fprintf(stderr, "FAIL: could not open data/p2mr_test_vectors.json\n");
         return 1;
     }
+
+    const char *b350_pos = strstr(vec_json, "\"bip350_bech32m_vectors\"");
+    if (!b350_pos) { free(vec_json); return 1; }
+    const char *cur = strchr(b350_pos, '[');
+    if (!cur) { free(vec_json); return 1; }
+    ++cur;
+    int b350_cnt = 0;
+    while (1) {
+        const char *os = strchr(cur, '{');
+        const char *ae = strchr(cur, ']');
+        if (!os || (ae && ae < os)) break;
+        const char *oe = strchr(os, '}');
+        if (!oe) break;
+        char hrp[16], prog_hex[128], expected_addr[128];
+        uint64_t witver = 0;
+        if (!parse_str_field(os, oe, "hrp", hrp, sizeof(hrp)) ||
+            !parse_u64_field(os, oe, "witver", &witver) ||
+            !parse_str_field(os, oe, "witprog_hex", prog_hex, sizeof(prog_hex)) ||
+            !parse_str_field(os, oe, "address", expected_addr, sizeof(expected_addr))) {
+            fprintf(stderr, "FAIL: malformed BIP-350 vector\n");
+            free(vec_json);
+            return 1;
+        }
+        uint8_t prog[64];
+        size_t plen = 0;
+        char got_addr[128];
+        if (!hex_to_bytes(prog_hex, prog, sizeof(prog), &plen) ||
+            !bech32m_encode_segwit(hrp, (uint8_t)witver, prog, plen, got_addr, sizeof(got_addr)) ||
+            strcmp(got_addr, expected_addr) != 0) {
+            fprintf(stderr, "FAIL: BIP-350 Bech32m mismatch: got %s, expected %s\n", got_addr, expected_addr);
+            free(vec_json);
+            return 1;
+        }
+        b350_cnt++;
+        cur = oe + 1;
+    }
+    if (b350_cnt != 2) { free(vec_json); return 1; }
+
+    const char *iop_pos = strstr(vec_json, "\"bip341_bip360_interop_vectors\"");
+    if (!iop_pos) { free(vec_json); return 1; }
+    cur = strchr(iop_pos, '[');
+    if (!cur) { free(vec_json); return 1; }
+    ++cur;
+    int iop_cnt = 0;
+    int tamper9_ok = 0;
+    while (1) {
+        const char *os = strchr(cur, '{');
+        const char *ae = strchr(cur, ']');
+        if (!os || (ae && ae < os)) break;
+        const char *oe = strchr(os, '}');
+        if (!oe) break;
+
+        char name[128], l0_hex[1024], cs_hex[32], h0_hex[128], sib_hex[128], root_hex[128], spk_hex[128], bc1z_exp[128];
+        uint64_t lv = 0;
+        if (!parse_str_field(os, oe, "name", name, sizeof(name)) ||
+            !parse_u64_field(os, oe, "leaf_version", &lv) ||
+            !parse_str_field(os, oe, "leaf0_script_hex", l0_hex, sizeof(l0_hex)) ||
+            !parse_str_field(os, oe, "compact_size_hex", cs_hex, sizeof(cs_hex)) ||
+            !parse_str_field(os, oe, "leaf0_hash_hex", h0_hex, sizeof(h0_hex)) ||
+            !parse_str_field(os, oe, "sibling_hash_hex", sib_hex, sizeof(sib_hex)) ||
+            !parse_str_field(os, oe, "p2mr_root_hex", root_hex, sizeof(root_hex)) ||
+            !parse_str_field(os, oe, "p2mr_script_pubkey_hex", spk_hex, sizeof(spk_hex)) ||
+            !parse_str_field(os, oe, "p2mr_bech32m_address", bc1z_exp, sizeof(bc1z_exp))) {
+            fprintf(stderr, "FAIL: malformed BIP-341/360 interop vector\n");
+            free(vec_json);
+            return 1;
+        }
+        uint8_t l0[512], sib[32], root_exp[32], h0_exp[32], h0_got[32], root_got[32];
+        size_t l0_len = 0, sib_len = 0, r_len = 0, h0_len = 0;
+        if (!hex_to_bytes(l0_hex, l0, sizeof(l0), &l0_len) ||
+            !hex_to_bytes(sib_hex, sib, 32, &sib_len) ||
+            !hex_to_bytes(root_hex, root_exp, 32, &r_len) ||
+            !hex_to_bytes(h0_hex, h0_exp, 32, &h0_len)) {
+            free(vec_json);
+            return 1;
+        }
+        uint8_t cs_got[9];
+        size_t cs_len = encode_compact_size((uint64_t)l0_len, cs_got);
+        char cs_got_hex[32];
+        bytes_to_hex(cs_got, cs_len, cs_got_hex);
+        if (strcmp(cs_got_hex, cs_hex) != 0) {
+            fprintf(stderr, "FAIL: CompactSize mismatch on %s\n", name);
+            free(vec_json);
+            return 1;
+        }
+        tap_leaf_hash((uint8_t)lv, l0, l0_len, h0_got);
+        tap_branch_hash(h0_got, sib, root_got);
+        if (memcmp(h0_got, h0_exp, 32) != 0 || memcmp(root_got, root_exp, 32) != 0) {
+            fprintf(stderr, "FAIL: TapLeaf/TapBranch mismatch on %s\n", name);
+            free(vec_json);
+            return 1;
+        }
+        uint8_t spk[34];
+        spk[0] = 0x52U; spk[1] = 0x20U;
+        memcpy(spk + 2, root_got, 32);
+        char spk_got_hex[70];
+        bytes_to_hex(spk, 34, spk_got_hex);
+        char bc1z_got[128];
+        if (strcmp(spk_got_hex, spk_hex) != 0 ||
+            !bech32m_encode_segwit("bc", 2U, root_got, 32, bc1z_got, sizeof(bc1z_got)) ||
+            strcmp(bc1z_got, bc1z_exp) != 0) {
+            fprintf(stderr, "FAIL: scriptPubKey or bc1z mismatch on %s\n", name);
+            free(vec_json);
+            return 1;
+        }
+        /* Tamper 9: Legacy P2MRLeaf tag OR broken 1-byte CompactSize on 260B script MUST NOT match! */
+        if (l0_len >= 253U) {
+            uint8_t bad_legacy[32], bad_1byte[32];
+            tap_leaf_hash_with_tag("P2MRLeaf", (uint8_t)lv, l0, l0_len, 1, bad_legacy);
+            tap_leaf_hash_with_tag("TapLeaf", (uint8_t)lv, l0, l0_len, 0, bad_1byte);
+            if (memcmp(bad_legacy, h0_exp, 32) == 0 || memcmp(bad_1byte, h0_exp, 32) == 0) {
+                fprintf(stderr, "FAIL Tamper 9: legacy P2MRLeaf or 1-byte CompactSize matched!\n");
+                free(vec_json);
+                return 1;
+            }
+            tamper9_ok = 1;
+        }
+        iop_cnt++;
+        cur = oe + 1;
+    }
+    if (iop_cnt != 3 || !tamper9_ok) {
+        fprintf(stderr, "FAIL: expected 3 BIP-341/360 interop vectors & tamper 9\n");
+        free(vec_json);
+        return 1;
+    }
+    printf("[PASS] Chain 2B1: Verified 2/2 BIP-350 Bech32m + 3/3 official BIP-341/BIP-360 TapLeaf/TapBranch/CompactSize/bc1z interop vectors.\n");
+
+    /* Part B2: Verify ALL 5 live exact-XOF WOTS+C + BIP-360 P2MR vectors */
     const char *arr_pos = strstr(vec_json, "\"p2mr_signed_vectors\"");
     if (!arr_pos) { free(vec_json); return 1; }
-    const char *cur = strchr(arr_pos, '[');
+    cur = strchr(arr_pos, '[');
     if (!cur) { free(vec_json); return 1; }
     ++cur;
 
@@ -530,13 +813,14 @@ int main(void) {
     int tamper_tested = 0;
     while (1) {
         const char *obj_start = strchr(cur, '{');
-        if (!obj_start) break;
+        const char *arr_end = strchr(cur, ']');
+        if (!obj_start || (arr_end && arr_end < obj_start)) break;
         const char *obj_end = strchr(obj_start, '}');
         if (!obj_end) break;
 
         char name[128], pk_seed_hex[128], pk_root_hex[128], sighash_hex[128];
-        char leaf0_hex[256], cb_hex[256], root_hex[128];
-        uint64_t n_bytes = 0, b_z = 0, target_sum = 0, ctr = 0;
+        char leaf0_hex[1024], cb_hex[256], root_hex[128], spk_hex[128], bc1z_exp[128];
+        uint64_t n_bytes = 0, xof_bits = 0, b_z = 0, target_sum = 0, ctr = 0;
         uint16_t radices[64];
         size_t l_total = 0;
         uint8_t chains[64][32];
@@ -544,6 +828,7 @@ int main(void) {
 
         if (!parse_str_field(obj_start, obj_end, "name", name, sizeof(name)) ||
             !parse_u64_field(obj_start, obj_end, "n_bytes", &n_bytes) ||
+            !parse_u64_field(obj_start, obj_end, "xof_bits", &xof_bits) ||
             !parse_u64_field(obj_start, obj_end, "b_z", &b_z) ||
             !parse_u64_field(obj_start, obj_end, "target_sum", &target_sum) ||
             !parse_u64_field(obj_start, obj_end, "ctr", &ctr) ||
@@ -554,28 +839,35 @@ int main(void) {
             !parse_hex_array(obj_start, obj_end, "chains_hex", chains, 64, &chains_len) ||
             !parse_str_field(obj_start, obj_end, "leaf0_script_hex", leaf0_hex, sizeof(leaf0_hex)) ||
             !parse_str_field(obj_start, obj_end, "control_block_hex", cb_hex, sizeof(cb_hex)) ||
-            !parse_str_field(obj_start, obj_end, "p2mr_root_hex", root_hex, sizeof(root_hex))) {
-            fprintf(stderr, "FAIL: malformed vector JSON object\n");
+            !parse_str_field(obj_start, obj_end, "p2mr_root_hex", root_hex, sizeof(root_hex)) ||
+            !parse_str_field(obj_start, obj_end, "p2mr_script_pubkey_hex", spk_hex, sizeof(spk_hex)) ||
+            !parse_str_field(obj_start, obj_end, "p2mr_bech32m_address", bc1z_exp, sizeof(bc1z_exp))) {
+            fprintf(stderr, "FAIL: malformed signed vector JSON object\n");
             free(vec_json);
             return 1;
         }
 
-        uint8_t pk_seed[32], pk_root[32], sighash[32], leaf0[128], cb[128], root[32];
+        uint8_t pk_seed[32], pk_root[32], sighash[32], leaf0[512], cb[128], root[32];
         size_t pk_seed_len = 0, pk_root_len = 0, sh_len = 0, l0_len = 0, cb_len = 0, root_len = 0;
         if (!hex_to_bytes(pk_seed_hex, pk_seed, 32, &pk_seed_len) ||
             !hex_to_bytes(pk_root_hex, pk_root, 32, &pk_root_len) ||
             !hex_to_bytes(sighash_hex, sighash, 32, &sh_len) ||
-            !hex_to_bytes(leaf0_hex, leaf0, 128, &l0_len) ||
-            !hex_to_bytes(cb_hex, cb, 128, &cb_len) ||
+            !hex_to_bytes(leaf0_hex, leaf0, sizeof(leaf0), &l0_len) ||
+            !hex_to_bytes(cb_hex, cb, sizeof(cb), &cb_len) ||
             !hex_to_bytes(root_hex, root, 32, &root_len)) {
             fprintf(stderr, "FAIL: hex decode error on %s\n", name);
             free(vec_json);
             return 1;
         }
 
+        if (compute_xof_bits(radices, l_total) != (size_t)xof_bits) {
+            fprintf(stderr, "FAIL: xof_bits mismatch on %s\n", name);
+            free(vec_json);
+            return 1;
+        }
         if (!verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
                           pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, chains, chains_len)) {
-            fprintf(stderr, "FAIL: WOTS+C verify failed on %s\n", name);
+            fprintf(stderr, "FAIL: Exact-XOF WOTS+C verify failed on %s\n", name);
             free(vec_json);
             return 1;
         }
@@ -584,82 +876,64 @@ int main(void) {
             free(vec_json);
             return 1;
         }
+        char bc1z_got[128];
+        if (!bech32m_encode_segwit("bc", 2U, root, 32, bc1z_got, sizeof(bc1z_got)) ||
+            strcmp(bc1z_got, bc1z_exp) != 0) {
+            fprintf(stderr, "FAIL: P2MR bc1z mismatch on %s\n", name);
+            free(vec_json);
+            return 1;
+        }
         vec_count++;
 
-        /* Run 7 cryptographic tamper tests on the full 128-bit hybrid vector (vec_count == 3) */
+        /* Run 7 cryptographic tamper tests on vector 3 (Hybrid_W64x18_W32x4_bz0) */
         if (vec_count == 3) {
-            /* Tamper 1: Flip 1 bit in Bitcoin sighash */
             uint8_t bad_msg[32];
             memcpy(bad_msg, sighash, 32);
             bad_msg[0] ^= 0x01U;
             if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
                              pk_seed, pk_root, bad_msg, sh_len, (uint32_t)ctr, chains, chains_len)) {
-                fprintf(stderr, "FAIL Tamper 1: forged sighash accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 1\n"); free(vec_json); return 1;
             }
-            /* Tamper 2: Flip 1 bit in chain element 0 */
             uint8_t bad_chains[64][32];
             memcpy(bad_chains, chains, sizeof(bad_chains));
             bad_chains[0][0] ^= 0x80U;
             if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
                              pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, bad_chains, chains_len)) {
-                fprintf(stderr, "FAIL Tamper 2: forged chain element accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 2\n"); free(vec_json); return 1;
             }
-            /* Tamper 3: Increment grinding counter */
             if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
                              pk_seed, pk_root, sighash, sh_len, (uint32_t)(ctr + 1U), chains, chains_len)) {
-                fprintf(stderr, "FAIL Tamper 3: tampered counter accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 3\n"); free(vec_json); return 1;
             }
-            /* Tamper 4: Flip 1 bit in P2MR Merkle sibling */
             uint8_t bad_cb[128];
             memcpy(bad_cb, cb, cb_len);
             bad_cb[1] ^= 0x01U;
             if (p2mr_verify_control_block(root, leaf0, l0_len, bad_cb, cb_len)) {
-                fprintf(stderr, "FAIL Tamper 4: forged P2MR Merkle sibling accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 4\n"); free(vec_json); return 1;
             }
-            /* Tamper 5: Wrong fixed target sum S + 1 */
             if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)(target_sum + 1U),
                              pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, chains, chains_len)) {
-                fprintf(stderr, "FAIL Tamper 5: wrong fixed sum accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 5\n"); free(vec_json); return 1;
             }
-            /* Tamper 6: Tampered P2MR leaf version byte (0xc2 vs 0xc0) */
             memcpy(bad_cb, cb, cb_len);
             bad_cb[0] ^= 0x02U;
             if (p2mr_verify_control_block(root, leaf0, l0_len, bad_cb, cb_len)) {
-                fprintf(stderr, "FAIL Tamper 6: wrong P2MR leaf version accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 6\n"); free(vec_json); return 1;
             }
-            /* Tamper 7: Truncated chain vector (chains_len - 1) */
             if (verify_wotsc((size_t)n_bytes, radices, l_total, (size_t)b_z, (size_t)target_sum,
                              pk_seed, pk_root, sighash, sh_len, (uint32_t)ctr, chains, chains_len - 1)) {
-                fprintf(stderr, "FAIL Tamper 7: truncated signature accepted!\n");
-                free(vec_json);
-                return 1;
+                fprintf(stderr, "FAIL Tamper 7\n"); free(vec_json); return 1;
             }
             tamper_tested = 7;
         }
-
         cur = obj_end + 1;
-        const char *next_brace = strchr(cur, '{');
-        const char *arr_end = strchr(cur, ']');
-        if (!next_brace || (arr_end && arr_end < next_brace)) break;
     }
     free(vec_json);
-    if (vec_count != 4 || tamper_tested != 7) {
-        fprintf(stderr, "FAIL: expected 4 vectors & 7 crypto tamper tests, got %d & %d\n", vec_count, tamper_tested);
+    if (vec_count != 5 || tamper_tested != 7) {
+        fprintf(stderr, "FAIL: expected 5 signed vectors & 7 crypto tamper tests, got %d & %d\n", vec_count, tamper_tested);
         return 1;
     }
-    printf("[PASS] Chain 2B: All 4/4 live WOTS+C + BIP-360 P2MR signed vectors verified byte-for-byte.\n");
+    printf("[PASS] Chain 2B2: All 5/5 live exact-XOF WOTS+C + BIP-360 P2MR vectors verified (incl. 260B script & 140-bit XOF).\n");
 
     /* Part C: Exact Integer BIP-141 / BIP-360 Witness Economics Audit + Tamper Test 8 */
     char *econ_json = read_entire_file("data/bip360_economics.json");
@@ -676,7 +950,8 @@ int main(void) {
     int econ_count = 0;
     while (1) {
         const char *os = strchr(cur, '{');
-        if (!os) break;
+        const char *ae = strchr(cur, ']');
+        if (!os || (ae && ae < os)) break;
         const char *oe = strchr(os, '}');
         if (!oe) break;
 
@@ -703,22 +978,19 @@ int main(void) {
         }
         econ_count++;
         cur = oe + 1;
-        const char *nb = strchr(cur, '{');
-        const char *ae = strchr(cur, ']');
-        if (!nb || (ae && ae < nb)) break;
     }
     free(econ_json);
-    if (econ_count != 19) {
-        fprintf(stderr, "FAIL: expected 19 BIP-360 economics rows, got %d\n", econ_count);
+    if (econ_count != 20) {
+        fprintf(stderr, "FAIL: expected 20 BIP-360 economics rows, got %d\n", econ_count);
         return 1;
     }
     /* Tamper 8: Mutated BIP-360 witness weight (+1 WU) MUST fail exact check */
     uint64_t real_wu = p2mr_weight_wu(2822U, 32U, 0U);
     if (real_wu + 1U == 3413U || 4000000U / real_wu != 1171U) {
-        fprintf(stderr, "FAIL Tamper 8: BIP-360 weight integrity check failed!\n");
+        fprintf(stderr, "FAIL Tamper 8\n");
         return 1;
     }
-    printf("[PASS] Chain 2C: All 19/19 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified.\n");
-    printf("[PASS] Chain 2D: All 8/8 adversarial tamper rejection tests passed.\n");
+    printf("[PASS] Chain 2C: All 20/20 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. SHRINCS BIP-363).\n");
+    printf("[PASS] Chain 2D: All 9/9 adversarial tamper rejection tests passed (incl. legacy P2MRLeaf & 3B CompactSize).\n");
     return 0;
 }

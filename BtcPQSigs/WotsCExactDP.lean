@@ -13,8 +13,10 @@ Formalizes the exact mixed-radix fixed-sum cardinality `N(ws, S) = |{d ∈ ∏ F
      with `dpCount`, enabling sub-second pure-kernel certification even for `w = 1024`, `S = 8733`!
 3. Certifies in Lean 4's pure kernel (`decide +kernel`, ZERO `native_decide`) all flagship
    128/160/192/256-bit `WOTS+C` records (`196 B`, `211 B`, `243 B`, `258 B`, `338 B`,
-   `383 B`, `555 B`, `996 B`) and all 6 strict hybrid-vs-uniform dominance theorems
-   (including `-21.6%` verifier `OP_SHA256` savings at `402 B`, `G ≤ 2^8`).
+   `383 B`, `555 B`, `996 B`) under the exact uniform XOF verifier domain
+   `2^(B + b_z) ≤ 2^G * N(w, S)` and all 7 strict hybrid-vs-uniform dominance theorems
+   (including `-27.9%` verifier `OP_SHA256` savings at `402 B`, `G ≤ 2^8`, and `-43.7%`
+   at `227 B`, `G ≤ 2^12`).
 -/
 
 namespace BtcPQSigs.WotsCExactDP
@@ -424,7 +426,17 @@ theorem ieCount_matches_dpCount_small2 :
 theorem ieCount_matches_dpCount_small3 :
     ieCountHybrid 16 4 8 2 25 = dpCount [16, 16, 16, 16, 8, 8] 25 := by decide +kernel
 
-/-- Exact WOTS+C specification record. -/
+/-- Minimum bit width `B` such that `n < 2^B` (computed by bounded structural recursion). -/
+def bitLengthFuel : Nat → Nat → Nat
+  | 0, _ => 0
+  | _, 0 => 0
+  | fuel + 1, n => 1 + bitLengthFuel fuel (n >>> 1)
+
+/-- Exact XOF digest bit width `B = bitLength (wProd - 1)` satisfying `wProd ≤ 2^B`. -/
+def xofBitWidth (wProd : Nat) : Nat :=
+  if wProd ≤ 1 then 0 else bitLengthFuel 512 (wProd - 1)
+
+/-- Exact WOTS+C specification record under the exact uniform XOF verifier domain `2^(B + b_z)`. -/
 structure WotsCRecord where
   nBytes : Nat
   secBits : Nat
@@ -440,22 +452,32 @@ structure WotsCRecord where
 
 def WotsCRecord.wProd (r : WotsCRecord) : Nat := r.w1 ^ r.l1 * r.w2 ^ r.l2
 def WotsCRecord.mFull (r : WotsCRecord) : Nat := r.wProd * 2 ^ r.bz
+def WotsCRecord.xofBits (r : WotsCRecord) : Nat := xofBitWidth r.wProd
+def WotsCRecord.xofDomain (r : WotsCRecord) : Nat := 2 ^ (r.xofBits + r.bz)
 def WotsCRecord.maxS (r : WotsCRecord) : Nat := r.l1 * (r.w1 - 1) + r.l2 * (r.w2 - 1)
 def WotsCRecord.verifOps (r : WotsCRecord) : Nat := r.maxS - r.targetSum + 2
 def WotsCRecord.sigBytesNoR (r : WotsCRecord) : Nat := (r.l1 + r.l2) * r.nBytes + r.ctrBytes
 def WotsCRecord.nValid (r : WotsCRecord) : Nat := ieCountHybrid r.w1 r.l1 r.w2 r.l2 r.targetSum
 
-/-- Exact zero-float certificate predicate: domain security + grinding ratio `M_full ≤ 2^G * N(w, S)`. -/
+/-- Exact zero-float certificate predicate aligned 100% with the XOF verifier domain:
+    1. Domain security `W * 2^bz ≥ 2^secBits`
+    2. Exact bit-width containment `W ≤ 2^B`
+    3. Valid target sum `S ≤ S_max`
+    4. Exact verifier-domain grinding bound `2^(B + b_z) ≤ 2^G * N(w, S)`
+    5. Exact zero-float signing failure bound `1000 * 2^(8*c) * N(w, S) ≥ 44362 * 2^(B + b_z)`
+       (strictly implying `(1 - N / 2^(B + b_z))^(2^(8*c)) < 2^(-64)`). -/
 def WotsCRecord.certValid (r : WotsCRecord) : Bool :=
   decide (r.mFull ≥ 2 ^ r.secBits) &&
+  decide (r.wProd ≤ 2 ^ r.xofBits) &&
   decide (r.targetSum ≤ r.maxS) &&
-  decide (r.mFull ≤ 2 ^ r.grindBudgetLog2 * r.nValid)
+  decide (r.xofDomain ≤ 2 ^ r.grindBudgetLog2 * r.nValid) &&
+  decide (1000 * 2 ^ (8 * r.ctrBytes) * r.nValid ≥ 44362 * r.xofDomain)
 
-/-- Strict antichain certificate predicate: `|A_S| = N(w, S) ≥ 2^secBits` AND grinding bound. -/
+/-- Strict antichain certificate predicate: `|A_S| = N(w, S) ≥ 2^secBits`, `b_z = 0`, AND exact XOF grinding bound. -/
 def WotsCRecord.certStrictAntichain (r : WotsCRecord) : Bool :=
   r.certValid && decide (r.bz = 0) && decide (r.nValid ≥ 2 ^ r.secBits)
 
-/-! ### Flagship 1-Time `WOTS+C` Certified Records (128 / 160 / 192 / 256-bit) -/
+/-! ### Flagship 1-Time `WOTS+C` Certified Records (128 / 160 / 192 / 256-bit, Exact XOF Domain) -/
 
 def rec_128_196B_g20 : WotsCRecord := ⟨16, 128, 1024, 12, 1024, 0, 8, 7135, 4, 20⟩
 def rec_128_196B_g24 : WotsCRecord := ⟨16, 128, 1024, 12, 1024, 0, 8, 8733, 4, 24⟩
@@ -464,9 +486,9 @@ def rec_128_211B_g16 : WotsCRecord := ⟨16, 128, 1024, 11, 512, 2, 0, 8686, 3, 
 def rec_128_strict_243B_g12 : WotsCRecord := ⟨16, 128, 1024, 5, 512, 10, 0, 6084, 3, 12⟩
 def rec_128_strict_243B_g16 : WotsCRecord := ⟨16, 128, 1024, 6, 512, 9, 0, 6778, 3, 16⟩
 def rec_128_258B_g12 : WotsCRecord := ⟨16, 128, 256, 16, 256, 0, 0, 2040, 2, 12⟩
-def rec_128_338B_g8  : WotsCRecord := ⟨16, 128, 96, 4, 64, 17, 0, 761, 2, 8⟩
+def rec_128_338B_g8  : WotsCRecord := ⟨16, 128, 128, 2, 64, 19, 0, 756, 2, 8⟩
 def rec_128_strict_370B_g8 : WotsCRecord := ⟨16, 128, 64, 18, 48, 5, 0, 728, 2, 8⟩
-def rec_128_275B_ht  : WotsCRecord := ⟨16, 128, 192, 16, 128, 1, 0, 2040, 3, 12⟩
+def rec_128_275B_ht  : WotsCRecord := ⟨16, 128, 256, 9, 128, 8, 0, 2135, 3, 12⟩
 def rec_160_383B_g20 : WotsCRecord := ⟨20, 160, 256, 19, 256, 0, 8, 2422, 3, 20⟩
 def rec_192_555B_g20 : WotsCRecord := ⟨24, 192, 256, 23, 256, 0, 8, 2932, 3, 20⟩
 def rec_256_996B_g24 : WotsCRecord := ⟨32, 256, 256, 27, 128, 4, 12, 4360, 4, 24⟩
@@ -493,11 +515,13 @@ theorem cert_wots_128_211B_g16 :
 
 theorem cert_wots_128_strict_243B_g12 :
     rec_128_strict_243B_g12.certStrictAntichain = true ∧
+    rec_128_strict_243B_g12.xofBits = 140 ∧
     rec_128_strict_243B_g12.sigBytesNoR = 243 ∧
     rec_128_strict_243B_g12.verifOps = 4143 := by decide +kernel
 
 theorem cert_wots_128_strict_243B_g16 :
     rec_128_strict_243B_g16.certStrictAntichain = true ∧
+    rec_128_strict_243B_g16.xofBits = 141 ∧
     rec_128_strict_243B_g16.sigBytesNoR = 243 ∧
     rec_128_strict_243B_g16.verifOps = 3961 := by decide +kernel
 
@@ -508,18 +532,21 @@ theorem cert_wots_128_258B_g12 :
 
 theorem cert_wots_128_338B_g8 :
     rec_128_338B_g8.certValid = true ∧
+    rec_128_338B_g8.xofBits = 128 ∧
     rec_128_338B_g8.sigBytesNoR = 338 ∧
-    rec_128_338B_g8.verifOps = 692 := by decide +kernel
+    rec_128_338B_g8.verifOps = 697 := by decide +kernel
 
 theorem cert_wots_128_strict_370B_g8 :
     rec_128_strict_370B_g8.certStrictAntichain = true ∧
+    rec_128_strict_370B_g8.xofBits = 136 ∧
     rec_128_strict_370B_g8.sigBytesNoR = 370 ∧
     rec_128_strict_370B_g8.verifOps = 643 := by decide +kernel
 
 theorem cert_wots_128_275B_ht :
     rec_128_275B_ht.certValid = true ∧
+    rec_128_275B_ht.xofBits = 128 ∧
     rec_128_275B_ht.sigBytesNoR = 275 ∧
-    rec_128_275B_ht.verifOps = 1145 := by decide +kernel
+    rec_128_275B_ht.verifOps = 1178 := by decide +kernel
 
 theorem cert_wots_160_383B_g20 :
     rec_160_383B_g20.certValid = true ∧
@@ -536,60 +563,75 @@ theorem cert_wots_256_996B_g24 :
     rec_256_996B_g24.sigBytesNoR = 996 ∧
     rec_256_996B_g24.verifOps = 3035 := by decide +kernel
 
-/-! ### Exact Hybrid-vs-Uniform Strict Dominance Separation Theorems -/
+/-! ### Exact Hybrid-vs-Uniform Strict Dominance Separation Theorems (Exact XOF Domain) -/
 
-def dom_402B_uniform : WotsCRecord := ⟨16, 128, 48, 23, 48, 0, 0, 602, 2, 8⟩
+def dom_227B_uniform : WotsCRecord := ⟨16, 128, 1024, 13, 1024, 0, 0, 7641, 3, 12⟩
+def dom_227B_hybrid  : WotsCRecord := ⟨16, 128, 1024, 2, 512, 12, 0, 4992, 3, 12⟩
+
+def dom_402B_uniform : WotsCRecord := ⟨16, 128, 48, 23, 48, 0, 0, 560, 2, 8⟩
 def dom_402B_hybrid  : WotsCRecord := ⟨16, 128, 64, 3, 32, 22, 0, 496, 2, 8⟩
 
-def dom_658B_uniform : WotsCRecord := ⟨16, 128, 12, 36, 12, 0, 0, 235, 2, 8⟩
+def dom_658B_uniform : WotsCRecord := ⟨16, 128, 12, 36, 12, 0, 0, 226, 2, 8⟩
 def dom_658B_hybrid  : WotsCRecord := ⟨16, 128, 16, 5, 8, 36, 0, 196, 2, 8⟩
 
-def dom_643B_uniform : WotsCRecord := ⟨16, 128, 12, 36, 12, 0, 0, 258, 3, 12⟩
+def dom_643B_uniform : WotsCRecord := ⟨16, 128, 12, 36, 12, 0, 0, 254, 3, 12⟩
 def dom_643B_hybrid  : WotsCRecord := ⟨16, 128, 16, 8, 8, 32, 0, 226, 3, 12⟩
 
 def dom_434B_uniform : WotsCRecord := ⟨16, 128, 32, 26, 32, 0, 0, 461, 2, 8⟩
-def dom_434B_hybrid  : WotsCRecord := ⟨16, 128, 32, 11, 24, 16, 0, 410, 2, 8⟩
+def dom_434B_hybrid  : WotsCRecord := ⟨16, 128, 32, 20, 16, 7, 0, 419, 2, 8⟩
 
 def dom_354B_uniform : WotsCRecord := ⟨16, 128, 64, 22, 64, 0, 0, 742, 2, 8⟩
-def dom_354B_hybrid  : WotsCRecord := ⟨16, 128, 64, 13, 48, 9, 0, 677, 2, 8⟩
+def dom_354B_hybrid  : WotsCRecord := ⟨16, 128, 64, 18, 32, 4, 0, 684, 2, 8⟩
 
-def dom_323B_uniform : WotsCRecord := ⟨16, 128, 96, 20, 96, 0, 0, 1231, 3, 12⟩
-def dom_323B_hybrid  : WotsCRecord := ⟨16, 128, 96, 14, 64, 6, 0, 1115, 3, 12⟩
+def dom_323B_uniform : WotsCRecord := ⟨16, 128, 96, 20, 96, 0, 0, 1220, 3, 12⟩
+def dom_323B_hybrid  : WotsCRecord := ⟨16, 128, 128, 8, 64, 12, 0, 1165, 3, 12⟩
+
+/-- **Flagship Hybrid Dominance Theorem (227 B, G ≤ 2^12)**:
+Power-of-2 hybrid `(1024×2 + 512×12)` saves **2,472 `OP_SHA256`** (`5,660 -> 3,188`, **-43.7%**!). -/
+theorem hybrid_strictly_beats_uniform_227B :
+    dom_227B_uniform.certValid = true ∧
+    dom_227B_hybrid.certValid = true ∧
+    dom_227B_hybrid.sigBytesNoR = 227 ∧
+    dom_227B_uniform.verifOps = 5660 ∧
+    dom_227B_hybrid.verifOps = 3188 ∧
+    dom_227B_hybrid.verifOps + 2472 = dom_227B_uniform.verifOps ∧
+    2472 * 1000 > 436 * dom_227B_uniform.verifOps := by decide +kernel
 
 /-- **Flagship Hybrid Dominance Theorem (402 B, G ≤ 2^8)**:
-Hybrid `(64×3 + 32×22)` saves **104 `OP_SHA256`** (`481 -> 377`, **-21.6%** verifier cost!). -/
+Power-of-2 hybrid `(64×3 + 32×22)` (`B = 128`, zero rejection overhead) saves **146 `OP_SHA256`**
+(`523 -> 377`, **-27.9%** verifier cost over best uniform `48×23`!). -/
 theorem hybrid_strictly_beats_uniform_402B :
     dom_402B_uniform.certValid = true ∧
     dom_402B_hybrid.certValid = true ∧
     dom_402B_hybrid.sigBytesNoR = 402 ∧
-    dom_402B_uniform.verifOps = 481 ∧
+    dom_402B_uniform.verifOps = 523 ∧
     dom_402B_hybrid.verifOps = 377 ∧
-    dom_402B_hybrid.verifOps + 104 = dom_402B_uniform.verifOps ∧
-    104 * 1000 > 216 * dom_402B_uniform.verifOps := by decide +kernel
+    dom_402B_hybrid.verifOps + 146 = dom_402B_uniform.verifOps ∧
+    146 * 1000 > 279 * dom_402B_uniform.verifOps := by decide +kernel
 
 theorem hybrid_strictly_beats_uniform_658B :
     dom_658B_uniform.certValid = true ∧
     dom_658B_hybrid.certValid = true ∧
     dom_658B_hybrid.sigBytesNoR = 658 ∧
-    dom_658B_uniform.verifOps = 163 ∧
+    dom_658B_uniform.verifOps = 172 ∧
     dom_658B_hybrid.verifOps = 133 ∧
-    dom_658B_hybrid.verifOps + 30 = dom_658B_uniform.verifOps := by decide +kernel
+    dom_658B_hybrid.verifOps + 39 = dom_658B_uniform.verifOps := by decide +kernel
 
 theorem hybrid_strictly_beats_uniform_643B :
     dom_643B_uniform.certValid = true ∧
     dom_643B_hybrid.certValid = true ∧
     dom_643B_hybrid.sigBytesNoR = 643 ∧
-    dom_643B_uniform.verifOps = 140 ∧
+    dom_643B_uniform.verifOps = 144 ∧
     dom_643B_hybrid.verifOps = 120 ∧
-    dom_643B_hybrid.verifOps + 20 = dom_643B_uniform.verifOps := by decide +kernel
+    dom_643B_hybrid.verifOps + 24 = dom_643B_uniform.verifOps := by decide +kernel
 
 theorem hybrid_strictly_beats_uniform_434B :
     dom_434B_uniform.certValid = true ∧
     dom_434B_hybrid.certValid = true ∧
     dom_434B_hybrid.sigBytesNoR = 434 ∧
     dom_434B_uniform.verifOps = 347 ∧
-    dom_434B_hybrid.verifOps = 301 ∧
-    dom_434B_hybrid.verifOps + 46 = dom_434B_uniform.verifOps := by decide +kernel
+    dom_434B_hybrid.verifOps = 308 ∧
+    dom_434B_hybrid.verifOps + 39 = dom_434B_uniform.verifOps := by decide +kernel
 
 theorem hybrid_strictly_beats_uniform_354B :
     dom_354B_uniform.certValid = true ∧
@@ -597,16 +639,16 @@ theorem hybrid_strictly_beats_uniform_354B :
     dom_354B_hybrid.sigBytesNoR = 354 ∧
     dom_354B_uniform.sigBytesNoR = 354 ∧
     dom_354B_uniform.verifOps = 646 ∧
-    dom_354B_hybrid.verifOps = 567 ∧
-    dom_354B_hybrid.verifOps + 79 = dom_354B_uniform.verifOps := by decide +kernel
+    dom_354B_hybrid.verifOps = 576 ∧
+    dom_354B_hybrid.verifOps + 70 = dom_354B_uniform.verifOps := by decide +kernel
 
 theorem hybrid_strictly_beats_uniform_323B :
     dom_323B_uniform.certValid = true ∧
     dom_323B_hybrid.certValid = true ∧
     dom_323B_hybrid.sigBytesNoR = 323 ∧
     dom_323B_uniform.sigBytesNoR = 323 ∧
-    dom_323B_uniform.verifOps = 671 ∧
-    dom_323B_hybrid.verifOps = 595 ∧
-    dom_323B_hybrid.verifOps + 76 = dom_323B_uniform.verifOps := by decide +kernel
+    dom_323B_uniform.verifOps = 682 ∧
+    dom_323B_hybrid.verifOps = 609 ∧
+    dom_323B_hybrid.verifOps + 73 = dom_323B_uniform.verifOps := by decide +kernel
 
 end BtcPQSigs.WotsCExactDP

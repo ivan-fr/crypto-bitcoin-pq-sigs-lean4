@@ -1,21 +1,30 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 105 Core & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 123 Core & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
 NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 -/
 
--- 1. FIPS 180-4 SHA-256 & BIP-360 P2MR Tagged Hashing (7 theorems)
-#print axioms BtcPQSigs.Sha256.p2mrBranchHash_comm
+-- 1. FIPS 180-4 SHA-256, CompactSize, BIP-341/BIP-360 TapLeaf/TapBranch & BIP-350 Bech32m (16 theorems)
+#print axioms BtcPQSigs.Sha256.encodeCompactSize_length
+#print axioms BtcPQSigs.Sha256.decodeCompactSize_encodeCompactSize_lt253
+#print axioms BtcPQSigs.Sha256.decodeCompactSize_encodeCompactSize_u16
+#print axioms BtcPQSigs.Sha256.compactSize_boundaries
+#print axioms BtcPQSigs.Sha256.tapBranchHash_comm
 #print axioms BtcPQSigs.Sha256.sha256_length
 #print axioms BtcPQSigs.Sha256.taggedHash_length
+#print axioms BtcPQSigs.Sha256.p2mrScriptPubKey_length
 #print axioms BtcPQSigs.Sha256.sha256_cavp_empty
 #print axioms BtcPQSigs.Sha256.sha256_cavp_abc
 #print axioms BtcPQSigs.Sha256.sha256_cavp_448bit
 #print axioms BtcPQSigs.Sha256.sha256_cavp_896bit
+#print axioms BtcPQSigs.Sha256.bech32m_bip350_official_vectors
+#print axioms BtcPQSigs.Sha256.bip360_interop_audit_root_and_bc1z
+#print axioms BtcPQSigs.Sha256.bip360_long_script_260B_compactsize
+#print axioms BtcPQSigs.Sha256.bip341_bip360_two_leaf_op1_op2_interop
 
 -- 2. Universal WOTS+C Antichain & Asymmetric-Sum Conservation (9 theorems)
 #print axioms BtcPQSigs.WotsCAntichain.componentwiseLe_sum_le
@@ -28,7 +37,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCAntichain.verifySteps_valid
 #print axioms BtcPQSigs.WotsCAntichain.prodList_replicate
 
--- 3. Exact Generating-Function DP & Hybrid Dominance (25 theorems)
+-- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (26 theorems)
 #print axioms BtcPQSigs.WotsCExactDP.dpCount_eq_countValidSum
 #print axioms BtcPQSigs.WotsCExactDP.length_enumValid
 #print axioms BtcPQSigs.WotsCExactDP.sumList_dpPoly_eq_prodList
@@ -48,6 +57,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_160_383B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_192_555B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_256_996B_g24
+#print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_227B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_402B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_658B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_643B
@@ -92,12 +102,13 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_compact_12105B
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_ultra_11046B
 
--- 5. BIP-360 Witness Economics & Inversion Theorems (14 theorems)
+-- 5. BIP-360 Witness Economics, SHRINCS BIP-363 & Inversion Theorems (15 theorems)
 #print axioms BtcPQSigs.Bip360Economics.txVBytes_mono
 #print axioms BtcPQSigs.Bip360Economics.txPerBlock_anti_mono
 #print axioms BtcPQSigs.Bip360Economics.p2mrWeight_depth_step
 #print axioms BtcPQSigs.Bip360Economics.baseline_p2tr_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_fips205_128s_exact
+#print axioms BtcPQSigs.Bip360Economics.baseline_shrincs_bip363_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_mldsa44_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_falcon512_exact
 #print axioms BtcPQSigs.Bip360Economics.btc_slhdsa_c_q32_beats_mldsa44
@@ -108,17 +119,24 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.Bip360Economics.slhdsa_c_q64_throughput_gain_over_fips205
 #print axioms BtcPQSigs.Bip360Economics.bip360_m1_flagship_exact
 
--- 6. P2MR Completeness & Live Kernel Verification (10 theorems)
+-- 6. Exact-XOF Bijection, P2MR Completeness & Live Kernel Verification (17 theorems)
+#print axioms BtcPQSigs.P2MRVerifier.reconstructNat_lt_prodList
+#print axioms BtcPQSigs.P2MRVerifier.extractDigits_reconstructNat
+#print axioms BtcPQSigs.P2MRVerifier.extractDigits_valid
+#print axioms BtcPQSigs.P2MRVerifier.reconstructNat_extractDigits
+#print axioms BtcPQSigs.P2MRVerifier.decodeDigestXOF_iff
 #print axioms BtcPQSigs.P2MRVerifier.chainIter_add
 #print axioms BtcPQSigs.P2MRVerifier.chainIter_split_valid
 #print axioms BtcPQSigs.P2MRVerifier.evalChains_complete
 #print axioms BtcPQSigs.P2MRVerifier.p2mr_two_leaf_complete
 #print axioms BtcPQSigs.P2MRVerifier.live_hybrid_wotsc_verifies
 #print axioms BtcPQSigs.P2MRVerifier.live_p2mr_control_block_verifies
+#print axioms BtcPQSigs.P2MRVerifier.live_p2mr_audit_and_long_script_verify
 #print axioms BtcPQSigs.P2MRVerifier.tamper_sighash_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_chain_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_counter_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_merkle_sibling_rejected
+#print axioms BtcPQSigs.P2MRVerifier.tamper_legacy_tag_rejected
 
 -- 7. Master Synthesis Theorems (5 theorems)
 #print axioms BtcPQSigs.Main.master_wotsc_universal_foundations

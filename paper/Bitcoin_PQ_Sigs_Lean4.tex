@@ -40,59 +40,63 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 105 audited theorems),
-  independent C99, Julia, and zero-float Python verifiers, and SHA-256 certificate manifests
-  are archived in the companion repository \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.0.0}).}
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 123 audited theorems),
+  standalone C99 Pareto frontier reproducer, independent C99, Julia, and zero-float Python
+  verifiers, and SHA-256 certificate manifests are archived in the companion repository
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.1.0}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
-\keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, hash-based signatures,
+\keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
   WOTS+C, FORS+C, SLH-DSA, Lean 4 formal verification, Pareto optimization}
 
 \begin{document}
 
 \begin{abstract}
-Migrating Bitcoin to quantum-resistant signatures under BIP-360 Pay-to-Merkle-Root
+Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Merkle-Root
 (\texttt{P2MR}, \texttt{bc1z}) alters the on-chain economics of post-quantum cryptography:
 because \texttt{P2MR} commits an output solely to a 32-byte Merkle root, every spending
 transaction must reveal its public key inside the witness leaf script alongside the signature.
-We establish a pure-kernel Lean 4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero
-\texttt{native\_decide}, 105 kernel-audited theorems) and an exact zero-float combinatorial
-optimization of hash-based post-quantum signatures relying exclusively on FIPS~180-4 $\SHATWO$.
+We present a pure-kernel Lean 4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero
+\texttt{native\_decide}, \textbf{123 kernel-audited theorems}) and an exact zero-float
+combinatorial optimization of hash-based post-quantum signatures relying exclusively on
+FIPS~180-4 $\SHATWO$. Our Lean~4 proofs formally certify the combinatorial antichain, exact
+generating-function cardinality, exact counter-mode XOF bijection, zero-float rational $\FORSC$
+forgery bounds, official BIP-341/BIP-350/BIP-360 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
+verifier semantics, and BIP-141/BIP-360 weight accounting, while game-based EUF-CMA/QROM
+security reductions from $\SHATWO$ remain grounded in the standard hash-based signature
+literature.
 
 First, we prove universally that every fixed-sum slice $\mathcal{A}_S$ of a mixed-radix space
-$\prod_{i} \{0,\dots,w_i-1\}$ forms a strict antichain, guaranteeing chain-extension
-unforgeability for both uniform and \emph{hybrid-radix} $\WOTSC$ with zero checksum chains,
-and prove the exact conservation law shifting on-chain $\OPSHA$ work to off-chain signers via
-asymmetric sums $S > S_{\mathrm{mid}}$. Using exact arbitrary-precision generating-function
-dynamic programming, we establish \textbf{783 strict Pareto points} ($141$, $153$, $201$, and
-$288$ across $128$-, $160$-, $192$-, and $256$-bit security) where hybrid-radix $\WOTSC$
-strictly dominates uniform-radix $\WOTSC$ at identical byte size and grinding budget, cutting
-verifier $\OPSHA$ calls by up to $21.6\%$ ($481 \to 377$ ops at $402$~B, $G \le 2^8$), and
-achieving $196$~B ($128$-bit, $G \le 2^{20}$), $211$~B ($b_z = 0$, $G \le 2^{12}$), $243$~B
-under the strict antichain model ($|\mathcal{A}_S| \ge 2^{128}$, $b_z=0$), $383$~B ($160$-bit),
-$555$~B ($192$-bit), and $996$~B ($256$-bit, sub-$1$~KB).
+$\prod_{i} \{0,\dots,w_i-1\}$ forms a strict antichain, prove the exact verifier-cost
+conservation law for asymmetric sums $S > S_{\mathrm{mid}}$, and prove exact uniformity of a
+counter-mode $\SHATWO$ XOF digest domain over $\{0,\dots,2^{B+b_z}-1\}$ with $B = \lceil \log_2 \prod w_i \rceil$
+and exact expected grinding trials $2^{B+b_z}/N(\mathbf{w}, S)$ (eliminating all truncation
+mismatch between theory and verifier). Over a declared finite discrete radix grid, a standalone
+zero-float C99 reproducer exhaustively certifies \textbf{1,434 strict hybrid-dominance Pareto
+points} ($268$, $309$, $369$, and $488$ across $128$-, $160$-, $192$-, and $256$-bit security)
+in under one second, cutting deterministic verifier $\OPSHA$ calls by up to $27.9\%$ at $402$~B
+($G \le 2^8$, $523 \to 377$ ops) and $43.7\%$ at $227$~B ($G \le 2^{12}$, $5{,}660 \to 3{,}188$
+ops) because power-of-two hybrid radices eliminate rejection-sampling overhead ($2^B = \prod w_i$).
 
-Second, we prove universal soundness of directed-rounding dyadic rational arithmetic and
-finite geometric tail bounds in Lean~4 to certify stateless $\SLHDSAC$ ($\FORSC$ with
-non-uniform hypertrees and hybrid $\WOTSC$) across $q_{\max} \in \{2^{64}, 2^{40}, 2^{32},
-2^{30}, 2^{20}, 256, 16, 4, 1\}$. At full NIST statelessness ($q = 2^{64}$, $128$-bit),
-our certified profiles reach \textbf{4,912~B} ($\le 2^{24}$ ops, $-37.5\%$ vs.\ NIST FIPS~205
-$\mathrm{SLH\text{-}DSA\text{-}128s}$ and $-22.1\%$ vs.\ $\mathrm{SPHINCS{+}C\text{-}128s}$)
-and \textbf{4,204~B} ($\le 2^{27}$ ops, $-46.5\%$); at Bitcoin wallet budgets, they reach
-\textbf{3,352~B} ($q=2^{32}$) and \textbf{2,822~B} / \textbf{2,568~B} ($q=2^{20}$).
+Second, we prove universal soundness of directed-rounding dyadic rational arithmetic and finite
+geometric tail bounds in Lean~4 to certify stateless $\SLHDSAC$ profiles across
+$q_{\max} \in \{2^{64}, 2^{40}, 2^{32}, 2^{30}, 2^{20}, 256, 16, 4, 1\}$, reaching
+\textbf{4,912~B} ($\le 2^{24}$ ops) and \textbf{4,204~B} ($\le 2^{27}$ ops) at $q = 2^{64}$,
+\textbf{3,352~B} at $q = 2^{32}$, and \textbf{2,822~B} / \textbf{2,568~B} at $q = 2^{20}$,
+benchmarked transparently alongside NIST FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203
+($\mathrm{PORS{+}FP}$), and draft BIP-363 $\mathrm{SHRINCS}$ ($324$~B stateful / $5{,}777$~B
+stateless fallback).
 
-Third, we formally prove the \textbf{BIP-360 Witness-Economics Inversion}: because witness-embedded
-public keys penalize lattice schemes ($\mathrm{ML\text{-}DSA\text{-}44}$: $1{,}312$~B PK;
-$\mathrm{FALCON\text{-}512}$: $897$~B PK) relative to $32$-byte hash-based keys, our pure-$\SHATWO$
-stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C\text{-}128}$ achieves $1{,}014$~tx/block
-($986~\vB$) at $q = 2^{32}$ and $1{,}171$--$1{,}266$~tx/block ($854$--$790~\vB$, $+25.8\%$ to
-$+36.0\%$) at $q = 2^{20}$, strictly beating $\mathrm{ML\text{-}DSA\text{-}44}$ ($931$~tx/block,
+Third, we formally prove the \textbf{BIP-360 Witness-Economics Inversion}: under 1-in, 2-out
+\texttt{P2MR} ($4{,}000{,}000~\WU$ blocks), pure-$\SHATWO$ stateless
+$\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C\text{-}128}$ achieves $1{,}014$~tx/block ($986~\vB$)
+at $q = 2^{32}$ and $1{,}171$--$1{,}266$~tx/block ($854$--$790~\vB$, $+25.8\%$ to $+36.0\%$) at
+$q = 2^{20}$, strictly beating lattice $\mathrm{ML\text{-}DSA\text{-}44}$ ($931$~tx/block,
 $1{,}074~\vB$). Stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q=256$, $325$~B) reaches
 $4{,}366$~tx/block ($229~\vB$, $2.32\times$ $\mathrm{FALCON\text{-}512}$), and single-use UTXO
-$\WOTSC$ ($196$~B) reaches $5{,}095$~tx/block ($197~\vB$, $78.5\%$ of current P2TR Schnorr and
-$2.71\times$ $\mathrm{FALCON\text{-}512}$). All results are cross-verified across four independent
-zero-float toolchains (Lean 4.37.0, strict C99, pure-stdlib Julia, and AST-audited Python) with
-16/16 adversarial tamper rejections.
+$\WOTSC$ ($196$~B) reaches $5{,}095$~tx/block ($197~\vB$, $78.5\%$ of current P2TR Schnorr).
+All results are cross-verified across four independent zero-float toolchains with 18/18
+adversarial tamper rejections.
 \end{abstract}
 
 \maketitle
@@ -106,243 +110,296 @@ Bitcoin's elliptic-curve signatures (\texttt{secp256k1} ECDSA and BIP-340 Schnor
 in polynomial time, endangering both long-exposure outputs (whose public keys appear
 directly in \texttt{scriptPubKey}, as in Taproot \texttt{P2TR} key-path spends) and
 short-exposure mempool transactions. To eliminate long-exposure quantum key harvesting
-without introducing new algebraic hardness assumptions, BIP-360 introduces
+without introducing new algebraic hardness assumptions, draft BIP-360 proposes
 Pay-to-Merkle-Root (\texttt{P2MR}, SegWit~v2, \texttt{bc1z}), a script-path-only output
-type committing solely to a 32-byte Merkle root with no internal key~\cite{bip360}.
+type committing solely to a 32-byte Merkle root with no internal key~\cite{bip360},
+retaining BIP-341 \texttt{TapLeaf}/\texttt{TapBranch} tagged hashing and \texttt{CompactSize}
+script length prefixes~\cite{bip341} with BIP-350 Bech32m encoding~\cite{bip350}.
 Under \texttt{P2MR}, spending an output requires pushing three items onto the witness stack:
 the signature, the leaf script containing the public key ($\langle\mathrm{PK}\rangle\,\texttt{OP\_CHECKSIG\_PQ}$),
 and a BIP-360 control block of length $1 + 32m$ bytes for Merkle depth~$m$.
 
-This architectural detail has a profound consequence for Bitcoin block capacity. In standalone
+This architectural detail has a decisive impact on Bitcoin block capacity. In standalone
 signature benchmarks, NIST lattice standards such as FIPS~204 $\mathrm{ML\text{-}DSA\text{-}44}$
 ($2{,}420$~B signature)~\cite{fips204} and draft FIPS~206 $\mathrm{FN\text{-}DSA}$ /
 $\mathrm{FALCON\text{-}512}$ ($666$~B signature)~\cite{falcon} appear far smaller than stateless
 hash-based signatures such as FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}SHA2\text{-}128s}$
-($7{,}856$~B)~\cite{fips205}. Inside a BIP-360 \texttt{P2MR} witness, however, the effective
-witness payload is governed by $|\mathrm{PK}| + |\mathrm{Sig}|$: $\mathrm{ML\text{-}DSA\text{-}44}$
-must carry $1{,}312 + 2{,}420 = 3{,}732$~B and $\mathrm{FALCON\text{-}512}$ must carry
-$897 + 666 = 1{,}563$~B, whereas hash-based schemes require only a $32$-byte public key
-(16-byte public seed plus 16-byte root at 128-bit classical / 64-bit quantum security).
-Furthermore, Bitcoin consensus already mandates $\SHATWO$ everywhere; relying exclusively
-on $\SHATWO$ eliminates lattice cryptanalysis risk and floating-point Gaussian-sampling
-side channels.
+($7{,}856$~B)~\cite{fips205}. Inside a BIP-360 \texttt{P2MR} witness, however, witness weight
+is governed by $|\mathrm{PK}| + |\mathrm{Sig}|$: $\mathrm{ML\text{-}DSA\text{-}44}$ carries
+$1{,}312 + 2{,}420 = 3{,}732$~B and $\mathrm{FALCON\text{-}512}$ carries $897 + 666 = 1{,}563$~B,
+whereas hash-based schemes require only a $32$-byte public key (16-byte public seed plus 16-byte
+root at 128-bit classical / 64-bit quantum security). Relying exclusively on FIPS~180-4
+$\SHATWO$~\cite{fips180} aligns directly with Bitcoin's existing consensus hash primitive and
+eliminates lattice cryptanalysis risk and floating-point Gaussian-sampling side channels.
 
-Recent advances in compressed hash-based signatures---notably $\mathrm{SPHINCS{+}C}$
-(H\"ulsing, Kudinov, Ronen, and Yogev~\cite{sphincsc}, compressing FIPS~205 $128\text{s}$ from
-$7{,}856$~B to $6{,}304$~B via checksum-free $\WOTSC$ and forced-zero $\FORSC$) and
-Bitcoin-tailored hash-based designs by Kudinov and Nick~\cite{blockstream2025} using
-$\mathrm{PORS{+}FP}$ for reduced signing budgets ($q \in \{2^{40}, 2^{30}, 2^{20}\}$)---demonstrate
-that substantial compression is possible. Yet two foundational gaps remain:
+Recent Bitcoin-focused hash-based signature work---notably
+$\mathrm{SPHINCS{+}C}$ (H\"ulsing et al.~\cite{sphincsc}, compressing FIPS~205 $128\text{s}$
+from $7{,}856$~B to $6{,}304$~B via checksum-free $\WOTSC$ and forced-zero $\FORSC$),
+Bitcoin-tailored stateless designs by Kudinov and Nick~\cite{blockstream2025} using
+$\mathrm{PORS{+}FP}$ for reduced signing budgets ($q \in \{2^{40}, 2^{30}, 2^{20}\}$), and
+draft BIP-363 $\mathrm{SHRINCS}$ by Nick, Kudinov, Heilman, and conduition~\cite{bip363}
+pairing a compact stateful unbalanced XMSS primary path ($324$~B initial signature) with a
+$5{,}777$~B stateless fallback---shows that hash-based signatures can become highly competitive
+for Bitcoin. Yet three foundational gaps remain:
 \begin{enumerate}
-  \item \emph{Exact zero-float optimality and mixed-radix structure.} Prior parameter searches
-    focused on uniform-radix $\WOTSC$ ($w_0 = \dots = w_{\ell-1} = w$) and typically relied on
-    IEEE-754 floating-point approximations to estimate fixed-sum cardinalities and $\FORSC$
-    forgery probabilities (which approach $2^{-128}$ to $2^{-256}$ and suffer silent underflow
-    or rounding bias in double precision).
-  \item \emph{Machine-checked pure-kernel verification.} Security claims, parameter tables,
-    antichain unforgeability proofs, FIPS~180-4 $\SHATWO$ reference vectors, and BIP-360
-    block-capacity comparisons have not previously been unified inside an interactive theorem
-    prover's minimal trusted kernel.
+  \item \emph{Exact verifier-domain alignment and zero-float mixed-radix optimality.}
+    Prior parameter searches focused on uniform-radix $\WOTSC$ ($w_0 = \dots = w_{\ell-1} = w$),
+    often ignored rejection-sampling overhead when $\prod w_i$ is not a power of two (or
+    exceeds $2^{128}$), and used IEEE-754 floating-point approximations for probabilities near
+    $2^{-128}$ to $2^{-256}$.
+  \item \emph{Bit-for-bit BIP-341/BIP-350/BIP-360 conformance and exhaustive Pareto reproduction.}
+    Parameter frontier claims require standalone, deterministic, zero-float reproducers that
+    regenerate every claimed Pareto point in continuous integration, alongside bit-exact
+    \texttt{TapLeaf}, \texttt{TapBranch}, \texttt{CompactSize}, \texttt{OP\_2}, and \texttt{bc1z}
+    interoperability vectors.
+  \item \emph{Machine-checked pure-kernel certification with a transparent security boundary.}
+    Antichain unforgeability, exact DP cardinality, exact XOF uniformity, rational $\FORSC$
+    bounds, BIP-360 weight accounting, and live verifier completeness should be unified inside an
+    interactive theorem prover's minimal trusted kernel, with an explicit statement of what is
+    formally proved versus what relies on standard cryptographic reductions.
 \end{enumerate}
 
-\subsection*{Contributions}
-We close both gaps simultaneously with four verifiable contributions:
+\subsection*{Contributions and Formal Security Boundary}
+We address these gaps with four verifiable contributions:
 \begin{enumerate}
-  \item \textbf{Hybrid-Radix \& Asymmetric-Sum $\WOTSC$ Theory and 783 Dominance Proofs
-    (Section~\ref{sec:wotsc}).} We formalize mixed-radix $\WOTSC$ in Lean~4.37.0, proving
-    universally that every fixed-sum slice is a strict antichain
-    (Theorem~\ref{thm:antichain}), proving the exact verifier-cost conservation law
-    (Theorem~\ref{thm:asymmetric}), and proving exact combinatorial soundness of
-    generating-function dynamic programming (Theorem~\ref{thm:dp_spec}). Exact arbitrary-precision
-    integer DP discovers \textbf{783 Pareto points} across $128/160/192/256$-bit security where
-    two-radix hybrid $\WOTSC$ strictly beats every uniform-radix scheme at identical byte size
-    and grinding budget---cutting deterministic verifier $\OPSHA$ cost by up to $21.6\%$
-    ($481 \to 377$ calls at $402$~B, $G \le 2^8$).
+  \item \textbf{Exact-XOF Mixed-Radix $\WOTSC$ Theory and 1,434 Exhaustively Reproduced Dominance
+    Points (Section~\ref{sec:wotsc}).} We formalize mixed-radix $\WOTSC$ in Lean~4.37.0, proving
+    universally that every fixed-sum slice is a strict antichain (Theorem~\ref{thm:antichain}),
+    proving verifier-cost conservation (Theorem~\ref{thm:asymmetric}), proving exact DP
+    specification (Theorem~\ref{thm:dp_spec}), and proving exact bijection and uniformity of a
+    counter-mode $\SHATWO$ XOF digest domain over $\{0,\dots,2^{B+b_z}-1\}$
+    (Theorem~\ref{thm:xof_bijection}). Under the exact verifier-domain inequality
+    $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$, our standalone zero-float C99 reproducer
+    exhaustively certifies \textbf{1,434 hybrid-dominance Pareto points} across a declared finite
+    discrete radix grid in under one second in CI, showing that power-of-two hybrid radices eliminate
+    rejection-sampling overhead and cut verifier $\OPSHA$ calls by up to $27.9\%$ at $402$~B
+    ($G \le 2^8$) and $43.7\%$ at $227$~B ($G \le 2^{12}$).
   \item \textbf{Exact Rational / Dyadic-Envelope Certification of Stateless $\SLHDSAC$
-    (Section~\ref{sec:slhdsa}).} Combining $\FORSC$, non-uniform hypertree layer partitioning,
-    and hybrid $\WOTSC$, we certify new Pareto-optimal stateless profiles across NIST and
-    Bitcoin regimes using exact rational $\mathbb{Q}$ and 1024-bit directed-rounding interval
-    arithmetic, independently re-certified inside Lean~4's pure kernel via universally proved
-    dyadic rounding and geometric tail bounds (Theorems~\ref{thm:dyadic_sound} and~\ref{thm:tail}).
-    We reach $4{,}912$~B / $4{,}204$~B at $q = 2^{64}$ ($-37.5\%$ / $-46.5\%$ vs.\ FIPS~205),
-    $3{,}352$~B / $3{,}036$~B at $q = 2^{32}$, and $2{,}822$~B / $2{,}568$~B at $q = 2^{20}$,
-    with transparent signing-budget comparisons against $\mathrm{PORS{+}FP}$~\cite{blockstream2025}.
-  \item \textbf{Formal Proof of the BIP-360 Witness-Economics Inversion
-    (Section~\ref{sec:bip360}).} We formalize exact BIP-141 / BIP-360 transaction weight,
-    virtual bytes, and 4~MWU block capacity in Lean~4, proving that pure-$\SHATWO$ stateless
-    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C\text{-}128}$ outperforms $\mathrm{ML\text{-}DSA\text{-}44}$
-    even at $q = 2^{32}$ ($1{,}014 > 931$~tx/block) and by $+25.8\%$ to $+36.0\%$ at $q = 2^{20}$
-    ($1{,}171$--$1{,}266$~tx/block), while stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q=256$)
-    and single-use UTXO $\WOTSC$ achieve $2.32\times$ and $2.71\times$ the throughput of
-    $\mathrm{FALCON\text{-}512}$.
-  \item \textbf{Pure-Kernel Lean~4.37.0 Formalization and 4-Chain Zero-Float Verification
-    (Section~\ref{sec:verification}).} Every core theorem, FIPS~180-4 $\SHATWO$ CAVP vector,
-    live hybrid $\WOTSC$ + 2-leaf \texttt{P2MR} signature check, and parameter record is proved
-    in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{native\_decide},
-    105 theorems audited strictly within the standard axioms \texttt{propext},
-    \texttt{Classical.choice}, and \texttt{Quot.sound}) and independently cross-checked by
-    strict C99 (\texttt{-Werror}), pure-stdlib Julia, and AST-verified zero-float Python
-    verifiers with 16/16 negative tamper rejections.
+    (Section~\ref{sec:slhdsa}).} We prove universal soundness of directed-rounding dyadic
+    repeated squaring (Theorem~\ref{thm:dyadic_sound}) and geometric tail bounds
+    (Theorem~\ref{thm:tail}) in Lean~4 to certify 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
+    profiles and all 4 official NIST FIPS~205 baselines, reaching $4{,}912$~B / $4{,}204$~B at
+    $q = 2^{64}$, $3{,}352$~B / $3{,}036$~B at $q = 2^{32}$, and $2{,}822$~B / $2{,}568$~B at
+    $q = 2^{20}$, compared transparently with $\mathrm{PORS{+}FP}$~\cite{blockstream2025} and
+    draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363}.
+  \item \textbf{Formal Proof of the BIP-360 Witness-Economics Inversion and Deployment Caveats
+    (Section~\ref{sec:bip360}).} We formalize exact BIP-141 and BIP-360 weight and 4~MWU block
+    throughput in Lean~4, proving that pure-$\SHATWO$ stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
+    beats $\mathrm{ML\text{-}DSA\text{-}44}$ ($1{,}014$--$1{,}266$ vs.\ $931$~tx/block) while
+    stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($4{,}366$~tx/block) and single-use UTXO $\WOTSC$
+    ($5{,}095$~tx/block) exceed $\mathrm{FALCON\text{-}512}$ ($1{,}881$~tx/block) by
+    $2.32\times$--$2.71\times$, alongside a candid treatment of Tapscript's 520-byte stack limit,
+    RBF and wallet-backup state discipline, and BIP-360 draft consensus status.
+  \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance and 4-Chain Zero-Float Verification
+    (Section~\ref{sec:verification}).} All \textbf{123 theorems} in standalone Lean~4.37.0 (zero
+    Mathlib, zero \texttt{sorry}, zero \texttt{native\_decide}) are audited strictly within
+    \texttt{[propext, Classical.choice, Quot.sound]}, include bit-exact \texttt{TapLeaf},
+    \texttt{TapBranch}, \texttt{CompactSize} (1/3/5/9-byte), \texttt{OP\_2}, and \texttt{bc1z}
+    Bech32m proofs, and are cross-checked by strict C99 (\texttt{-Werror}), pure-stdlib Julia,
+    and AST-audited zero-float Python with \textbf{18/18 negative tamper rejections}.
 \end{enumerate}
+
+\begin{remark}[Formal Security Boundary]
+\label{rem:sec_boundary}
+Our Lean~4 formalization machine-checks five exact layers: (a)~universal mixed-radix fixed-sum
+antichain chain-extension immunity, (b)~exact generating-function DP cardinality and
+hybrid-vs-uniform Pareto dominance on the declared grid, (c)~exact zero-float rational $\FORSC$
+$r$-forgery probability upper bounds (with universally proved dyadic, Bernoulli, and
+geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360 \texttt{TapLeaf},
+\texttt{TapBranch}, \texttt{CompactSize}, and \texttt{bc1z} hashing, exact-XOF bijection, and
+verifier completeness, and (e)~exact BIP-141 and BIP-360 weight and throughput accounting.
+Lean~4 does \emph{not} formalize a game-based EUF-CMA or QROM cryptographic security reduction
+from $\SHATWO$ collision/second-preimage resistance; those reductions follow the standard
+hash-based signature literature~\cite{fips205,sphincsc,blockstream2025}.
+\end{remark}
 
 % ==============================================================================
-\section{Mixed-Radix \texorpdfstring{$\WOTSC$}{WOTS+C}: Antichain Theory, Exact DP, and Hybrid Dominance}
+\section{Mixed-Radix \texorpdfstring{$\WOTSC$}{WOTS+C}: Exact-XOF Domain, Antichain Theory, and Hybrid Dominance}
 \label{sec:wotsc}
 
 Let $\mathbf{w} = (w_0, \dots, w_{\ell-1}) \in \mathbb{N}_{\ge 2}^{\ell}$ be a vector of
-per-chain Winternitz radices, with total domain product $W(\mathbf{w}) = \prod_{i=0}^{\ell-1} w_i$
-and maximum digit sum $S_{\max}(\mathbf{w}) = \sum_{i=0}^{\ell-1}(w_i - 1)$.
-In classical $\mathrm{WOTS{+}}$, uniform radix $w$ requires appending $\ell_2 = \lfloor \log_w(\ell_1(w-1))\rfloor + 1$
-checksum chains to prevent an adversary from advancing already-revealed hash chains forward.
-Following $\mathrm{SPHINCS{+}C}$~\cite{sphincsc}, $\WOTSC$ eliminates all checksum chains by
-grinding a $c$-byte counter $\mathrm{ctr}$ until the $n$-byte tweakable digest
-$D = H(\mathrm{PK.seed}, M, \mathrm{ctr}) \in \{0,1\}^{8n}$ satisfies two exact conditions:
-(i)~$D$ begins with $b_z \ge 0$ leading zero bits, and (ii)~its mixed-radix base-$\mathbf{w}$
-decomposition $\mathbf{d} = (d_0,\dots,d_{\ell-1}) \in \prod_{i=0}^{\ell-1}\{0,\dots,w_i-1\}$
-has exact fixed digit sum $\sum_{i=0}^{\ell-1} d_i = S$.
+per-chain Winternitz radices, with total domain product $W(\mathbf{w}) = \prod_{i=0}^{\ell-1} w_i$,
+minimum XOF bit-width $B(\mathbf{w}) = \lceil \log_2 W(\mathbf{w}) \rceil = \mathrm{bitlen}(W(\mathbf{w}) - 1)$
+(so $2^{B-1} < W(\mathbf{w}) \le 2^B$), and maximum digit sum
+$S_{\max}(\mathbf{w}) = \sum_{i=0}^{\ell-1}(w_i - 1)$.
+Following $\mathrm{SPHINCS{+}C}$~\cite{sphincsc}, $\WOTSC$ eliminates all classical
+$\mathrm{WOTS{+}}$ checksum chains by grinding a $c$-byte counter $\mathrm{ctr}$ until a
+domain-separated digest satisfies both a $b_z$-bit forced-zero prefix and an exact fixed digit
+sum $\sum_{i=0}^{\ell-1} d_i = S$.
 
-\subsection{Universal Antichain and Asymmetric-Sum Theorems}
+\subsection{Exact Uniform Counter-Mode XOF Digest Domain}
+
+To guarantee \emph{zero mismatch} between the combinatorial grinding model and the executable
+verifier---even when $W(\mathbf{w}) > 2^{128}$ (e.g.\ $B = 140$ for strict antichain profiles)
+or when $W(\mathbf{w})$ is not a power of two---we define the message-grinding digest via a
+full counter-mode $\SHATWO$ XOF rather than a fixed $n$-byte truncation. Let
+$T = B(\mathbf{w}) + b_z$ and $m = \lceil T / 256 \rceil$. The verifier computes
+\[
+  X(\mathrm{PK.seed}, M, \mathrm{ctr})
+  = \operatorname{int}_{\mathrm{BE}}\!\Bigl(\;\big\Vert_{j=0}^{m-1}
+    \SHATWO\bigl(\texttt{"WOTSC\_MSG"} \Vert \mathrm{PK.seed} \Vert M \Vert \mathrm{u32BE}(\mathrm{ctr}) \Vert j\bigr)\Bigr)
+    \bmod 2^{B + b_z}.
+\]
+The verifier accepts $X \in \{0, \dots, 2^{B+b_z} - 1\}$ if and only if:
+(i)~$X \gg B = 0$ ($b_z$ leading zero bits), (ii)~$X < W(\mathbf{w})$ (exact rejection sampling
+onto $\{0,\dots,W(\mathbf{w})-1\}$), and (iii)~its mixed-radix base-$\mathbf{w}$ digits
+$\mathbf{d} = (d_0,\dots,d_{\ell-1})$ satisfy $\sum_{i=0}^{\ell-1} d_i = S$.
+
+\begin{theorem}[Universal Exact-XOF Bijection \& Uniformity; \texttt{decodeDigestXOF\_iff}]
+\label{thm:xof_bijection}
+For every positive radix vector $\mathbf{w} \in \mathbb{N}_{\ge 1}^{\ell}$, every $B$ with
+$W(\mathbf{w}) \le 2^B$, every $b_z, S \in \mathbb{N}$, and every $X \in \{0,\dots,2^{B+b_z}-1\}$,
+the verifier accepts $X$ with digit vector $\mathbf{d}$ if and only if
+$\mathbf{d} \in \mathcal{A}_S(\mathbf{w})$ and $X = \mathrm{reconstruct}(\mathbf{d}, \mathbf{w})$.
+Consequently, under uniform $X \in \{0,\dots,2^{B+b_z}-1\}$, accepted digests are
+\textbf{100\% uniformly distributed} over $\mathcal{A}_S(\mathbf{w})$ with exact acceptance
+probability $N(\mathbf{w}, S) / 2^{B+b_z}$ and exact expected grinding trials
+\[
+  E_{\mathrm{exact}}(\mathbf{w}, b_z, S) = \frac{2^{B(\mathbf{w}) + b_z}}{N(\mathbf{w}, S)}.
+\]
+\end{theorem}
+
+Theorem~\ref{thm:xof_bijection} reveals a crucial practical advantage of \emph{power-of-two
+hybrid radices} $(2^{k+1})^{\ell_1} (2^k)^{\ell_2}$: they satisfy $2^B = W(\mathbf{w})$
+identically (\textbf{zero rejection-sampling overhead}), whereas non-power-of-two uniform
+radices such as $w \in \{12, 24, 48, 96\}$ incur an exact rejection penalty $2^B / W(\mathbf{w})
+\in (1.05, 1.92]$ that directly increases grinding cost inside the verifier.
+
+\subsection{Universal Antichain, Asymmetric-Sum, and DP Specification Theorems}
 
 Define the componentwise partial order $\mathbf{d} \preceq \mathbf{d}' \iff \forall i,\, d_i \le d'_i$
 and the fixed-sum slice $\mathcal{A}_S(\mathbf{w}) = \{\mathbf{d} \in \prod_i \{0,\dots,w_i-1\} : \sum_i d_i = S\}$.
-In \texttt{WotsCAntichain.lean}, we prove the following two theorems universally for
-every radix vector $\mathbf{w}$ (uniform or arbitrary mixed-radix) and every $S \in \mathbb{N}$:
+In \texttt{WotsCAntichain.lean} and \texttt{WotsCExactDP.lean}, we prove universally for all
+$\mathbf{w}$ and $S$:
 
 \begin{theorem}[Universal Mixed-Radix Antichain; \texttt{fixedSum\_antichain}]
 \label{thm:antichain}
 For every $\mathbf{w} \in \mathbb{N}_{\ge 2}^{\ell}$, every $S \in \mathbb{N}$, and all
 $\mathbf{d}, \mathbf{d}' \in \mathcal{A}_S(\mathbf{w})$, if $\mathbf{d} \preceq \mathbf{d}'$
-then $\mathbf{d} = \mathbf{d}'$. Consequently, no distinct valid message digest
-$\mathbf{d}' \neq \mathbf{d}$ can be forged by advancing revealed one-way hash chains
-(formalized as \texttt{wotsC\_no\_chain\_extension\_forgery}).
+then $\mathbf{d} = \mathbf{d}'$. Hence no distinct valid digest $\mathbf{d}' \neq \mathbf{d}$
+can be forged by extending revealed one-way hash chains (\texttt{wotsC\_no\_chain\_extension\_forgery}).
 \end{theorem}
 
 \begin{theorem}[Asymmetric-Sum Verifier Cost Conservation; \texttt{asymmetric\_sum\_verify\_cost}]
 \label{thm:asymmetric}
-Let $v_i = w_i - 1 - d_i$ denote the number of $\OPSHA$ chain steps executed by the verifier on
-chain~$i$. For every valid $\mathbf{d} \in \mathcal{A}_S(\mathbf{w})$,
+Let $v_i = w_i - 1 - d_i$ denote the verifier's $\OPSHA$ steps on chain~$i$. For every
+$\mathbf{d} \in \mathcal{A}_S(\mathbf{w})$,
 \[
   \sum_{i=0}^{\ell-1} v_i + \sum_{i=0}^{\ell-1} d_i = S_{\max}(\mathbf{w}),
   \qquad\text{hence}\qquad
   \sum_{i=0}^{\ell-1} v_i = S_{\max}(\mathbf{w}) - S.
 \]
-In particular, verification cost is strictly deterministic (independent of the message) and
-monotonically decreasing in $S$: choosing $S > S_{\max}(\mathbf{w})/2$ shifts $\OPSHA$ work
-from on-chain Bitcoin full nodes to off-chain signers at zero extra signature bytes.
+Verification cost is strictly deterministic (message-independent) and monotonically decreasing
+in~$S$: setting $S > S_{\max}(\mathbf{w})/2$ shifts $\OPSHA$ hashing from on-chain nodes to
+off-chain signers at zero extra signature bytes.
 \end{theorem}
-
-\begin{remark}[Standard e-TCR vs.\ Strict Antichain Security Models]
-\label{rem:models}
-We explicitly distinguish two security models at security parameter $\lambda = 8n$ bits:
-\begin{itemize}
-  \item \emph{Standard e-TCR / prefix-grinding model} ($b_z \ge 0$): the digest domain has
-    effective size $M_{\mathrm{full}} = 2^{b_z} W(\mathbf{w}) \ge 2^\lambda$, matching the
-    extended target collision-resistance reduction of $\mathrm{SPHINCS{+}C}$~\cite{sphincsc},
-    where the attacker must match both the $b_z$ forced zero bits and the chain-value slice.
-  \item \emph{Strict antichain model} ($b_z = 0$): we require the fixed-sum slice itself to
-    satisfy $|\mathcal{A}_S(\mathbf{w})| \ge 2^\lambda$ with zero forced-zero prefix bits,
-    ensuring full $\lambda$-bit second-preimage entropy strictly inside the antichain slice.
-\end{itemize}
-Both models are certified separately throughout our tables and Lean~4 theorems.
-\end{remark}
-
-\subsection{Exact Generating-Function DP and 783 Hybrid-Dominance Proofs}
-
-The cardinality $N(\mathbf{w}, S) = |\mathcal{A}_S(\mathbf{w})|$ is the exact coefficient
-$[x^S] \prod_{i=0}^{\ell-1} (1 + x + \dots + x^{w_i - 1})$. In
-\texttt{WotsCExactDP.lean}, we define the recursive polynomial convolution
-\texttt{dpPoly} and prove universally that it computes the exact cardinality of the explicit
-Cartesian filter \texttt{countValidSum}:
 
 \begin{theorem}[Universal Exact DP Specification; \texttt{dpCount\_eq\_countValidSum}]
 \label{thm:dp_spec}
-For every $\mathbf{w} \in \mathbb{N}^{\ell}$ and every $S \in \mathbb{N}$,
-\[
-  \mathrm{dpCount}(\mathbf{w}, S) = |\mathcal{A}_S(\mathbf{w})|
-  \qquad\text{and}\qquad
-  \sum_{s=0}^{S_{\max}(\mathbf{w})} \mathrm{dpCount}(\mathbf{w}, s) = W(\mathbf{w}).
-\]
+The polynomial convolution cardinality $\mathrm{dpCount}(\mathbf{w}, S) =
+[x^S]\prod_{i=0}^{\ell-1}(1 + x + \dots + x^{w_i-1})$ equals $|\mathcal{A}_S(\mathbf{w})|$
+identically for all $\mathbf{w}$ and $S$, and $\sum_{s=0}^{S_{\max}(\mathbf{w})} \mathrm{dpCount}(\mathbf{w}, s) = W(\mathbf{w})$.
 \end{theorem}
 
-The exact expected grinding cost is the rational ratio $G_{\mathrm{exact}} = M_{\mathrm{full}} / N(\mathbf{w}, S)$,
-verified without floating point via the integer inequality $M_{\mathrm{full}} \le G \cdot N(\mathbf{w}, S)$
-for grinding budget $G \in \{2^8, 2^{12}, 2^{16}, 2^{20}, 2^{24}\}$. The counter byte width $c$
-is chosen so that signing failure probability $(1 - N/M_{\mathrm{full}})^{2^{8c}} < 2^{-64}$
-under 1024-bit directed-rounding interval arithmetic, giving signature size
-$|\mathrm{Sig}| = \ell n + c$ bytes (or $+n$ bytes with explicit randomizer~$R$).
+\begin{remark}[Standard e-TCR vs.\ Strict Antichain Models]
+\label{rem:models}
+At security parameter $\lambda = 8n$ bits, the \emph{standard e-TCR / prefix-grinding model}
+($b_z \ge 0$) requires $M_{\mathrm{full}} = 2^{b_z} W(\mathbf{w}) \ge 2^\lambda$~\cite{sphincsc},
+whereas the \emph{strict antichain model} ($b_z = 0$) requires $|\mathcal{A}_S(\mathbf{w})| \ge 2^\lambda$
+strictly inside the fixed-sum slice. Both models must satisfy the exact verifier-domain
+grinding bound $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ and the exact zero-float signing
+failure bound $1000 \cdot 2^{8c} N(\mathbf{w}, S) \ge 44362 \cdot 2^{B+b_z}$ (which strictly
+implies $(1 - N/2^{B+b_z})^{2^{8c}} < 2^{-64}$ since $44.362 > 64 \ln 2$).
+\end{remark}
 
-A key structural discovery of our exact zero-float search is that restricting all chains to a
-single uniform radix $w$ leaves large integer-rounding gaps in $\log_2 W(\mathbf{w}) \ge \lambda$:
-whenever $\ell \log_2 w$ overshoots $\lambda$ by several bits, uniform schemes waste chain length
-and verifier hashes. Using a \emph{two-radix hybrid} configuration ($\ell_1$ chains of radix $w_1$
-and $\ell_2$ chains of radix $w_2$) tunes $\prod w_i$ tightly above $2^{\lambda - b_z}$ while
-preserving the exact antichain property of Theorem~\ref{thm:antichain}.
+\subsection{Exhaustive Standalone Pareto Reproduction (1,434 Hybrid-Dominance Points)}
+
+To make every Pareto dominance claim 100\% reproducible in continuous integration, we build a
+standalone zero-float C99 reproducer (\texttt{c99/reproduce\_pareto.c}, 384-bit exact integer
+arithmetic, compiled with \texttt{-std=c99 -O2 -Wall -Wextra -Werror}) that exhaustively
+computes the uniform and two-radix hybrid Pareto frontiers over the following declared finite
+discrete search grid:
+\begin{itemize}
+  \item Security levels $\lambda \in \{128, 160, 192, 256\}$ ($n \in \{16, 20, 24, 32\}$~B);
+  \item Radix sets $W_{128} = \{4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024\}$
+    and $W_{\lambda} = W_{128} \cap [4, 256]$ for $\lambda \in \{160, 192, 256\}$;
+  \item Two-radix hybrid pairs $(w_1, w_2) \in W_\lambda^2$ with $w_2 < w_1 \le 2w_2$, minimal
+    $b_z \in \{0,\dots,12\}$ with $2^{b_z} W(\mathbf{w}) \ge 2^\lambda$, counter width
+    $c \in \{2, 3, 4\}$~B, and grinding budgets $G \in \{2^8, 2^{12}, 2^{16}, 2^{20}, 2^{24}\}$.
+\end{itemize}
+All optimality and dominance counts below apply strictly to this declared finite discrete
+search grid; global optimality over arbitrary unrestricted mixed-radix tuples is not claimed.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{fig_wotsc_hybrid_pareto.pdf}
-  \caption{(a)~Exact 128-bit $\WOTSC$ size--verification Pareto frontier ($n = 16$) under
-    grinding budgets $G \le 2^8$ and $G \le 2^{12}$, comparing hybrid-radix points (filled
-    markers) against uniform-radix points (open markers), the $196$~B flagship ($G \le 2^{20}$),
-    and classical $\mathrm{WOTS{+}}$ ($560$~B). (b)~Exact count of Pareto points where
-    hybrid-radix $\WOTSC$ strictly dominates the best uniform-radix $\WOTSC$ at identical
-    signature byte length and grinding budget across $128/160/192/256$-bit security (total $= 783$).}
+  \caption{(a)~Exact 128-bit $\WOTSC$ size--verification Pareto frontier ($n = 16$) under the
+    exact counter-mode XOF verifier domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ for
+    $G \le 2^8$ and $G \le 2^{12}$ (filled markers: hybrid-radix; open markers: uniform-radix),
+    alongside the $196$~B UTXO flagship ($G \le 2^{20}$) and classical $\mathrm{WOTS{+}}$ ($560$~B).
+    (b)~Exhaustively reproduced count of strict hybrid-dominance Pareto points across the
+    declared discrete grid ($268$, $309$, $369$, and $488$; total $= 1{,}434$).}
   \label{fig:wotsc_pareto}
 \end{figure}
 
-Across $n \in \{16, 20, 24, 32\}$ bytes, exact arbitrary-precision DP identifies \textbf{783}
-strict Pareto-dominance points ($141$ at $128$-bit, $153$ at $160$-bit, $201$ at $192$-bit,
-$288$ at $256$-bit; Figure~\ref{fig:wotsc_pareto}). Tables~\ref{tab:wotsc_flagship}
-and~\ref{tab:hybrid_dom} summarize our flagship single-use $\WOTSC$ records and Lean-certified
-hybrid-dominance separations.
+In $< 0.6$~seconds, \texttt{c99/reproduce\_pareto} exhaustively identifies and certifies
+\textbf{1,434 strict hybrid-dominance Pareto points} ($268$ at $128$-bit, $309$ at $160$-bit,
+$369$ at $192$-bit, and $488$ at $256$-bit; $1{,}427$ strictly reducing $\OPSHA$ calls at $\le$
+signature size and $7$ achieving signature sizes strictly below the smallest feasible uniform
+scheme; Figure~\ref{fig:wotsc_pareto}). Every single point is exported to
+\texttt{data/wotsc\_hybrid\_pareto\_certified.json}, checked bit-for-bit by C99 in CI, and
+independently re-verified in exact \texttt{BigInt}/\texttt{Fraction} by both Julia and Python.
+Tables~\ref{tab:wotsc_flagship} and~\ref{tab:hybrid_dom} list our Lean-certified flagship
+records and seven flagship dominance separations.
 
 \begin{table}[t]
   \centering
-  \caption{Exact zero-float certified 1-time $\WOTSC$ flagship records across $128$-bit
-    (standard e-TCR and strict antichain models), $160$-bit, $192$-bit, and $256$-bit security.
-    All records are independently verified in Lean~4.37.0 (\texttt{WotsCExactDP.lean}).}
+  \caption{Exact zero-float certified 1-time $\WOTSC$ flagship records under the exact XOF
+    verifier domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$. All records are verified in
+    Lean~4.37.0 (\texttt{WotsCExactDP.lean}), C99, Julia, and Python.}
   \label{tab:wotsc_flagship}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{@{}lccccccr@{}}
+  \begin{tabular}{@{}lcccccccr@{}}
     \toprule
-    Profile / Security Model & Budget $G$ & Radices ($w_1{\times}\ell_1 + w_2{\times}\ell_2$) & $b_z$ & Sum $S$ & $c$ (B) & Sig (no $R$ / $+R$) & Verify $\OPSHA$ \\
+    Profile / Security Model & Budget $G$ & Radices ($w_1{\times}\ell_1 + w_2{\times}\ell_2$) & $B$ & $b_z$ & Sum $S$ & $c$ (B) & Sig (no $R$ / $+R$) & Verify $\OPSHA$ \\
     \midrule
-    Classic $\mathrm{WOTS{+}}$ ($128$-bit) & $1$ & $16{\times}32 + 3$ cksum & $0$ & --- & $0$ & $560$ B / $576$ B & $242$ avg / $527$ max \\
-    128-bit Ultra-Fast Hybrid & $\le 2^8$ & $96{\times}4 + 64{\times}17$ & $0$ & $761$ & $2$ & \textbf{338 B} / 354 B & \textbf{692} \\
-    128-bit Practical ($w \le 256$) & $\le 2^{12}$ & $256{\times}16$ & $0$ & $2{,}040$ & $2$ & \textbf{258 B} / 274 B & $2{,}042$ \\
-    128-bit Hybrid ($b_z=0$) & $\le 2^{12}$ & $1024{\times}11 + 512{\times}2$ & $0$ & $7{,}136$ & $3$ & \textbf{211 B} / 227 B & $5{,}141$ \\
-    128-bit Hybrid Asym. ($b_z=0$) & $\le 2^{16}$ & $1024{\times}11 + 512{\times}2$ & $0$ & $8{,}686$ & $3$ & \textbf{211 B} / 227 B & \textbf{3,591} \\
-    128-bit Min-Size UTXO & $\le 2^{20}$ & $1024{\times}12$ & $8$ & $7{,}135$ & $4$ & \textbf{196 B} / 212 B & $5{,}143$ \\
-    128-bit Min-Size Asym. & $\le 2^{24}$ & $1024{\times}12$ & $8$ & $8{,}733$ & $4$ & \textbf{196 B} / 212 B & \textbf{3,545} \\
+    Classic $\mathrm{WOTS{+}}$ ($128$-bit) & $1$ & $16{\times}32 + 3$ cksum & $128$ & $0$ & --- & $0$ & $560$ B / $576$ B & $242$ avg / $527$ max \\
+    128-bit Ultra-Fast Hybrid & $\le 2^8$ & $128{\times}2 + 64{\times}19$ & $128$ & $0$ & $756$ & $2$ & \textbf{338 B} / 354 B & \textbf{697} \\
+    128-bit Practical ($w \le 256$) & $\le 2^{12}$ & $256{\times}16$ & $128$ & $0$ & $2{,}040$ & $2$ & \textbf{258 B} / 274 B & $2{,}042$ \\
+    128-bit Hybrid ($b_z=0$) & $\le 2^{12}$ & $1024{\times}11 + 512{\times}2$ & $128$ & $0$ & $7{,}136$ & $3$ & \textbf{211 B} / 227 B & $5{,}141$ \\
+    128-bit Hybrid Asym.\ ($b_z=0$) & $\le 2^{16}$ & $1024{\times}11 + 512{\times}2$ & $128$ & $0$ & $8{,}686$ & $3$ & \textbf{211 B} / 227 B & \textbf{3,591} \\
+    128-bit Min-Size UTXO & $\le 2^{20}$ & $1024{\times}12$ & $120$ & $8$ & $7{,}135$ & $4$ & \textbf{196 B} / 212 B & $5{,}143$ \\
+    128-bit Min-Size Asym. & $\le 2^{24}$ & $1024{\times}12$ & $120$ & $8$ & $8{,}733$ & $4$ & \textbf{196 B} / 212 B & \textbf{3,545} \\
     \midrule
-    128-bit Strict Antichain & $\le 2^8$ & $64{\times}18 + 48{\times}5$ & $0$ & $728$ & $2$ & \textbf{370 B} / 386 B & $643$ \\
-    128-bit Strict Antichain & $\le 2^{12}$ & $1024{\times}5 + 512{\times}10$ & $0$ & $6{,}084$ & $3$ & \textbf{243 B} / 259 B & $4{,}143$ \\
-    128-bit Strict Antichain & $\le 2^{16}$ & $1024{\times}6 + 512{\times}9$ & $0$ & $6{,}778$ & $3$ & \textbf{243 B} / 259 B & $3{,}961$ \\
+    128-bit Strict Antichain & $\le 2^8$ & $64{\times}18 + 48{\times}5$ & $136$ & $0$ & $728$ & $2$ & \textbf{370 B} / 386 B & $643$ \\
+    128-bit Strict Antichain & $\le 2^{12}$ & $1024{\times}5 + 512{\times}10$ & $140$ & $0$ & $6{,}084$ & $3$ & \textbf{243 B} / 259 B & $4{,}143$ \\
+    128-bit Strict Antichain & $\le 2^{16}$ & $1024{\times}6 + 512{\times}9$ & $141$ & $0$ & $6{,}778$ & $3$ & \textbf{243 B} / 259 B & $3{,}961$ \\
     \midrule
-    160-bit (\texttt{HASH160}, $n=20$) & $\le 2^{20}$ & $256{\times}19$ & $8$ & $2{,}422$ & $3$ & \textbf{383 B} / 403 B & $2{,}425$ \\
-    192-bit (NIST Cat-3, $n=24$) & $\le 2^{20}$ & $256{\times}23$ & $8$ & $2{,}932$ & $3$ & \textbf{555 B} / 579 B & $2{,}935$ \\
-    256-bit (NIST Cat-5, $n=32$) & $\le 2^{24}$ & $256{\times}27 + 128{\times}4$ & $12$ & $4{,}360$ & $4$ & \textbf{996 B} / 1,028 B & $3{,}035$ \\
+    160-bit (\texttt{HASH160}, $n=20$) & $\le 2^{20}$ & $256{\times}19$ & $152$ & $8$ & $2{,}422$ & $3$ & \textbf{383 B} / 403 B & $2{,}425$ \\
+    192-bit (NIST Cat-3, $n=24$) & $\le 2^{20}$ & $256{\times}23$ & $184$ & $8$ & $2{,}932$ & $3$ & \textbf{555 B} / 579 B & $2{,}935$ \\
+    256-bit (NIST Cat-5, $n=32$) & $\le 2^{24}$ & $256{\times}27 + 128{\times}4$ & $244$ & $12$ & $4{,}360$ & $4$ & \textbf{996 B} / 1,028 B & $3{,}035$ \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 \begin{table}[t]
   \centering
-  \caption{Lean-certified strict hybrid-radix dominance theorems ($n=16$, $b_z=0$). At identical
-    signature byte cap and grinding budget $G$, hybrid $\WOTSC$ cuts deterministic on-chain
-    $\OPSHA$ verification cost by $11.3\%$--$21.6\%$ relative to the optimal uniform-radix scheme.}
+  \caption{Lean-certified strict hybrid-radix dominance theorems under the exact XOF verifier
+    domain ($n=16$, $b_z=0$). Power-of-two hybrid schemes ($B = 128$, zero rejection overhead)
+    cut deterministic on-chain $\OPSHA$ verification cost by $10.7\%$--$43.7\%$.}
   \label{tab:hybrid_dom}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}cclllr@{}}
     \toprule
     Budget $G$ & Sig Cap & Best Uniform ($\OPSHA$) & Winning Hybrid ($\OPSHA$) & Savings & Lean Theorem \\
     \midrule
-    $\le 2^8$ & \textbf{402 B} & $481$ ($48{\times}23,\, S=602$) & \textbf{377} ($64{\times}3 + 32{\times}22,\, S=496$) & $-104$ ($-21.6\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_402B} \\
-    $\le 2^8$ & \textbf{658 B} & $163$ ($12{\times}36,\, S=235$) & \textbf{133} ($16{\times}5 + 8{\times}36,\, S=196$) & $-30$ ($-18.4\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_658B} \\
-    $\le 2^{12}$ & \textbf{643 B} & $140$ ($12{\times}36,\, S=258$) & \textbf{120} ($16{\times}8 + 8{\times}32,\, S=226$) & $-20$ ($-14.3\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_643B} \\
-    $\le 2^8$ & \textbf{434 B} & $347$ ($32{\times}26,\, S=461$) & \textbf{301} ($32{\times}11 + 24{\times}16,\, S=410$) & $-46$ ($-13.3\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_434B} \\
-    $\le 2^8$ & \textbf{354 B} & $646$ ($64{\times}22,\, S=742$) & \textbf{567} ($64{\times}13 + 48{\times}9,\, S=677$) & $-79$ ($-12.2\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_354B} \\
-    $\le 2^{12}$ & \textbf{323 B} & $671$ ($96{\times}20,\, S=1231$) & \textbf{595} ($96{\times}14 + 64{\times}6,\, S=1115$) & $-76$ ($-11.3\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_323B} \\
+    $\le 2^{12}$ & \textbf{227 B} & $5{,}660$ ($1024{\times}13,\, S=7641$) & \textbf{3,188} ($1024{\times}2 + 512{\times}12,\, S=4992$) & $-2{,}472$ ($-43.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_227B} \\
+    $\le 2^8$ & \textbf{402 B} & $523$ ($48{\times}23,\, S=560$) & \textbf{377} ($64{\times}3 + 32{\times}22,\, S=496$) & $-146$ ($-27.9\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_402B} \\
+    $\le 2^8$ & \textbf{658 B} & $172$ ($12{\times}36,\, S=226$) & \textbf{133} ($16{\times}5 + 8{\times}36,\, S=196$) & $-39$ ($-22.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_658B} \\
+    $\le 2^{12}$ & \textbf{643 B} & $144$ ($12{\times}36,\, S=254$) & \textbf{120} ($16{\times}8 + 8{\times}32,\, S=226$) & $-24$ ($-16.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_643B} \\
+    $\le 2^8$ & \textbf{434 B} & $347$ ($32{\times}26,\, S=461$) & \textbf{308} ($32{\times}20 + 16{\times}7,\, S=419$) & $-39$ ($-11.2\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_434B} \\
+    $\le 2^8$ & \textbf{354 B} & $646$ ($64{\times}22,\, S=742$) & \textbf{576} ($64{\times}18 + 32{\times}4,\, S=684$) & $-70$ ($-10.8\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_354B} \\
+    $\le 2^{12}$ & \textbf{323 B} & $682$ ($96{\times}20,\, S=1220$) & \textbf{609} ($128{\times}8 + 64{\times}12,\, S=1165$) & $-73$ ($-10.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_323B} \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -352,13 +409,12 @@ hybrid-dominance separations.
 \label{sec:slhdsa}
 
 In stateless hash-based signatures ($\mathrm{SLH\text{-}DSA}$ / $\mathrm{SPHINCS{+}C}$), a
-hypertree of total height $h$ split across $d$ layers (with non-uniform layer heights
-$h_0 + \dots + h_{d-1} = h$) authenticates $2^h$ bottom-layer $\FORSC$ few-time instances.
-Each $\FORSC$ instance consists of $k$ active Merkle trees of height $a$ plus a forced-zero
-grinding condition of $b_{\mathrm{fc}}$ bits (eliminating one entire authentication path in
-$\mathrm{SPHINCS{+}C}$~\cite{sphincsc}). Under $q = 2^{q_{\log 2}}$ stateless signatures,
-the exact probability that a random forgery target hits an already-revealed leaf in all $k$
-active $\FORSC$ trees and satisfies the $b_{\mathrm{fc}}$-bit constraint is
+hypertree of total height $h$ split across $d$ layers ($h_0 + \dots + h_{d-1} = h$) authenticates
+$2^h$ bottom-layer $\FORSC$ few-time instances, each comprising $k$ active Merkle trees of
+height~$a$ plus a forced-zero grinding condition of $b_{\mathrm{fc}}$ bits~\cite{sphincsc}.
+Under $q = 2^{q_{\log 2}}$ stateless signatures, the exact probability that a random forgery
+target hits an already-revealed leaf in all $k$ active $\FORSC$ trees and satisfies the
+$b_{\mathrm{fc}}$-bit constraint is
 \begin{equation}
   \label{eq:forsc}
   P_{\mathrm{forge}}(q;\, h, k, a, b_{\mathrm{fc}})
@@ -366,10 +422,9 @@ active $\FORSC$ trees and satisfies the $b_{\mathrm{fc}}$-bit constraint is
     \binom{q}{r} 2^{-hr} (1 - 2^{-h})^{q - r}
     \bigl(1 - (1 - 2^{-a})^r\bigr)^{k}.
 \end{equation}
-For $q = 2^{64}$ and $\lambda \in \{128, 192, 256\}$, evaluating~\eqref{eq:forsc} in IEEE-754
-double precision suffers catastrophic cancellation in $(1 - 2^{-h})^q$ and underflow below
-$2^{-1074}$. Instead, we certify $P_{\mathrm{forge}} \le 2^{-\lambda}$ with zero floating-point
-arithmetic using directed-rounding dyadic rationals at precision $B = \lambda + 64$ bits.
+To avoid IEEE-754 cancellation and underflow near $2^{-128}$--$2^{-256}$, we certify
+$P_{\mathrm{forge}} \le 2^{-\lambda}$ strictly in pure integer arithmetic using directed-rounding
+dyadic rationals at precision $B = \lambda + 64$ bits.
 
 \subsection{Dyadic Envelopes and Geometric Tail Bounds}
 
@@ -379,8 +434,7 @@ and prove universally:
 \begin{theorem}[Soundness of Dyadic Repeated Squaring; \texttt{dyadicPow2Upper\_sound}]
 \label{thm:dyadic_sound}
 For every $u \in \mathbb{N}$, $v \in \mathbb{N}_{>0}$, exponent $s \in \mathbb{N}$, and bit
-precision $B \in \mathbb{N}$, the upward-rounded repeated-squaring operator
-$\mathrm{dyadicPow2Upper}(u, v, s, B)$ satisfies
+precision $B \in \mathbb{N}$, the upward-rounded repeated-squaring operator satisfies
 \[
   \left(\frac{u}{v}\right)^{2^s} \le \frac{\mathrm{dyadicPow2Upper}(u, v, s, B)}{2^B}.
 \]
@@ -389,34 +443,28 @@ $\mathrm{dyadicPow2Upper}(u, v, s, B)$ satisfies
 \begin{theorem}[Universal Geometric Tail Bound; \texttt{geometric\_tail\_bound}]
 \label{thm:tail}
 Let $T : \mathbb{N} \to \mathbb{Q}_{\ge 0}$ satisfy $2\,T(j+1) \le T(j)$ for all $j \in \mathbb{N}$.
-Then for every finite horizon $m \in \mathbb{N}$,
-\[
-  \sum_{j=0}^{m-1} T(j) \le 2\,T(0).
-\]
+Then for every finite horizon $m \in \mathbb{N}$, $\sum_{j=0}^{m-1} T(j) \le 2\,T(0)$.
 \end{theorem}
 
 Applying Theorem~\ref{thm:dyadic_sound} to $(1 - 2^{-h})^{2^{q_{\log 2}}} \le U_0 / 2^B$,
-each binomial weight $T_r = \binom{q}{r} 2^{-hr} (1 - 2^{-h})^{q-r}$ obeys the exact rational
-recurrence $T_r = T_{r-1} \cdot \frac{q - r + 1}{r (2^h - 1)}$. Once the cutoff $R$ satisfies
-$2(q - R) \le (R + 1)(2^h - 1)$, every tail term $r > R$ decays by at least a factor of $1/2$,
-so Theorem~\ref{thm:tail} rigorously bounds the entire remaining sum $\sum_{r=R+1}^q T_r \le 2\,T_{R+1}$.
-Downward-rounding $(1 - 2^{-a})^r$ yields a guaranteed upper bound on $1 - (1 - 2^{-a})^r$,
-which is raised to the $k$-th power with upward rounding. Every Lean~4 theorem in
-\texttt{ForsCRationalBound.lean} checks this certified envelope strictly in pure integer
-arithmetic and confirms agreement to four decimal places with 1024-bit directed-rounding
-interval arithmetic.
+evaluating $T_r = T_{r-1} \cdot \frac{q - r + 1}{r(2^h - 1)}$ up to a verified geometric cutoff
+$R$ satisfying $2(q - R) \le (R + 1)(2^h - 1)$, and applying Theorem~\ref{thm:tail} to bound
+$\sum_{r=R+1}^q T_r \le 2\,T_{R+1}$ yields a pure-kernel certificate of $P_{\mathrm{forge}} \le 2^{-\lambda}$.
 
-\subsection{Certified Stateless \texorpdfstring{$\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$}{BTC-SLH-DSA-C} and Stateful \texorpdfstring{$\mathrm{XMSS\text{-}WOTS{+}C}$}{XMSS-WOTS+C} Frontiers}
+\subsection{Certified Stateless Frontiers and Comparison with \texorpdfstring{$\mathrm{SHRINCS}$}{SHRINCS} (BIP-363)}
 
 The exact signature size for $d \ge 1$ hypertree layers with $\WOTSC$ chain count $\ell$ and
-counter width $c$ is
-\[
-  |\mathrm{Sig}| = n + k(a + 1)n + hn + d(\ell n + c),
-\]
-and $|\mathrm{Sig}| = n + k(a+1)n$ for pure single-layer $\FORSC$ ($d = 0, h = 0$).
-Combining non-uniform layer heights (e.g.\ $[9,9,8^6]$ for $h=66, d=8$) with hybrid $\WOTSC$
-and exact rational $\FORSC$ bounds yields the certified frontiers in
-Figure~\ref{fig:slhdsa_pareto} and Table~\ref{tab:slhdsa_records}.
+counter width $c$ is $|\mathrm{Sig}| = n + k(a + 1)n + hn + d(\ell n + c)$, and
+$|\mathrm{Sig}| = n + k(a+1)n$ for pure single-layer $\FORSC$ ($d = 0, h = 0$).
+Figure~\ref{fig:slhdsa_pareto} and Table~\ref{tab:slhdsa_records} compare our certified
+$\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles (which are research parameter proposals,
+not NIST-approved FIPS~205 standards) against NIST FIPS~205~\cite{fips205},
+$\mathrm{SPHINCS{+}C}$~\cite{sphincsc}, Blockstream ePrint~2025/2203 ($\mathrm{PORS{+}FP}$)~\cite{blockstream2025},
+and draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363}. Note that signing budgets and security
+models are not identical across these schemes: $\mathrm{PORS{+}FP}$ targets faster
+$\sim 2^{18}$--$2^{20}$ signing budgets via octopus pruning, while $\mathrm{SHRINCS}$ (BIP-363)
+combines a $324$~B initial stateful unbalanced-XMSS path with a $5{,}777$~B stateless fallback
+to protect against catastrophic state loss on wallet restore.
 
 \begin{figure}[t]
   \centering
@@ -425,17 +473,18 @@ Figure~\ref{fig:slhdsa_pareto} and Table~\ref{tab:slhdsa_records}.
     across signing budgets $q_{\max} \in [1, 2^{64}]$ for our \texttt{balanced} ($\le 2^{20}$ ops),
     \texttt{compact} ($\le 2^{24}$ ops, $\sim 0.3$~s), and \texttt{ultra} ($\le 2^{27}$ ops, $\sim 2$~s)
     tiers, compared against NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($7{,}856$~B),
-    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, and Blockstream
-    ePrint~2025/2203 ($\mathrm{PORS{+}FP}$, $\sim 2^{18}$--$2^{20}$ ops)~\cite{blockstream2025}.}
+    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, draft BIP-363
+    $\mathrm{SHRINCS}$ stateless fallback ($5{,}777$~B)~\cite{bip363}, and ePrint~2025/2203
+    ($\mathrm{PORS{+}FP}$, $\sim 2^{18}$--$2^{20}$ ops)~\cite{blockstream2025}.}
   \label{fig:slhdsa_pareto}
 \end{figure}
 
 \begin{table}[t]
   \centering
   \caption{Certified stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ records across
-    128-bit, 192-bit, and 256-bit security, alongside NIST FIPS~205 baselines (all certified
-    in Lean~4.37.0) and published literature baselines. All certified security bounds are
-    strict lower bounds on $-\log_2 P_{\mathrm{forge}}$.}
+    128-, 192-, and 256-bit security, alongside NIST FIPS~205 baselines (all certified in
+    Lean~4.37.0) and published literature baselines. Certified security values are strict lower
+    bounds on $-\log_2 P_{\mathrm{forge}}$.}
   \label{tab:slhdsa_records}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lccclcc@{}}
@@ -444,9 +493,9 @@ Figure~\ref{fig:slhdsa_pareto} and Table~\ref{tab:slhdsa_records}.
     \midrule
     128-bit ($2^{64}$) & $7{,}856$ / $6{,}304$ B & \textbf{4,912 B} & \textbf{4,204 B} & $66,8,7,16,20$; $384{\times}15,\, b_z{=}0$ & $\ge 128.62$ & $23{,}187$ \\
     128-bit ($2^{40}$) & $4{,}036$ B$^{\dagger}$ & \textbf{3,727 B} & \textbf{3,280 B} & $42,5,7,16,20$; $512{\times}14,\, b_z{=}2$ & $\ge 128.62$ & $11{,}903$ \\
-    128-bit ($2^{32}$) & --- & \textbf{3,352 B} & \textbf{3,036 B} & $36,4,7,15,22$; $384{\times}15,\, b_z{=}0$ & $\ge 128.36$ & $11{,}650$ \\
+    128-bit ($2^{32}$) & $5{,}777$ B$^{\ddagger}$ & \textbf{3,352 B} & \textbf{3,036 B} & $36,4,7,15,22$; $384{\times}15,\, b_z{=}0$ & $\ge 128.36$ & $11{,}650$ \\
     128-bit ($2^{30}$) & $3{,}440$ B$^{\dagger}$ & \textbf{3,260 B} & \textbf{2,924 B} & $34,4,7,15,22$; $512{\times}14,\, b_z{=}2$ & $\ge 128.36$ & $9{,}540$ \\
-    128-bit ($2^{20}$) & $3{,}128$ B$^{\dagger}$ & \textbf{2,822 B} & \textbf{2,568 B} & $22,2,7,16,20$; Hyb.\ $192{\times}16{+}128{\times}1$ & $\ge 128.62$ & \textbf{2,433} \\
+    128-bit ($2^{20}$) & $3{,}128$ B$^{\dagger}$ & \textbf{2,822 B} & \textbf{2,568 B} & $22,2,7,16,20$; Hyb.\ $256{\times}9{+}128{\times}8$ & $\ge 128.62$ & \textbf{2,499} \\
     128-bit ($256$) & --- & \textbf{2,276 B} & \textbf{2,180 B} & $10,1,7,16,20$; $1024{\times}12,\, b_z{=}8$ & $\ge 128.63$ & $5{,}274$ \\
     128-bit ($16$) & --- & \textbf{2,132 B} & \textbf{2,052 B} & $8,1,7,15,22$; $1024{\times}12,\, b_z{=}8$ & $\ge 128.48$ & $5{,}265$ \\
     128-bit ($4$) & --- & \textbf{2,100 B} & \textbf{2,020 B} & $6,1,7,15,22$; $1024{\times}12,\, b_z{=}8$ & $\ge 128.86$ & $5{,}263$ \\
@@ -459,35 +508,26 @@ Figure~\ref{fig:slhdsa_pareto} and Table~\ref{tab:slhdsa_records}.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\dagger}$Signing-budget note: Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). Our \texttt{compact} ($\le 2^{24}$, $\sim 0.3$~s) and \texttt{ultra} ($\le 2^{27}$, $\sim 2$~s) tiers achieve strictly smaller signatures using pure $\FORSC$ without octopus pruning.}
+  \parbox{\textwidth}{\scriptsize $^{\dagger}$Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). $^{\ddagger}$Draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363} stateless fallback is $5{,}777$~B (paired with a $324$~B initial stateful path) under its own hybrid security/performance profile.}
 \end{table}
 
-We also verify all four official NIST FIPS~205 Table~2 baselines inside Lean~4's pure kernel:
-$\mathrm{SLH\text{-}DSA\text{-}SHA2\text{-}128s}$ ($7{,}856$~B, $\ge 133.74$~b),
-$128\text{f}$ ($17{,}088$~B, $\ge 131.36$~b),
-$192\text{s}$ ($16{,}224$~B, $\ge 193.90$~b), and
-$256\text{s}$ ($29{,}792$~B, $\ge 256.00$~b).
-For stateful wallets and single-use UTXOs ($d=1$ Merkle tree over $\WOTSC$ leaves, $G \le 2^{20}$),
-$\mathrm{XMSS\text{-}WOTS{+}C}$ achieves $196$~B ($q=1$, $h=0$), $229$~B ($q=4$, $h=2$),
-$261$~B ($q=16$, $h=4$), and $325$~B ($q=256$, $h=8$, $5{,}151$ verify $\OPSHA$ calls).
+All four official NIST FIPS~205 Table~2 baselines are likewise certified inside Lean~4's pure
+kernel ($\mathrm{SLH\text{-}DSA\text{-}SHA2\text{-}128s}$: $7{,}856$~B, $128\text{f}$: $17{,}088$~B,
+$192\text{s}$: $16{,}224$~B, $256\text{s}$: $29{,}792$~B), and stateful $d=1$
+$\mathrm{XMSS\text{-}WOTS{+}C}$ achieves $196$~B ($q=1$), $229$~B ($q=4$), $261$~B ($q=16$),
+and $325$~B ($q=256$, $5{,}151$ verify $\OPSHA$ calls).
 
 % ==============================================================================
-\section{The BIP-360 P2MR Witness-Economics Inversion}
+\section{The BIP-360 P2MR Witness-Economics Inversion and Deployment Caveats}
 \label{sec:bip360}
 
-Consider a standard 1-input, 2-output SegWit~v1/v2 transaction, whose non-witness serialization
-is exactly $B_{\mathrm{nw}} = 137$~bytes ($4 \times 137 = 548~\WU$). Under BIP-341 Taproot
-(\texttt{P2TR}) key-path Schnorr, the $32$-byte public key resides in the output and the
-witness carries $68$~bytes, yielding $616~\WU$ ($154~\vB$) and
-$\lfloor 4{,}000{,}000 / 616 \rfloor = 6{,}493$~tx/block.
-
-Under BIP-360 \texttt{P2MR}~\cite{bip360}, the witness stack carries three items: the
-signature ($S_{\mathrm{sig}}$ bytes), the leaf script $\langle\mathrm{PK}\rangle\,\texttt{OP\_CHECKSIG\_PQ}$
-of length $L_{\mathrm{leaf}} = \mathrm{push}(S_{\mathrm{pk}}) + S_{\mathrm{pk}} + 1$, and the
-control block of length $L_{\mathrm{cb}}(m) = 1 + 32m$ (omitting Taproot's $32$-byte internal
-key). Including the 2-byte SegWit marker/flag, 1-byte stack count, and Bitcoin CompactSize
-prefixes $\mathrm{cs}(\cdot)$, the exact witness byte length, transaction weight, virtual bytes,
-and 4~MWU block throughput are
+For a standard 1-input, 2-output SegWit~v1/v2 transaction ($B_{\mathrm{nw}} = 137$~bytes,
+$4 \times 137 = 548~\WU$), BIP-341 \texttt{P2TR} key-path Schnorr carries a $68$-byte witness
+($616~\WU$, $154~\vB$, $\lfloor 4{,}000{,}000 / 616 \rfloor = 6{,}493$~tx/block). Under BIP-360
+\texttt{P2MR}~\cite{bip360}, the witness stack carries the signature ($S_{\mathrm{sig}}$ bytes),
+the leaf script $\langle\mathrm{PK}\rangle\,\texttt{OP\_CHECKSIG\_PQ}$ of length
+$L_{\mathrm{leaf}} = \mathrm{push}(S_{\mathrm{pk}}) + S_{\mathrm{pk}} + 1$, and the control
+block $L_{\mathrm{cb}}(m) = 1 + 32m$:
 \begin{align*}
   W_{\mathrm{wit}}(S_{\mathrm{sig}}, S_{\mathrm{pk}}, m)
     &= 3 + \mathrm{cs}(S_{\mathrm{sig}}) + S_{\mathrm{sig}}
@@ -498,10 +538,8 @@ and 4~MWU block throughput are
   \mathrm{tx/block} = \lfloor 4{,}000{,}000 / \mathrm{WU} \rfloor.
 \end{align*}
 
-Because every byte of $\mathrm{PK}$ pays witness weight identically to every byte of
-$\mathrm{Sig}$, \texttt{P2MR} inverts the conventional size ranking between lattice and
-hash-based signatures. In \texttt{Bip360Economics.lean}, we prove the following exact integer
-theorem in Lean~4's pure kernel:
+Because witness-embedded public keys pay identical weight to signatures, \texttt{P2MR} inverts
+the lattice-vs-hash ranking (proved in \texttt{Bip360Economics.lean}):
 
 \begin{theorem}[BIP-360 Witness-Economics Inversion; \texttt{master\_bip360\_witness\_inversion}]
 \label{thm:inversion}
@@ -509,50 +547,49 @@ For standard 1-in, 2-out BIP-360 \texttt{P2MR} ($m=0$, $4{,}000{,}000~\WU$ block
 \begin{enumerate}
   \item \emph{Stateless beats $\mathrm{ML\text{-}DSA\text{-}44}$ even at $4.29\times 10^9$ signatures/key:}
     $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C\text{-}128}$ ($q = 2^{32}$, $3{,}352$~B sig, $32$~B PK)
-    requires $986~\vB$ ($1{,}014$~tx/block), strictly exceeding $\mathrm{ML\text{-}DSA\text{-}44}$
-    ($2{,}420$~B sig, $1{,}312$~B PK; $1{,}074~\vB$, $931$~tx/block).
+    requires $986~\vB$ ($1{,}014$~tx/block) vs.\ $\mathrm{ML\text{-}DSA\text{-}44}$ ($1{,}074~\vB$,
+    $931$~tx/block).
   \item \emph{Stateless $q = 2^{20}$ exceeds $\mathrm{ML\text{-}DSA\text{-}44}$ by $+25.8\%$ to $+36.0\%$:}
     Our \texttt{compact} ($2{,}822$~B; $854~\vB$, $1{,}171$~tx/block) and \texttt{ultra}
     ($2{,}568$~B; $790~\vB$, $1{,}266$~tx/block) profiles exceed $\mathrm{ML\text{-}DSA\text{-}44}$
-    by $240$ and $335$~tx/block with zero lattice assumptions.
+    by $240$ and $335$~tx/block.
   \item \emph{Stateful and single-use $\WOTSC$ exceed $\mathrm{FALCON\text{-}512}$ by $2.32\times$--$2.71\times$:}
-    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q = 256$, $325$~B; $229~\vB$, $4{,}366$~tx/block) and
-    single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block, $78.5\%$ of current P2TR
-    Schnorr) exceed $\mathrm{FALCON\text{-}512}$ ($666$~B sig, $897$~B PK; $532~\vB$,
-    $1{,}881$~tx/block) by more than $2.3\times$ and $2.7\times$, respectively.
+    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q = 256$, $325$~B; $229~\vB$, $4{,}366$~tx/block; matching
+    $\mathrm{SHRINCS}$ BIP-363's $324$~B initial stateful path at $4{,}371$~tx/block) and
+    single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block, $78.5\%$ of current P2TR)
+    exceed $\mathrm{FALCON\text{-}512}$ ($532~\vB$, $1{,}881$~tx/block) by $2.32\times$--$2.71\times$.
 \end{enumerate}
-Moreover, adding a second script-tree leaf ($m=1$, $33$~B control block) adds exactly $32~\WU$
-($8~\vB$) universally (\texttt{p2mrWeight\_depth\_step}).
+Moreover, adding a second script-tree leaf ($m=1$) adds exactly $32~\WU$ ($8~\vB$) universally.
 \end{theorem}
 
-Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exact comparison.
+Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exact comparison,
+including draft BIP-363 $\mathrm{SHRINCS}$ ($5{,}777$~B stateless fallback at $628$~tx/block and
+$324$~B stateful initial path at $4{,}371$~tx/block).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.95\textwidth]{fig_bip360_block_throughput.pdf}
   \caption{Exact Bitcoin 4~MWU block throughput for 1-in, 2-out BIP-360 \texttt{P2MR}
-    transactions ($m=0$), illustrating the Witness-Economics Inversion: pure-$\SHATWO$
-    stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ beats
-    $\mathrm{ML\text{-}DSA\text{-}44}$ (dashed line), while stateful
-    $\mathrm{XMSS\text{-}WOTS{+}C}$ and 1-time $\WOTSC$ beat
-    $\mathrm{FALCON\text{-}512}$ (dotted line) by $2.32\times$--$2.71\times$.}
+    transactions ($m=0$), including draft BIP-363 $\mathrm{SHRINCS}$ ($5{,}777$~B stateless
+    fallback and $324$~B initial stateful path)~\cite{bip363}.}
   \label{fig:bip360_econ}
 \end{figure}
 
 \begin{table}[t]
   \centering
   \caption{Exact BIP-141 / BIP-360 \texttt{P2MR} 1-in, 2-out transaction economics
-    ($B_{\mathrm{nw}} = 137$~B, $4{,}000{,}000~\WU$ block). Every row is verified in exact
-    integer arithmetic across Lean~4, C99, Julia, and Python.}
+    ($B_{\mathrm{nw}} = 137$~B, $4{,}000{,}000~\WU$ block), verified in exact integer arithmetic
+    across Lean~4, C99, Julia, and Python.}
   \label{tab:bip360}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lrrrrrrl@{}}
     \toprule
-    Signature Scheme & Sig (B) & PK (B) & $m{=}0$ vB & $m{=}0$ tx/Blk & vs.\ P2TR & $m{=}1$ vB & Assumption \\
+    Signature Scheme & Sig (B) & PK (B) & $m{=}0$ vB & $m{=}0$ tx/Blk & vs.\ P2TR & $m{=}1$ vB & Assumption / Mode \\
     \midrule
     Bitcoin P2TR Schnorr (Current) & $64$ & $0^{\ast}$ & $154$ & $6{,}493$ & $100.0\%$ & $154$ & \texttt{secp256k1} (Shor-broken) \\
     NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($2^{64}$) & $7{,}856$ & $32$ & $2{,}112$ & $473$ & $7.3\%$ & $2{,}120$ & $\SHATWO$ (stateless) \\
     $\mathrm{SPHINCS{+}C\text{-}128s}$~\cite{sphincsc} ($2^{64}$) & $6{,}304$ & $32$ & $1{,}724$ & $580$ & $8.9\%$ & $1{,}732$ & $\SHATWO$ (stateless) \\
+    $\mathrm{SHRINCS}$ BIP-363 Fallback~\cite{bip363} & $5{,}777$ & $32$ & $1{,}592$ & $628$ & $9.7\%$ & $1{,}600$ & $\SHATWO$ (stateless fallback) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, compact)} & \textbf{4,912} & $32$ & \textbf{1,376} & \textbf{726} & $11.2\%$ & $1{,}384$ & $\SHATWO$ (stateless) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, ultra)} & \textbf{4,204} & $32$ & \textbf{1,199} & \textbf{834} & $12.8\%$ & $1{,}207$ & $\SHATWO$ (stateless) \\
     NIST FIPS~204 $\mathrm{ML\text{-}DSA\text{-}44}$ & $2{,}420$ & $1{,}312$ & $1{,}074$ & $931$ & $14.3\%$ & $1{,}082$ & Module-LWE / SIS \\
@@ -561,6 +598,7 @@ Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exa
     \textbf{Ours: $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{20}$, ultra)} & \textbf{2,568} & $32$ & \textbf{790} & \textbf{1,266} & $19.5\%$ & $798$ & $\SHATWO$ ($+36.0\%$ ML-DSA) \\
     NIST $\mathrm{FN\text{-}DSA}$ / $\mathrm{FALCON\text{-}512}$ & $666$ & $897$ & $532$ & $1{,}881$ & $29.0\%$ & $540$ & NTRU Lattice + FFT \\
     \textbf{Ours: $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$)} & \textbf{325} & $32$ & \textbf{229} & \textbf{4,366} & $67.2\%$ & $237$ & $\SHATWO$ ($2.32\times$ FALCON) \\
+    $\mathrm{SHRINCS}$ BIP-363 Stateful~\cite{bip363} & $324$ & $32$ & $229$ & $4{,}371$ & $67.3\%$ & $237$ & $\SHATWO$ (stateful initial) \\
     \textbf{Ours: 1-Time $\WOTSC$ ($+R$, $q{=}1$)} & \textbf{212} & $32$ & \textbf{201} & \textbf{4,993} & $76.9\%$ & $209$ & $\SHATWO$ ($2.65\times$ FALCON) \\
     \textbf{Ours: 1-Time $\WOTSC$ (UTXO, $q{=}1$)} & \textbf{196} & $32$ & \textbf{197} & \textbf{5,095} & $78.5\%$ & $205$ & $\SHATWO$ ($2.71\times$ FALCON) \\
     \bottomrule
@@ -569,108 +607,154 @@ Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exa
   \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in the output \texttt{scriptPubKey}, exposing it prior to spending.}
 \end{table}
 
+\subsection{Bitcoin Consensus, Script Limits, and Operational Deployment Caveats}
+
+Deploying any post-quantum signature scheme on Bitcoin requires acknowledging four practical
+protocol constraints:
+\begin{enumerate}
+  \item \emph{Consensus status of BIP-360.} BIP-360 is a draft proposal defining only the
+    \texttt{P2MR} output commitment and control-block format; it does \emph{not} itself define
+    a post-quantum signature opcode (such as a future \texttt{OP\_CHECKSIG\_PQ} or BIP-363
+    script version).
+  \item \emph{Tapscript 520-byte stack element limit.} Current Bitcoin Tapscript enforces a
+    $520$-byte stack element limit (\texttt{MAX\_SCRIPT\_ELEMENT\_SIZE}), so any signature larger
+    than $520$~B (including $\mathrm{ML\text{-}DSA\text{-}44}$, $\mathrm{FALCON\text{-}512}$, and
+    stateless $\mathrm{SLH\text{-}DSA\text{-}C}$) requires a consensus rule change (or a new
+    witness or leaf version). Notably, our compact 1-time $\WOTSC$ ($\le 383$~B) and stateful
+    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q \le 256$, $325$~B) already fit cleanly below 520~bytes.
+  \item \emph{RBF and wallet-backup state discipline.} Single-use ($q = 1$) $\WOTSC$ keys must
+    never sign two distinct sighashes (including Replace-by-Fee fee bumps or restored wallet
+    backups). Whenever RBF or multi-device backup recovery is required, wallets should use
+    $q \in \{4, \dots, 256\}$ $\mathrm{XMSS\text{-}WOTS{+}C}$ with monotonic state tracking,
+    a $\mathrm{SHRINCS}$-style stateless recovery leaf inside the \texttt{P2MR} Merkle tree,
+    or a pure stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ key.
+  \item \emph{Research artifact status.} Our $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
+    profiles are research parameter proposals---not NIST-approved FIPS~205 standards---and this
+    repository is a formal verification and parameter-certification artifact \emph{not audited
+    for securing live bitcoin funds}.
+\end{enumerate}
+
 % ==============================================================================
 \section{Pure-Kernel Lean 4 Formalization and Four-Chain Zero-Float Verification}
 \label{sec:verification}
 
-To ensure that no floating-point inaccuracy, unverified axiom, or paper-to-code drift can
-compromise our results, we construct a standalone Lean~4.37.0 formalization with
-\emph{zero external dependencies} (zero Mathlib) and cross-verify every artifact across four
-independent zero-float toolchains (Table~\ref{tab:verification}).
+Every theorem, vector, and Pareto certificate is unified inside a standalone Lean~4.37.0
+library (\emph{zero Mathlib}) and cross-checked across four independent zero-float toolchains
+in continuous integration (Table~\ref{tab:verification}).
 
 \begin{table}[t]
   \centering
-  \caption{Four-chain independent zero-float verification architecture executed in continuous
-    integration on every commit.}
+  \caption{Four-chain independent zero-float verification architecture executed on every commit.}
   \label{tab:verification}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}llll@{}}
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & 105 audited theorems across 7 modules & Zero \texttt{sorry}/\texttt{native\_decide}; multi-line axiom audit \\
-    Chain 2 & Strict C99 (\texttt{-Werror}) & 5/5 CAVP $\SHATWO$, 4/4 P2MR vectors, 19 BIP-360 rows & Zero floats; 8/8 adversarial tamper rejections \\
-    Chain 3 & Pure-stdlib Julia & Direct Lean parser, \texttt{BigInt} DP, \texttt{Rational\{BigInt\}} $\FORSC$ & Zero external packages; 25 WOTS + 26 SLH records \\
-    Chain 4 & Zero-float Python 3 & \texttt{SHA256SUMS}, JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ sync & AST zero-float audit; 8/8 tamper rejections \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{123} audited theorems across 7 modules & Zero \texttt{sorry}/\texttt{native\_decide}; multi-line axiom audit \\
+    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 2 BIP-350, 3 interop, 5 P2MR, 1,434 Pareto & Bit-exact \texttt{reproduce\_pareto}; 9/9 tamper rejections \\
+    Chain 3 & Pure-stdlib Julia & Direct Lean parser, 1,434 Pareto, \texttt{TapLeaf}/\texttt{CompactSize} & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
+    Chain 4 & Zero-float Python 3 & 5 \texttt{SHA256SUMS}, 1,434 Pareto, Lean$\leftrightarrow$JSON$\leftrightarrow$\LaTeX & AST zero-float audit; 9/9 tamper rejections \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-\subsection{Lean 4.37.0 Architecture and End-to-End \texttt{P2MR} Completeness}
+\subsection{Lean 4.37.0 Architecture and Official BIP-341/BIP-350/BIP-360 Conformance}
 
 Our Lean~4 library comprises seven modules under \texttt{BtcPQSigs/}:
 \begin{enumerate}
-  \item \texttt{Sha256.lean}: Complete structurally recursive FIPS~180-4 $\SHATWO$,
-    pure-kernel verification of official NIST CAVP vectors (\texttt{""}, \texttt{"abc"},
-    448-bit two-block, and 896-bit three-block), universal 32-byte digest length, and
-    universal commutativity of lexicographically sorted BIP-360 Merkle branch hashing
-    (\texttt{p2mrBranchHash\_comm}).
+  \item \texttt{Sha256.lean}: Complete structurally recursive FIPS~180-4 $\SHATWO$ verified
+    against official NIST CAVP vectors; full 1-, 3-, 5-, and 9-byte Bitcoin \texttt{CompactSize}
+    encoding and decoding with universal length and roundtrip theorems plus exact boundary proofs
+    ($0, 252, 253, 254, 260, 65535, 65536, 2^{32}-1, 2^{32}$); official BIP-341 and BIP-360
+    \texttt{TapLeaf} and \texttt{TapBranch} hashing with commutativity
+    (\texttt{tapBranchHash\_comm}); \texttt{P2MR} \texttt{scriptPubKey} (\texttt{0x52 0x20} plus
+    the 32-byte root) and BIP-350 Bech32m (\texttt{bc1z}, witness version~2) verified against
+    official BIP-350 vectors, the audit root \texttt{164dd6b5...}, a 260-byte script exercising
+    3-byte \texttt{CompactSize} (\texttt{0xfd 0x04 0x01}), and a two-leaf
+    \texttt{OP\_1}/\texttt{OP\_2} tree.
   \item \texttt{WotsCAntichain.lean}: Universal mixed-radix antichain unforgeability
     (Theorem~\ref{thm:antichain}) and asymmetric-sum verifier-cost conservation
     (Theorem~\ref{thm:asymmetric}).
-  \item \texttt{WotsCExactDP.lean}: Universal DP specification and normalization proofs
-    (Theorem~\ref{thm:dp_spec}) plus pure-kernel certifications of all 13 flagship
-    $128/160/192/256$-bit $\WOTSC$ records and 6 strict hybrid-vs-uniform dominance theorems.
+  \item \texttt{WotsCExactDP.lean}: Universal DP specification (Theorem~\ref{thm:dp_spec}) plus
+    pure-kernel certifications of all 13 flagship $\WOTSC$ records and 7 strict hybrid-vs-uniform
+    dominance theorems under the exact XOF verifier domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$
+    and exact counter failure bound.
   \item \texttt{ForsCRationalBound.lean}: Universal soundness proofs for $\mathrm{RatQ}$
-    monotonicity, directed-rounding dyadic repeated squaring (Theorem~\ref{thm:dyadic_sound}),
-    Bernoulli's inequality, and geometric tail summation (Theorem~\ref{thm:tail}), plus
-    pure-kernel certifications of all 4 NIST FIPS~205 baselines and 22 stateless
-    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles.
-  \item \texttt{Bip360Economics.lean}: Exact BIP-141 / BIP-360 weight and throughput
-    monotonicity plus all six Witness-Economics Inversion theorems (Theorem~\ref{thm:inversion}).
-  \item \texttt{P2MRVerifier.lean}: Domain-separated $\WOTSC$ chain hashing (\texttt{WOTSC\_F},
-    \texttt{WOTSC\_SK}, \texttt{WOTSC\_PK}, \texttt{WOTSC\_MSG}) and BIP-360 \texttt{P2MR}
-    control-block verification. It proves universal chain-splitting completeness
-    (\texttt{evalChains\_complete}) and two-leaf \texttt{P2MR} completeness
-    (\texttt{p2mr\_two\_leaf\_complete}), plus pure-kernel verification of a live hybrid
-    $\WOTSC$ + \texttt{P2MR} vector and 4/4 negative tamper rejections.
+    monotonicity, dyadic repeated squaring (Theorem~\ref{thm:dyadic_sound}), Bernoulli's
+    inequality, and geometric tail summation (Theorem~\ref{thm:tail}), plus certifications of
+    all 4 NIST FIPS~205 baselines and 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles.
+  \item \texttt{Bip360Economics.lean}: Exact BIP-141/BIP-360 weight and throughput monotonicity,
+    draft BIP-363 $\mathrm{SHRINCS}$ baselines, and all six Witness-Economics Inversion theorems
+    (Theorem~\ref{thm:inversion}).
+  \item \texttt{P2MRVerifier.lean}: Exact counter-mode $\SHATWO$ XOF digest verification,
+    universal mixed-radix bijection and exact uniformity proof (Theorem~\ref{thm:xof_bijection}),
+    universal chain-splitting and two-leaf \texttt{P2MR} completeness, live pure-kernel
+    verification of exact-XOF hybrid $\WOTSC$ + 2-leaf \texttt{P2MR} + 260-byte long-script
+    vectors, and 5/5 pure-kernel negative tamper rejections (including rejecting the non-standard
+    \texttt{P2MRLeaf} tag).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Five master synthesis theorems and
-    \texttt{\#print axioms} over all \textbf{105 audited theorems}, verified by a multi-line
-    parser to depend strictly on the standard axioms \texttt{propext},
-    \texttt{Classical.choice}, and \texttt{Quot.sound}.
+    \texttt{\#print axioms} over all \textbf{123 audited theorems}, verified by a multi-line
+    parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
-\subsection{Independent External Verifiers and 16/16 Negative Tamper Suite}
+\subsection{Independent External Verifiers and 18/18 Negative Tamper Suite}
 
-Beyond Lean~4, our strict C99 verifier (compiled with \texttt{-std=c99}, \texttt{-O2},
-\texttt{-Wall}, \texttt{-Wextra}, and \texttt{-Werror}) checks all five NIST CAVP $\SHATWO$
-vectors (including the $10^6$-byte \texttt{'a'} test), verifies all four live signed $\WOTSC$ +
-2-leaf BIP-360 \texttt{P2MR} vectors in \texttt{data/p2mr\_test\_vectors.json} (including full
-$128$-bit uniform $516$~B and hybrid $356$~B / $244$~B signatures matching their exact 32-byte
-\texttt{P2MR} roots), audits all 19 BIP-360 economics rows, and passes 8/8 cryptographic tamper
-rejections (sighash bit-flip, chain element bit-flip, counter increment, Merkle sibling bit-flip,
-wrong target sum, leaf version mutation, truncated chains, and mutated witness weight). Our
-pure-stdlib Julia verifier parses the Lean~4 source files directly and independently recomputes
-every \texttt{BigInt} DP cardinality and \texttt{Rational\{BigInt\}} $\FORSC$ bound. Finally, our
-Python~3 verifier is AST-checked to contain zero floating-point literals, zero true-division
-operators, and zero \texttt{float} calls; it validates \texttt{data/SHA256SUMS}, cross-checks
-JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ table synchronization, and passes 8/8
-adversarial tamper tests against mutated copies of the certificates, Lean sources, and
-manuscript.
+Beyond Lean~4, our strict C99 toolchain (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both
+\texttt{c99/reproduce\_pareto} (exhaustively reproducing all 1,434 hybrid-dominance Pareto
+points bit-for-bit in $< 1$~s) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP
+vectors including $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3 BIP-341/BIP-360 interop
+vectors, 5/5 live exact-XOF $\WOTSC$ + \texttt{P2MR} vectors including a 260-byte script and a
+140-bit XOF strict-antichain signature, 20/20 BIP-360 economics rows, and 9/9 negative tamper
+rejections including mutating \texttt{TapLeaf} to \texttt{P2MRLeaf} or breaking 3-byte
+\texttt{CompactSize}). Our pure-stdlib Julia verifier parses Lean~4 sources directly and
+independently verifies all 1,434 Pareto points, all 26 $\FORSC$ theorems, and BIP-341/BIP-360
+hashing in exact \texttt{BigInt}/\texttt{Rational\{BigInt\}}. Finally, our AST-audited
+zero-float Python verifier validates \texttt{data/SHA256SUMS}, all 1,434 Pareto points,
+JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ synchronization, and 9/9 adversarial tamper
+rejections---specifically including Case~9 rejecting a record that satisfies $2^{b_z} W \le G \cdot N$
+but violates the exact XOF verifier-domain inequality $2^{B+b_z} \le G \cdot N$.
 
 % ==============================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-Combining exact mixed-radix $\WOTSC$ combinatorics, non-uniform hypertree optimization,
-zero-float rational $\FORSC$ certification, and exact BIP-360 \texttt{P2MR} witness accounting
-demonstrates that Bitcoin does not need to sacrifice cryptographic conservatism for block
-capacity. Under BIP-360 \texttt{P2MR}, pure-$\SHATWO$ hash-based signatures already outperform
-NIST's lattice standards on 4~MWU Bitcoin block throughput---whether deployed statelessly
-($1{,}014$--$1{,}266$~tx/block vs.\ $\mathrm{ML\text{-}DSA\text{-}44}$'s $931$~tx/block),
-statefully ($4{,}366$~tx/block vs.\ $\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block), or as
+Combining exact-XOF mixed-radix $\WOTSC$ combinatorics, exhaustive zero-float Pareto frontier
+reproduction, non-uniform hypertree optimization, rational $\FORSC$ certification, official
+BIP-341/BIP-350/BIP-360 conformance, and exact witness accounting demonstrates that Bitcoin
+need not sacrifice cryptographic conservatism for block capacity. Under BIP-360 \texttt{P2MR},
+pure-$\SHATWO$ hash-based signatures outperform NIST's lattice standards on 4~MWU Bitcoin block
+throughput---statelessly ($1{,}014$--$1{,}266$~tx/block vs.\ $\mathrm{ML\text{-}DSA\text{-}44}$'s
+$931$~tx/block), statefully ($4{,}366$~tx/block vs.\ $\mathrm{FALCON\text{-}512}$'s
+$1{,}881$~tx/block, matching draft BIP-363 $\mathrm{SHRINCS}$'s $324$~B initial path), or as
 single-use UTXO commitments ($5{,}095$~tx/block, preserving $78.5\%$ of current Taproot
-capacity). Anchoring every theorem, security envelope, and live \texttt{P2MR} test vector in
-105 pure-kernel Lean~4.37.0 proofs and four independent zero-float verification chains
-provides a reproducible, audit-ready foundation for post-quantum Bitcoin script design.
+capacity and fitting well within Tapscript's 520-byte stack limit). Anchoring every theorem,
+security envelope, BIP-360 test vector, and Pareto certificate in 123 pure-kernel Lean~4.37.0
+proofs and four independent zero-float verification chains provides a transparent, audit-ready
+research foundation for post-quantum Bitcoin script design.
 
 % ==============================================================================
 \begin{thebibliography}{9}
+
+\bibitem{bip341}
+P.~Wuille, J.~Nick, and A.~Towns,
+\emph{BIP-341: Taproot: SegWit version 1 spending rules},
+Bitcoin Improvement Proposal, 2020.
+
+\bibitem{bip350}
+P.~Wuille,
+\emph{BIP-350: Bech32m format for v1+ witness addresses},
+Bitcoin Improvement Proposal, 2020.
 
 \bibitem{bip360}
 H.~Beast, E.~Heilman, and I.~Foxen~Duke,
 \emph{BIP-360: Pay-to-Merkle-Root (P2MR)},
 Bitcoin Improvement Proposal Draft, 2025--2026.
+
+\bibitem{bip363}
+J.~Nick, M.~Kudinov, E.~Heilman, and conduition,
+\emph{BIP-363: SHRINCS: Stateful-Hash-Based Reduced-Size Post-Quantum Signatures with Stateless Fallback},
+Bitcoin Improvement Proposal Draft, August 2026.
 
 \bibitem{fips204}
 National Institute of Standards and Technology,

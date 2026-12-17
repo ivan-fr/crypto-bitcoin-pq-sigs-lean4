@@ -1,12 +1,17 @@
 /-!
-# FIPS 180-4 SHA-256 and BIP-360 P2MR Tagged Hashing
+# FIPS 180-4 SHA-256, BIP-341/BIP-360 TapLeaf/TapBranch/CompactSize, and BIP-350 Bech32m (`bc1z`)
 
-Pure-kernel, structurally recursive specification of FIPS 180-4 `SHA-256` using
-kernel-native 32-bit modular `Nat` arithmetic and `List UInt8`, verified directly
-in Lean 4's kernel (`rfl`) against official NIST CAVP test vectors (`""`, `"abc"`,
-448-bit two-block, and 896-bit three-block), together with BIP-340 / BIP-360
-tagged hashes (`P2MRLeaf`, `P2MRBranch`) and a universal commutativity proof for
-lexicographically sorted Merkle branch hashing.
+Pure-kernel, structurally recursive specification of:
+1. FIPS 180-4 `SHA-256` verified in Lean 4's pure kernel (`decide +kernel`) against
+   official NIST CAVP vectors (`""`, `"abc"`, 448-bit two-block, 896-bit three-block).
+2. Full Bitcoin `CompactSize` serialization (`encodeCompactSize`, `decodeCompactSize`)
+   with universal length and roundtrip theorems plus exact boundary proofs (`0, 252,
+   253, 254, 260, 65535, 65536, 4294967295, 4294967296`).
+3. Official BIP-341 / BIP-360 tagged hashes (`TapLeaf` with `CompactSize`, `TapBranch`
+   with lexicographic child sorting and universal commutativity `tapBranchHash_comm`).
+4. Official BIP-360 P2MR `scriptPubKey` (`OP_2 = 0x52`, `PUSH32 = 0x20`, `<32B root>`)
+   and BIP-350 Bech32m (`bc1z`, witness version 2) address encoding verified against
+   official BIP-350 and BIP-341/BIP-360 interoperability vectors.
 -/
 
 namespace BtcPQSigs.Sha256
@@ -142,14 +147,113 @@ def asciiBytes (s : String) : List Nat :=
 def sha256Hex (s : String) : String :=
   bytesToHex (sha256 (asciiBytes s))
 
-/-- BIP-340 / BIP-360 tagged hash: `SHA256(SHA256(tag) || SHA256(tag) || msg)`. -/
+/-! ### Full Bitcoin `CompactSize` Serialization & Official BIP-341 / BIP-360 Tagged Hashing -/
+
+/-- Full Bitcoin `CompactSize` unsigned integer encoding (1, 3, 5, or 9 bytes). -/
+def encodeCompactSize (n : Nat) : List Nat :=
+  if n < 253 then
+    [n]
+  else if n ≤ 0xFFFF then
+    [0xfd, n % 256, (n / 256) % 256]
+  else if n ≤ 0xFFFFFFFF then
+    [0xfe, n % 256, (n / 256) % 256, (n / 65536) % 256, (n / 16777216) % 256]
+  else
+    [ 0xff,
+      n % 256, (n / 256) % 256, (n / 65536) % 256, (n / 16777216) % 256,
+      (n / 4294967296) % 256, (n / 1099511627776) % 256,
+      (n / 281474976710656) % 256, (n / 72057594037927936) % 256 ]
+
+/-- Canonical Bitcoin `CompactSize` decoder enforcing minimal encoding. -/
+def decodeCompactSize : List Nat → Option (Nat × List Nat)
+  | [] => none
+  | b :: rest =>
+      if b < 253 then
+        some (b, rest)
+      else if b == 0xfd then
+        match rest with
+        | b0 :: b1 :: tail =>
+            let v := b0 + 256 * b1
+            if v ≥ 253 then some (v, tail) else none
+        | _ => none
+      else if b == 0xfe then
+        match rest with
+        | b0 :: b1 :: b2 :: b3 :: tail =>
+            let v := b0 + 256 * b1 + 65536 * b2 + 16777216 * b3
+            if v > 0xFFFF then some (v, tail) else none
+        | _ => none
+      else if b == 0xff then
+        match rest with
+        | b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: tail =>
+            let v := b0 + 256 * b1 + 65536 * b2 + 16777216 * b3 +
+                     4294967296 * b4 + 1099511627776 * b5 +
+                     281474976710656 * b6 + 72057594037927936 * b7
+            if v > 0xFFFFFFFF then some (v, tail) else none
+        | _ => none
+      else none
+
+/-- Universal `CompactSize` length theorem matching BIP-141 / BIP-341 / BIP-360 exactly. -/
+theorem encodeCompactSize_length (n : Nat) :
+    (encodeCompactSize n).length =
+      if n < 253 then 1
+      else if n ≤ 0xFFFF then 3
+      else if n ≤ 0xFFFFFFFF then 5
+      else 9 := by
+  unfold encodeCompactSize
+  split
+  · rfl
+  · split
+    · rfl
+    · split
+      · rfl
+      · rfl
+
+/-- Universal `CompactSize` roundtrip theorem for all 1-byte lengths `n < 253`. -/
+theorem decodeCompactSize_encodeCompactSize_lt253 (n : Nat) (h : n < 253) (tail : List Nat) :
+    decodeCompactSize (encodeCompactSize n ++ tail) = some (n, tail) := by
+  unfold encodeCompactSize
+  simp only [h, ↓reduceIte, List.cons_append, List.nil_append, decodeCompactSize]
+
+/-- Universal `CompactSize` roundtrip theorem for all 3-byte lengths `253 ≤ n ≤ 65535`. -/
+theorem decodeCompactSize_encodeCompactSize_u16 (n : Nat) (hlo : 253 ≤ n) (hhi : n ≤ 0xFFFF)
+    (tail : List Nat) :
+    decodeCompactSize (encodeCompactSize n ++ tail) = some (n, tail) := by
+  have hnotlt : ¬(n < 253) := by omega
+  unfold encodeCompactSize
+  simp only [hnotlt, hhi, ↓reduceIte, List.cons_append, List.nil_append, decodeCompactSize]
+  have hval : n % 256 + 256 * (n / 256 % 256) = n := by omega
+  simp [hval, hlo]
+
+/-- Exact `CompactSize` boundary & roundtrip verification across all 4 tiers (`0, 252, 253, 254, 260, 65535, 65536, 2^32-1, 2^32`). -/
+theorem compactSize_boundaries :
+    encodeCompactSize 0 = [0x00] ∧
+    encodeCompactSize 252 = [0xfc] ∧
+    encodeCompactSize 253 = [0xfd, 0xfd, 0x00] ∧
+    encodeCompactSize 254 = [0xfd, 0xfe, 0x00] ∧
+    encodeCompactSize 260 = [0xfd, 0x04, 0x01] ∧
+    encodeCompactSize 65535 = [0xfd, 0xff, 0xff] ∧
+    encodeCompactSize 65536 = [0xfe, 0x00, 0x00, 0x01, 0x00] ∧
+    encodeCompactSize 4294967295 = [0xfe, 0xff, 0xff, 0xff, 0xff] ∧
+    encodeCompactSize 4294967296 = [0xff, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00] ∧
+    decodeCompactSize (encodeCompactSize 0) = some (0, []) ∧
+    decodeCompactSize (encodeCompactSize 252) = some (252, []) ∧
+    decodeCompactSize (encodeCompactSize 253) = some (253, []) ∧
+    decodeCompactSize (encodeCompactSize 254) = some (254, []) ∧
+    decodeCompactSize (encodeCompactSize 260) = some (260, []) ∧
+    decodeCompactSize (encodeCompactSize 65535) = some (65535, []) ∧
+    decodeCompactSize (encodeCompactSize 65536) = some (65536, []) ∧
+    decodeCompactSize (encodeCompactSize 4294967295) = some (4294967295, []) ∧
+    decodeCompactSize (encodeCompactSize 4294967296) = some (4294967296, []) := by
+  decide +kernel
+
+/-- BIP-340 / BIP-341 / BIP-360 tagged hash: `SHA256(SHA256(tag) || SHA256(tag) || msg)`. -/
 def taggedHash (tag : String) (msg : List Nat) : List Nat :=
   let th := sha256 (asciiBytes tag)
   sha256 (th ++ th ++ msg)
 
-/-- BIP-360 P2MR leaf hash: `TaggedHash("P2MRLeaf", leafVersion || CompactSize(script.length) || script)`. -/
-def p2mrLeafHash (leafVersion : Nat) (script : List Nat) : List Nat :=
-  taggedHash "P2MRLeaf" (leafVersion :: script.length :: script)
+/-- Official BIP-341 / BIP-360 `TapLeaf` hash:
+    `TaggedHash("TapLeaf", leafVersion || CompactSize(script.length) || script)`. -/
+def tapLeafHash (leafVersion : Nat) (script : List Nat) : List Nat :=
+  taggedHash "TapLeaf" (leafVersion :: encodeCompactSize script.length ++ script)
 
 /-- Lexicographic comparison on byte lists. -/
 def bytesLe : List Nat → List Nat → Bool
@@ -160,12 +264,78 @@ def bytesLe : List Nat → List Nat → Bool
       else if b < a then false
       else bytesLe as bs
 
-/-- BIP-360 P2MR Merkle branch hash with lexicographic child sorting. -/
-def p2mrBranchHash (a b : List Nat) : List Nat :=
+/-- Official BIP-341 / BIP-360 `TapBranch` hash with lexicographic child sorting. -/
+def tapBranchHash (a b : List Nat) : List Nat :=
   if bytesLe a b then
-    taggedHash "P2MRBranch" (a ++ b)
+    taggedHash "TapBranch" (a ++ b)
   else
-    taggedHash "P2MRBranch" (b ++ a)
+    taggedHash "TapBranch" (b ++ a)
+
+/-- Official BIP-360 P2MR `scriptPubKey`: `OP_2 (0x52) || PUSH32 (0x20) || merkle_root`. -/
+def p2mrScriptPubKey (merkleRoot : List Nat) : List Nat :=
+  [0x52, 0x20] ++ merkleRoot
+
+/-! ### Official BIP-350 Bech32m (`bc1z`, Witness Version 2) Encoding -/
+
+private def bech32Charset : Array Char :=
+  #['q','p','z','r','y','9','x','8','g','f','2','t','v','d','w','0',
+    's','3','j','n','5','4','k','h','c','e','6','m','u','a','7','l']
+
+private def bech32mConst : Nat := 0x2bc830a3
+
+def bech32PolymodStep (chk v : Nat) : Nat :=
+  let b := chk >>> 25
+  let c0 := ((chk &&& 0x1ffffff) <<< 5) ^^^ v
+  let c1 := if (b &&& 1) != 0 then c0 ^^^ 0x3b6a57b2 else c0
+  let c2 := if (b &&& 2) != 0 then c1 ^^^ 0x26508e6d else c1
+  let c3 := if (b &&& 4) != 0 then c2 ^^^ 0x1ea119fa else c2
+  let c4 := if (b &&& 8) != 0 then c3 ^^^ 0x3d4233dd else c3
+  if (b &&& 16) != 0 then c4 ^^^ 0x2a1462b3 else c4
+
+def bech32Polymod (vals : List Nat) : Nat :=
+  vals.foldl bech32PolymodStep 1
+
+def bech32HrpExpand (hrp : String) : List Nat :=
+  let bs := asciiBytes hrp
+  bs.map (· >>> 5) ++ [0] ++ bs.map (· &&& 31)
+
+def bech32mCreateChecksum (hrp : String) (data : List Nat) : List Nat :=
+  let pm := bech32Polymod (bech32HrpExpand hrp ++ data ++ [0, 0, 0, 0, 0, 0]) ^^^ bech32mConst
+  [ (pm >>> 25) &&& 31, (pm >>> 20) &&& 31, (pm >>> 15) &&& 31,
+    (pm >>> 10) &&& 31, (pm >>> 5) &&& 31, pm &&& 31 ]
+
+def extract5BitGroups : Nat → Nat → Nat → List Nat → (Nat × Nat × List Nat)
+  | 0, acc, bits, out => (acc, bits, out)
+  | fuel + 1, acc, bits, out =>
+      if bits ≥ 5 then
+        let bits' := bits - 5
+        let grp := (acc >>> bits') &&& 31
+        extract5BitGroups fuel acc bits' (grp :: out)
+      else
+        (acc, bits, out)
+
+def convertBits8to5Loop : List Nat → Nat → Nat → List Nat → List Nat
+  | [], acc, bits, out =>
+      let out' := if bits > 0 then (((acc <<< (5 - bits)) &&& 31) :: out) else out
+      out'.reverse
+  | b :: bs, acc, bits, out =>
+      let acc' := ((acc <<< 8) ||| (b &&& 0xff)) &&& 0xffff
+      let (acc'', bits'', out'') := extract5BitGroups 4 acc' (bits + 8) out
+      convertBits8to5Loop bs acc'' bits'' out''
+
+def convertBits8to5 (bytes : List Nat) : List Nat :=
+  convertBits8to5Loop bytes 0 0 []
+
+/-- Official BIP-350 Bech32m SegWit v1..v16 address encoder (`witver = 2` produces `bc1z...`). -/
+def bech32mEncodeSegwit (hrp : String) (witver : Nat) (witprog : List Nat) : String :=
+  let data := witver :: convertBits8to5 witprog
+  let combined := data ++ bech32mCreateChecksum hrp data
+  let chars := combined.map fun d => bech32Charset.getD d 'q'
+  hrp ++ "1" ++ String.ofList chars
+
+/-- Official BIP-360 P2MR mainnet Bech32m (`bc1z`) address for a 32-byte Merkle root. -/
+def p2mrBech32mAddress (merkleRoot : List Nat) : String :=
+  bech32mEncodeSegwit "bc" 2 merkleRoot
 
 /-! ### Universal Properties -/
 
@@ -199,11 +369,11 @@ theorem bytesLe_total : ∀ (a b : List Nat),
         · simp [hxy, hyx]
           exact bytesLe_total xs ys
 
-/-- Universal BIP-360 Merkle branch commutativity: `p2mrBranchHash a b = p2mrBranchHash b a`
+/-- Universal BIP-341 / BIP-360 `TapBranch` commutativity: `tapBranchHash a b = tapBranchHash b a`
 for ALL byte lists `a` and `b`. -/
-theorem p2mrBranchHash_comm (a b : List Nat) :
-    p2mrBranchHash a b = p2mrBranchHash b a := by
-  unfold p2mrBranchHash
+theorem tapBranchHash_comm (a b : List Nat) :
+    tapBranchHash a b = tapBranchHash b a := by
+  unfold tapBranchHash
   cases hab : bytesLe a b <;> cases hba : bytesLe b a
   · cases bytesLe_total a b with
     | inl h => rw [hab] at h; cases h
@@ -218,11 +388,17 @@ theorem sha256_length (msg : List Nat) : (sha256 msg).length = 32 := by
   unfold sha256 u32ToBEBytes
   rfl
 
-/-- Universal BIP-360 tagged hash length theorem: `taggedHash` ALWAYS outputs 32 bytes. -/
+/-- Universal BIP-340/341/360 tagged hash length theorem: `taggedHash` ALWAYS outputs 32 bytes. -/
 theorem taggedHash_length (tag : String) (msg : List Nat) : (taggedHash tag msg).length = 32 :=
   sha256_length _
 
-/-! ### Official NIST FIPS 180-4 CAVP Vectors (Pure Kernel Reduction, ZERO `native_decide`) -/
+/-- Universal P2MR `scriptPubKey` length theorem: 34 bytes for any 32-byte Merkle root. -/
+theorem p2mrScriptPubKey_length (r : List Nat) (hr : r.length = 32) :
+    (p2mrScriptPubKey r).length = 34 := by
+  unfold p2mrScriptPubKey
+  simp [hr]
+
+/-! ### Official NIST FIPS 180-4 CAVP & BIP-350 / BIP-341 / BIP-360 Interop Vectors (Pure Kernel) -/
 
 theorem sha256_cavp_empty :
     sha256 (asciiBytes "") =
@@ -246,6 +422,53 @@ theorem sha256_cavp_896bit :
     sha256 (asciiBytes "abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu") =
       [ 0xcf, 0x5b, 0x16, 0xa7, 0x78, 0xaf, 0x83, 0x80, 0x03, 0x6c, 0xe5, 0x9e, 0x7b, 0x04, 0x92, 0x37,
         0x0b, 0x24, 0x9b, 0x11, 0xe8, 0xf0, 0x7a, 0x51, 0xaf, 0xac, 0x45, 0x03, 0x7a, 0xfe, 0xe9, 0xd1 ] := by
+  decide +kernel
+
+/-- Official BIP-350 Bech32m test vectors (witness v1 32B generator G, and witness v2 16B). -/
+theorem bech32m_bip350_official_vectors :
+    bech32mEncodeSegwit "bc" 1
+      [ 0x79, 0xbe, 0x66, 0x7e, 0xf9, 0xdc, 0xbb, 0xac, 0x55, 0xa0, 0x62, 0x95, 0xce, 0x87, 0x0b, 0x07,
+        0x02, 0x9b, 0xfc, 0xdb, 0x2d, 0xce, 0x28, 0xd9, 0x59, 0xf2, 0x81, 0x5b, 0x16, 0xf8, 0x17, 0x98 ] =
+      "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0" ∧
+    bech32mEncodeSegwit "bc" 2
+      [ 0x75, 0x1e, 0x76, 0xe8, 0x19, 0x91, 0x96, 0xd4, 0x54, 0x94, 0x1c, 0x45, 0xd1, 0xb3, 0xa3, 0x23 ] =
+      "bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs" := by
+  decide +kernel
+
+/-- Official BIP-341/BIP-360 interoperability vector: opaque sibling produces exact root
+    `164dd6b5e732879794980cb63f77f554abdb56f9511e1222a7c4add209971504`, `OP_2` `scriptPubKey`,
+    and `bc1z` Bech32m address. -/
+theorem bip360_interop_audit_root_and_bc1z :
+    let h0 := tapLeafHash 0xc0 [0x04, 0x8d, 0x11, 0x70, 0x0e, 0xba]
+    let sib := [ 0x90, 0x0f, 0x63, 0x89, 0xbd, 0x25, 0xfb, 0xb1, 0xd8, 0xe7, 0x7c, 0x44, 0x34, 0xb8, 0x66, 0xa9,
+                 0x0b, 0x76, 0xa7, 0x2b, 0x31, 0x46, 0x31, 0xb2, 0x68, 0x3d, 0xc9, 0x96, 0xd8, 0x64, 0x1a, 0xde ]
+    let root := tapBranchHash h0 sib
+    bytesToHex root = "164dd6b5e732879794980cb63f77f554abdb56f9511e1222a7c4add209971504" ∧
+    bytesToHex (p2mrScriptPubKey root) = "5220164dd6b5e732879794980cb63f77f554abdb56f9511e1222a7c4add209971504" ∧
+    p2mrBech32mAddress root = "bc1zzexadd08x2re09ycpjmr7al42j4ak4he2y0pyg48cjkayzvhz5zqhd8yd6" := by
+  decide +kernel
+
+/-- Long-script (260-byte) BIP-341/BIP-360 `TapLeaf` + 3-byte `CompactSize` (`0xfd 0x04 0x01`)
+    pure-kernel verification theorem, plus `bc1z` address. -/
+theorem bip360_long_script_260B_compactsize :
+    let script260 := List.replicate 260 0x51
+    let h0 := tapLeafHash 0xc0 script260
+    let sib := [ 0x90, 0x0f, 0x63, 0x89, 0xbd, 0x25, 0xfb, 0xb1, 0xd8, 0xe7, 0x7c, 0x44, 0x34, 0xb8, 0x66, 0xa9,
+                 0x0b, 0x76, 0xa7, 0x2b, 0x31, 0x46, 0x31, 0xb2, 0x68, 0x3d, 0xc9, 0x96, 0xd8, 0x64, 0x1a, 0xde ]
+    let root := tapBranchHash h0 sib
+    bytesToHex h0 = "7a5dad11ef086c5a0d172ece71f6f1d7e7c896f3d57c07a4a10c6af6f8d28f15" ∧
+    bytesToHex root = "9964c9f6277fa6a4564654bea62e2b82247af1aeeadd34869871242eb8bd8ddb" ∧
+    p2mrBech32mAddress root = "bc1zn9jvna3807n2g4jx2jl2vt3tsgj84udwatwnfp5cwyjzaw9a3hdsu7lu0c" := by
+  decide +kernel
+
+/-- Official BIP-341/BIP-360 two-leaf `OP_1` / `OP_2` canonical Tapscript tree & `bc1z` address. -/
+theorem bip341_bip360_two_leaf_op1_op2_interop :
+    let h0 := tapLeafHash 0xc0 [0x51]
+    let h1 := tapLeafHash 0xc0 [0x52]
+    let root := tapBranchHash h0 h1
+    bytesToHex h0 = "a85b2107f791b26a84e7586c28cec7cb61202ed3d01944d832500f363782d675" ∧
+    bytesToHex root = "6496f0779f38b871013be71ee7dcce8fcdcc02afc4c688acb159fc5de2fba55e" ∧
+    p2mrBech32mAddress root = "bc1zvjt0qaul8zu8zqfmuu0w0hxw3lxucq40cnrg3t93t879mchm540qxjpw6w" := by
   decide +kernel
 
 end BtcPQSigs.Sha256

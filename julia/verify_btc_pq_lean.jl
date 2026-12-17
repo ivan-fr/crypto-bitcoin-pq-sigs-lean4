@@ -1,29 +1,43 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean Verifier
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.1.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
-     - BtcPQSigs/WotsCExactDP.lean
-     - BtcPQSigs/ForsCRationalBound.lean
-     - BtcPQSigs/Bip360Economics.lean
-2. Cross-checks every parsed Lean record against data/*.json.
-3. Independently recomputes:
-     - Exact BigInt generating-function DP cardinality N((w1^l1, w2^l2), S)
-     - Exact Rational{BigInt} grinding ratio M_full / N <= 2^G
-     - Exact Rational{BigInt} FORS+C forgery probability upper bound <= 2^(-lambda)
-     - Exact integer BIP-141 / BIP-360 weight, vbytes, and 4 MWU block throughput
+     - BtcPQSigs/WotsCExactDP.lean (27 WotsCRecord defs under exact XOF domain)
+     - BtcPQSigs/ForsCRationalBound.lean (4 FIPS 205 + 22 BTC-SLH-DSA-C theorems)
+     - BtcPQSigs/Bip360Economics.lean (14 p2mrWeight defs incl. SHRINCS BIP-363)
+2. Cross-checks EVERY parsed Lean record AND EVERY SINGLE ONE of the 1,434 hybrid-dominance
+   Pareto points in data/wotsc_hybrid_pareto_certified.json under the exact XOF verifier
+   domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
+3. Independently verifies official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch
+   interoperability vectors (164dd6b5... & 260B 3-byte CompactSize) via stdlib SHA.
 =#
 
+using SHA
+
 # ------------------------------------------------------------------------------
-# 1. Exact BigInt WOTS+C DP & Rational{BigInt} FORS+C Bound Engines
+# 1. Exact BigInt WOTS+C DP, Exact XOF Bit-Width & Rational{BigInt} FORS+C Engines
 # ------------------------------------------------------------------------------
 
+function bitlen_big(n::BigInt)::Int
+    n <= 0 && return 0
+    return ndigits(n, base=2)
+end
+
+function xof_bits_of(w_prod::BigInt)::Int
+    w_prod <= 1 && return 0
+    return bitlen_big(w_prod - 1)
+end
+
 function dp_count_hybrid(w1::Int, l1::Int, w2::Int, l2::Int, target_sum::Int)::BigInt
+    max_s = l1 * (w1 - 1) + l2 * (w2 - 1)
+    s_eff = min(target_sum, max_s - target_sum)
+    s_eff < 0 && return big(0)
     dp = BigInt[big(1)]
     for (w, cnt) in ((w1, l1), (w2, l2))
         for _ in 1:cnt
-            new_len = min(length(dp) + w - 1, target_sum + 1)
+            new_len = min(length(dp) + w - 1, s_eff + 1)
             ndp = zeros(BigInt, new_len)
             running = big(0)
             for s in 0:(new_len - 1)
@@ -38,7 +52,7 @@ function dp_count_hybrid(w1::Int, l1::Int, w2::Int, l2::Int, target_sum::Int)::B
             dp = ndp
         end
     end
-    return target_sum < length(dp) ? dp[target_sum + 1] : big(0)
+    return s_eff < length(dp) ? dp[s_eff + 1] : big(0)
 end
 
 @inline ceil_div(num::BigInt, den::BigInt)::BigInt = fld(num + den - 1, den)
@@ -84,7 +98,6 @@ function verify_fors_c_exact_rational(q_log2::Int, h::Int, k::Int, a::Int,
     two_a = big(1) << a
     one_m_2a_fl = fld((two_a - 1) << B, two_a)
 
-    # Exact Rational{BigInt} term accumulation with dyadic-bounded U0 and (1 - 2^-a)^r
     t_r = Rational{BigInt}(u0_num, two_b)
     pow_lb = two_b
     total = Rational{BigInt}(0, 1)
@@ -109,6 +122,32 @@ function verify_fors_c_exact_rational(q_log2::Int, h::Int, k::Int, a::Int,
     end
 end
 
+function encode_compact_size(n::UInt64)::Vector{UInt8}
+    if n < 253
+        return UInt8[UInt8(n)]
+    elseif n <= 0xffff
+        return UInt8[0xfd, UInt8(n & 0xff), UInt8((n >> 8) & 0xff)]
+    elseif n <= 0xffffffff
+        return UInt8[0xfe, UInt8(n & 0xff), UInt8((n >> 8) & 0xff),
+                     UInt8((n >> 16) & 0xff), UInt8((n >> 24) & 0xff)]
+    else
+        return vcat(UInt8[0xff], [UInt8((n >> (8 * i)) & 0xff) for i in 0:7])
+    end
+end
+
+function tagged_hash(tag::String, msg::Vector{UInt8})::Vector{UInt8}
+    th = sha256(Vector{UInt8}(codeunits(tag)))
+    return sha256(vcat(th, th, msg))
+end
+
+function tap_leaf_hash(lv::UInt8, script::Vector{UInt8})::Vector{UInt8}
+    return tagged_hash("TapLeaf", vcat(UInt8[lv], encode_compact_size(UInt64(length(script))), script))
+end
+
+function tap_branch_hash(a::Vector{UInt8}, b::Vector{UInt8})::Vector{UInt8}
+    return a <= b ? tagged_hash("TapBranch", vcat(a, b)) : tagged_hash("TapBranch", vcat(b, a))
+end
+
 function compact_size_len(n::Int)::Int
     n < 253 ? 1 : (n <= 0xffff ? 3 : (n <= 0xffffffff ? 5 : 9))
 end
@@ -127,45 +166,68 @@ function p2mr_weight_wu(sig_bytes::Int, pk_bytes::Int, m::Int)::Int
 end
 
 # ------------------------------------------------------------------------------
-# 2. Direct Lean Source Parsing & Exact Verification
+# 2. Direct Lean Source Parsing & Exact Verification (WOTS+C + 1,434 Pareto Points)
 # ------------------------------------------------------------------------------
 
-function verify_lean_wotsc()
+function verify_lean_wotsc_and_pareto()
     src = read("BtcPQSigs/WotsCExactDP.lean", String)
     pat = r"def\s+(rec_\w+|dom_\w+)\s*:\s*WotsCRecord\s*:=\s*⟨(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)⟩"
     records = collect(eachmatch(pat, src))
-    @assert length(records) == 25 "Expected 25 WotsCRecord defs in Lean, got $(length(records))"
+    @assert length(records) == 27 "Expected 27 WotsCRecord defs in Lean, got $(length(records))"
 
     for m in records
         name = m.captures[1]
         n, sec, w1, l1, w2, l2, bz, S, ctr, g_log2 = parse.(Int, m.captures[2:11])
         w_prod = (big(w1)^l1) * (big(w2)^l2)
         m_full = w_prod << bz
+        B = xof_bits_of(w_prod)
+        xof_dom = big(1) << (B + bz)
         n_valid = dp_count_hybrid(w1, l1, w2, l2, S)
         @assert m_full >= (big(1) << sec) "Domain security failed for $name"
-        @assert Rational{BigInt}(m_full, n_valid) <= Rational{BigInt}(big(1) << g_log2, 1) "Grinding bound failed for $name"
+        @assert w_prod <= (big(1) << B) "XOF bit width failed for $name"
+        @assert Rational{BigInt}(xof_dom, n_valid) <= Rational{BigInt}(big(1) << g_log2, 1) "Exact XOF grinding bound failed for $name"
+        @assert 1000 * (big(1) << (8 * ctr)) * n_valid >= 44362 * xof_dom "Counter failure bound failed for $name"
         if occursin("strict", name)
             @assert bz == 0 && n_valid >= (big(1) << sec) "Strict antichain failed for $name"
         end
     end
 
-    # Cross-check exact DP cardinalities against data/wotsc_hybrid_records.json
-    wjson = read("data/wotsc_hybrid_records.json", String)
-    jpat = r"\"w1\":\s*(\d+),\s*\"l1\":\s*(\d+),\s*\"w2\":\s*(\d+),\s*\"l2\":\s*(\d+),\s*\"l_total\":\s*(\d+),\s*\"b_z\":\s*(\d+),\s*\"target_sum\":\s*(\d+).*?\"n_valid\":\s*\"(\d+)\""s
-    jmatches = collect(eachmatch(jpat, wjson))
-    @assert length(jmatches) >= 23 "Expected >= 23 JSON WOTS+C entries with exact n_valid, got $(length(jmatches))"
-    for jm in jmatches
-        w1, l1, w2, l2, _, _, S = parse.(Int, jm.captures[1:7])
-        nv_json = parse(BigInt, jm.captures[8])
-        nv_calc = dp_count_hybrid(w1, l1, w2, l2, S)
-        @assert nv_calc == nv_json "JSON n_valid mismatch for ($w1^$l1, $w2^$l2, S=$S)!"
+    # Cross-check ALL 1,434 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json!
+    pjson = read("data/wotsc_hybrid_pareto_certified.json", String)
+    ppat = r"\{\"security_bits\":(\d+),\"n_bytes\":(\d+),\"grind_budget_log2\":(\d+),\"hybrid\":\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\},\"dominance_type\":\"([^\"]+)\",\"best_uniform\":(null|\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\}),\"verif_savings_ops\":(null|\d+)\}"
+    pmatches = collect(eachmatch(ppat, pjson))
+    @assert length(pmatches) == 1434 "Expected 1434 certified Pareto points, got $(length(pmatches))"
+
+    for pm in pmatches
+        sec, nb, g_log2 = parse.(Int, pm.captures[1:3])
+        hw1, hl1, hw2, hl2, hbz, hB, hS, hctr, hsig, hvops = parse.(Int, pm.captures[4:13])
+        hnv = parse(BigInt, pm.captures[14])
+        hW = (big(hw1)^hl1) * (big(hw2)^hl2)
+        @assert xof_bits_of(hW) == hB && (hW << hbz) >= (big(1) << sec)
+        hxof = big(1) << (hB + hbz)
+        @assert dp_count_hybrid(hw1, hl1, hw2, hl2, hS) == hnv
+        @assert Rational{BigInt}(hxof, hnv) <= Rational{BigInt}(big(1) << g_log2, 1)
+        @assert 1000 * (big(1) << (8 * hctr)) * hnv >= 44362 * hxof
+        @assert hsig == (hl1 + hl2) * nb + hctr
+        @assert hvops == hl1 * (hw1 - 1) + hl2 * (hw2 - 1) - hS + 2
+
+        if pm.captures[16] != "null"
+            uw1, ul1, uw2, ul2, ubz, uB, uS, uctr, usig, uvops = parse.(Int, pm.captures[17:26])
+            unv = parse(BigInt, pm.captures[27])
+            sav = parse(Int, pm.captures[28])
+            uW = (big(uw1)^ul1) * (big(uw2)^ul2)
+            @assert xof_bits_of(uW) == uB && (uW << ubz) >= (big(1) << sec)
+            uxof = big(1) << (uB + ubz)
+            @assert dp_count_hybrid(uw1, ul1, uw2, ul2, uS) == unv
+            @assert Rational{BigInt}(uxof, unv) <= Rational{BigInt}(big(1) << g_log2, 1)
+            @assert usig <= hsig && uvops - hvops == sav && sav > 0
+        end
     end
-    println("[PASS] Chain 3A: Parsed & independently verified $(length(records)) Lean WotsCRecord defs + $(length(jmatches)) JSON BigInt DP cardinalities.")
+    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1434 certified Pareto dominance pairs in exact BigInt/Rational{BigInt}!")
 end
 
 function verify_lean_fors_c()
     src = read("BtcPQSigs/ForsCRationalBound.lean", String)
-    # Match both fips205SigBytes and slhDsaCSigBytes theorems
     pat_fips = r"theorem\s+(cert_fips205_\w+)\s*:\s*fips205SigBytes\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*(\d+)\s*∧\s*certifyForsC\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*true"s
     pat_slh  = r"theorem\s+(cert_slh_\w+)\s*:\s*slhDsaCSigBytes\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*(\d+)\s*∧\s*certifyForsC\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*true"s
 
@@ -195,11 +257,11 @@ function verify_lean_fors_c()
     println("[PASS] Chain 3B: Parsed & independently verified 4 FIPS 205 + 22 BTC-SLH-DSA-C Lean theorems in exact Rational{BigInt}.")
 end
 
-function verify_lean_bip360()
+function verify_lean_bip360_and_tapleaf()
     src = read("BtcPQSigs/Bip360Economics.lean", String)
     pat = r"def\s+(wu_\w+)\s*:\s*Nat\s*:=\s*p2mrWeight\s+(\d+)\s+(\d+)\s+(\d+)"
     ms = collect(eachmatch(pat, src))
-    @assert length(ms) == 12 "Expected 12 p2mrWeight defs in Lean, got $(length(ms))"
+    @assert length(ms) == 14 "Expected 14 p2mrWeight defs in Lean, got $(length(ms))"
 
     weights = Dict{String, Int}()
     for m in ms
@@ -210,6 +272,8 @@ function verify_lean_bip360()
     tx_blk(wu) = div(4_000_000, wu)
     vb(wu) = div(wu + 3, 4)
 
+    @assert vb(weights["wu_shrincs_stateless"]) == 1592 && tx_blk(weights["wu_shrincs_stateless"]) == 628
+    @assert vb(weights["wu_shrincs_stateful"]) == 229 && tx_blk(weights["wu_shrincs_stateful"]) == 4371
     @assert vb(weights["wu_mldsa44"]) == 1074 && tx_blk(weights["wu_mldsa44"]) == 931
     @assert vb(weights["wu_falcon512"]) == 532 && tx_blk(weights["wu_falcon512"]) == 1881
     @assert vb(weights["wu_ours_q32_comp"]) == 986 && tx_blk(weights["wu_ours_q32_comp"]) == 1014
@@ -218,15 +282,19 @@ function verify_lean_bip360()
     @assert vb(weights["wu_ours_xmss_q256"]) == 229 && tx_blk(weights["wu_ours_xmss_q256"]) == 4366
     @assert vb(weights["wu_ours_wots_utxo"]) == 197 && tx_blk(weights["wu_ours_wots_utxo"]) == 5095
 
-    @assert tx_blk(weights["wu_ours_q32_comp"]) > tx_blk(weights["wu_mldsa44"])
-    @assert tx_blk(weights["wu_ours_q20_comp"]) * 1000 > 1257 * tx_blk(weights["wu_mldsa44"])
-    @assert tx_blk(weights["wu_ours_xmss_q256"]) * 100 > 232 * tx_blk(weights["wu_falcon512"])
-    @assert tx_blk(weights["wu_ours_wots_utxo"]) * 100 > 270 * tx_blk(weights["wu_falcon512"])
-    println("[PASS] Chain 3C: Parsed & independently verified all 12 BIP-360 Lean weight definitions & inversion theorems.")
+    # Official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch cross-check
+    h0 = tap_leaf_hash(0xc0, hex2bytes("048d11700eba"))
+    sib = hex2bytes("900f6389bd25fbb1d8e77c4434b866a90b76a72b314631b2683dc996d8641ade")
+    @assert bytes2hex(tap_branch_hash(h0, sib)) == "164dd6b5e732879794980cb63f77f554abdb56f9511e1222a7c4add209971504"
+    h260 = tap_leaf_hash(0xc0, fill(0x51, 260))
+    @assert bytes2hex(h260) == "7a5dad11ef086c5a0d172ece71f6f1d7e7c896f3d57c07a4a10c6af6f8d28f15"
+    @assert bytes2hex(tap_branch_hash(h260, sib)) == "9964c9f6277fa6a4564654bea62e2b82247af1aeeadd34869871242eb8bd8ddb"
+
+    println("[PASS] Chain 3C: Verified all 14 BIP-360 Lean weight defs (incl. SHRINCS BIP-363) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
 end
 
-verify_lean_wotsc()
+verify_lean_wotsc_and_pareto()
 verify_lean_fors_c()
-verify_lean_bip360()
-println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean audit succeeded.")
+verify_lean_bip360_and_tapleaf()
+println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean & 1,434-point Pareto audit succeeded.")
 flush(stdout)

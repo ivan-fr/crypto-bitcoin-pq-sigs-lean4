@@ -106,6 +106,8 @@ theorem p2mrWeight_depth_step (sigBytes pkBytes : Nat) :
 def wu_p2tr           : Nat := txWeight baseNonWitnessBytes p2trKeypathWitnessBytes
 def wu_fips205_128s   : Nat := p2mrWeight 7856 32 0
 def wu_sphincs_c_128s : Nat := p2mrWeight 6304 32 0
+def wu_shrincs_stateless : Nat := p2mrWeight 5777 32 0
+def wu_shrincs_stateful  : Nat := p2mrWeight 324 32 0
 def wu_mldsa44        : Nat := p2mrWeight 2420 1312 0
 def wu_falcon512      : Nat := p2mrWeight 666 897 0
 def wu_ours_q64_comp  : Nat := p2mrWeight 4912 32 0
@@ -122,6 +124,11 @@ theorem baseline_p2tr_exact :
 
 theorem baseline_fips205_128s_exact :
     wu_fips205_128s = 8447 ∧ txVBytes wu_fips205_128s = 2112 ∧ txPerBlock wu_fips205_128s = 473 := by
+  decide +kernel
+
+theorem baseline_shrincs_bip363_exact :
+    wu_shrincs_stateless = 6368 ∧ txVBytes wu_shrincs_stateless = 1592 ∧ txPerBlock wu_shrincs_stateless = 628 ∧
+    wu_shrincs_stateful = 915 ∧ txVBytes wu_shrincs_stateful = 229 ∧ txPerBlock wu_shrincs_stateful = 4371 := by
   decide +kernel
 
 theorem baseline_mldsa44_exact :

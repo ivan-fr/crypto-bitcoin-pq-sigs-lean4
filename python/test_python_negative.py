@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""8-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier).
+"""9-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.1.0).
 
 Mutates temporary copies of data/*.json, data/SHA256SUMS, Lean sources, and
 paper/Bitcoin_PQ_Sigs_Lean4.tex and asserts that verify_btc_pq_json.py REJECTS
 every single mutation with a non-zero exit code!
+Includes Case 9 specifically catching the exact XOF digest-domain audit bug
+(a record satisfying W * 2^bz <= G * N but violating 2^(B + bz) <= G * N)!
 """
 
 import hashlib
@@ -12,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
@@ -34,6 +37,7 @@ def update_sha256sums(dst: Path) -> None:
         "bip360_economics.json",
         "p2mr_test_vectors.json",
         "slhdsa_c_stateless_records.json",
+        "wotsc_hybrid_pareto_certified.json",
         "wotsc_hybrid_records.json",
     ]
     lines = [f"{hashlib.sha256((data_dir / f).read_bytes()).hexdigest()}  {f}" for f in files]
@@ -53,6 +57,25 @@ def assert_rejected(label: str, proc: subprocess.CompletedProcess) -> None:
     print(f"  [PASS] Rejected tamper: {label}")
 
 
+def dp_count(w1: int, l1: int, w2: int, l2: int, target_sum: int) -> int:
+    max_s = l1 * (w1 - 1) + l2 * (w2 - 1)
+    s_eff = min(target_sum, max_s - target_sum)
+    dp = [1]
+    for w, cnt in ((w1, l1), (w2, l2)):
+        for _ in range(cnt):
+            nlen = min(len(dp) + w - 1, s_eff + 1)
+            ndp = [0] * nlen
+            run = 0
+            for s in range(nlen):
+                if s < len(dp):
+                    run += dp[s]
+                if s >= w and (s - w) < len(dp):
+                    run -= dp[s - w]
+                ndp[s] = run
+            dp = ndp
+    return dp[s_eff]
+
+
 def main() -> int:
     has_paper = (REPO_DIR / "paper" / "Bitcoin_PQ_Sigs_Lean4.tex").exists()
     with tempfile.TemporaryDirectory() as td:
@@ -61,7 +84,8 @@ def main() -> int:
         # Case 1: Tamper SHA256SUMS manifest
         d1 = clone_repo_to_temp(tmp / "c1")
         s1 = (d1 / "data" / "SHA256SUMS").read_text(encoding="utf-8")
-        (d1 / "data" / "SHA256SUMS").write_text("0" + s1[1:], encoding="utf-8")
+        flipped = ("1" if s1[0] == "0" else "0") + s1[1:]
+        (d1 / "data" / "SHA256SUMS").write_text(flipped, encoding="utf-8")
         assert_rejected("1. Corrupted data/SHA256SUMS hash", run_verifier(d1))
 
         # Case 2: Mutate exact BigInt DP cardinality n_valid in wotsc_hybrid_records.json
@@ -90,7 +114,7 @@ def main() -> int:
         update_sha256sums(d4)
         assert_rejected("4. Weakened SLH-DSA-C k_active (fails exact Fraction FORS+C bound)", run_verifier(d4))
 
-        # Case 5: Mutate BIP-360 vbytes_m0 (854 -> 853)
+        # Case 5: Mutate BIP-360 vbytes_m0 (-1 vB)
         d5 = clone_repo_to_temp(tmp / "c5")
         j5 = json.loads((d5 / "data" / "bip360_economics.json").read_text(encoding="utf-8"))
         j5["schemes"][11]["vbytes_m0"] -= 1
@@ -115,7 +139,7 @@ def main() -> int:
         )
         assert_rejected("7. Desynchronized Lean WotsCExactDP.lean vs JSON", run_verifier(d7))
 
-        # Case 8: Mutate a verified table number in paper/Bitcoin_PQ_Sigs_Lean4.tex (or dominance count if no paper yet)
+        # Case 8: Mutate a verified table number in paper/Bitcoin_PQ_Sigs_Lean4.tex
         d8 = clone_repo_to_temp(tmp / "c8")
         if has_paper:
             p8 = (d8 / "paper" / "Bitcoin_PQ_Sigs_Lean4.tex").read_text(encoding="utf-8")
@@ -125,12 +149,35 @@ def main() -> int:
             assert_rejected("8. Desynchronized LaTeX table value in paper (4,912 -> 4,911)", run_verifier(d8, check_paper=True))
         else:
             j8 = json.loads((d8 / "data" / "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
-            j8["pareto_dominance_counts"]["total"] = 782
+            j8["pareto_dominance_counts"]["total"] = 1433
             (d8 / "data" / "wotsc_hybrid_records.json").write_text(json.dumps(j8, indent=2), encoding="utf-8")
             update_sha256sums(d8)
-            assert_rejected("8. Tampered total Pareto dominance count (783 -> 782)", run_verifier(d8))
+            assert_rejected("8. Tampered total Pareto dominance count (1434 -> 1433)", run_verifier(d8))
 
-    print("[PASS] Chain 4-Negative: All 8/8 Python adversarial tamper tests passed!")
+        # Case 9: Exact audit-bug regression test — inject a non-power-of-2 record (96^4 * 64^17, S=761, G=2^8)
+        # that passes W * 2^bz <= G * N (255.0 <= 256) but FAILS exact XOF domain 2^(B + bz) <= G * N (403.0 > 256)!
+        d9 = clone_repo_to_temp(tmp / "c9")
+        j9 = json.loads((d9 / "data" / "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
+        W_bad = (96 ** 4) * (64 ** 17)
+        B_bad = (W_bad - 1).bit_length()
+        xof_bad = 1 << B_bad
+        nv_bad = dp_count(96, 4, 64, 17, 761)
+        assert W_bad <= 256 * nv_bad and xof_bad > 256 * nv_bad
+        g_frac = Fraction(xof_bad, nv_bad)
+        bad_rec = dict(j9["flagship_records"][9])
+        bad_rec.update({
+            "id": "tamper_xof_domain_violation",
+            "w1": 96, "l1": 4, "w2": 64, "l2": 17, "b_z": 0, "xof_bits": B_bad,
+            "target_sum": 761, "max_sum": 1451, "verif_chain_hashes": 690, "total_verif_sha256": 692,
+            "w_prod": str(W_bad), "m_full": str(W_bad), "xof_domain": str(xof_bad), "n_valid": str(nv_bad),
+            "grind_ratio_num": str(g_frac.numerator), "grind_ratio_den": str(g_frac.denominator),
+        })
+        j9["flagship_records"].append(bad_rec)
+        (d9 / "data" / "wotsc_hybrid_records.json").write_text(json.dumps(j9, indent=2), encoding="utf-8")
+        update_sha256sums(d9)
+        assert_rejected("9. Exact XOF digest-domain violation (2^(B+bz) > G*N while W*2^bz <= G*N)", run_verifier(d9))
+
+    print("[PASS] Chain 4-Negative: All 9/9 Python adversarial tamper tests passed!")
     return 0
 
 

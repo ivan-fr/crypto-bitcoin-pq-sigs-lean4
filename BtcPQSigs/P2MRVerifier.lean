@@ -1,30 +1,37 @@
 import BtcPQSigs.Sha256
 import BtcPQSigs.WotsCAntichain
+import BtcPQSigs.WotsCExactDP
 
 /-!
-# Pure-Kernel `WOTS+C` and BIP-360 P2MR End-to-End Verifier & Completeness Proofs
+# Pure-Kernel Exact-XOF `WOTS+C` and Official BIP-360 P2MR End-to-End Verifier & Completeness Proofs
 
 1. Implements exact domain-separated `WOTS+C` chain hashing (`WOTSC_F`,
-   `WOTSC_SK`, `WOTSC_PK`, `WOTSC_MSG`), mixed-radix big-endian digest decoding,
-   and 2-leaf BIP-360 P2MR Merkle control-block verification over FIPS 180-4 `SHA-256`.
+   `WOTSC_SK`, `WOTSC_PK`, `WOTSC_MSG`), full counter-mode `SHA-256` XOF digest
+   extraction over `{0, ..., 2^(B + b_z) - 1}` (`B = bitLength (prodList ws - 1)`),
+   exact rejection rule `raw < prodList ws`, and official BIP-341 / BIP-360 P2MR
+   Merkle control-block verification (`TapLeaf` + `CompactSize` + `TapBranch`).
 2. Proves UNIVERSALLY:
-   - `chainIter_split`: For ANY hash seed, chain index, radix `w`, and digit `d < w`,
-     applying `d` signer chain steps followed by `(w - 1 - d)` verifier chain steps
-     produces the exact public-key tip (`w - 1` steps from `sk_i`)!
-   - `wotsC_chain_completeness`: Any validly generated `WOTS+C` signature with
-     matching fixed sum `S` reconstructs the exact public-key root `pkRoot`.
-   - `p2mr_two_leaf_completeness`: Any valid 2-leaf BIP-360 P2MR control block
-     reconstructs the exact output commitment `p2mrRoot` (independent of child sort order!).
-3. Verifies a live hybrid-radix `WOTS+C` + 2-leaf BIP-360 P2MR signed Bitcoin
-   sighash test vector (`LeanKernel_Hybrid_W8x2_W4x2_n2`) inside Lean 4's pure
-   kernel (`decide +kernel`), alongside 4 negative tamper-rejection theorems
-   (tampered message, tampered chain element, tampered counter, tampered Merkle sibling).
+   - `extractDigits_reconstructNat` & `reconstructNat_extractDigits`: exact mixed-radix
+     bijection between `{0, ..., prodList ws - 1}` and `ValidDigits ws`.
+   - `decodeDigestXOF_iff`: `decodeDigestXOF raw ws B bz S = some ds` iff
+     `ValidDigits ws ds ∧ sumList ds = S ∧ raw = reconstructNat ds ws` (whenever
+     `prodList ws ≤ 2^B`), establishing that uniform sampling on `{0, ..., 2^(B+bz)-1}`
+     induces the EXACT uniform distribution on `A_S(ws)` with exact expected grinding
+     trials `E_exact = 2^(B + bz) / N(ws, S)` and ZERO truncation distortion!
+   - `chainIter_split_valid` & `evalChains_complete`: universal `WOTS+C` completeness.
+   - `p2mr_two_leaf_complete`: universal 2-leaf BIP-360 P2MR completeness via
+     `tapBranchHash_comm`.
+3. Verifies live hybrid-radix `WOTS+C` + 2-leaf BIP-360 P2MR vectors (including
+   a 260-byte script exercising 3-byte `CompactSize` `0xfd 0x04 0x01`) inside Lean 4's
+   pure kernel (`decide +kernel`), alongside 5 pure-kernel negative tamper-rejection
+   theorems (sighash, chain element, counter, Merkle sibling, and legacy `P2MRLeaf` tag).
 -/
 
 namespace BtcPQSigs.P2MRVerifier
 
 open BtcPQSigs.Sha256
 open BtcPQSigs.WotsCAntichain
+open BtcPQSigs.WotsCExactDP
 
 def u16ToBE (v : Nat) : List Nat :=
   [(v >>> 8) &&& 0xff, v &&& 0xff]
@@ -50,14 +57,24 @@ def deriveSk (skSeed pkSeed : List Nat) (chainIdx n : Nat) : List Nat :=
 def compressPk (pkSeed : List Nat) (tips : List (List Nat)) (n : Nat) : List Nat :=
   (sha256 (asciiBytes "WOTSC_PK" ++ pkSeed ++ tips.flatten)).take n
 
-/-- Domain-separated message digest with counter `ctr`. -/
-def hashMsgWithCtr (pkSeed msg : List Nat) (ctr n : Nat) : List Nat :=
-  (sha256 (asciiBytes "WOTSC_MSG" ++ pkSeed ++ msg ++ u32ToBE ctr)).take n
-
 /-- Big-endian byte list to `Nat`. -/
 def bytesToNatBE : List Nat → Nat
   | [] => 0
   | b :: bs => bs.foldl (fun acc x => acc * 256 + x) b
+
+/-- Counter-mode `SHA-256` XOF blocks: `SHA256("WOTSC_MSG" || pkSeed || msg || u32BE(ctr) || [j])`. -/
+def xofBlocksLoop (pkSeed msg : List Nat) (ctr : Nat) : Nat → Nat → List Nat
+  | 0, _ => []
+  | rem + 1, j =>
+      sha256 (asciiBytes "WOTSC_MSG" ++ pkSeed ++ msg ++ u32ToBE ctr ++ [j]) ++
+      xofBlocksLoop pkSeed msg ctr rem (j + 1)
+
+/-- Extract exact `totalBits = B + b_z` low bits from counter-mode `SHA-256` XOF as a `Nat`
+    uniform over `{0, ..., 2^(B + b_z) - 1}`. -/
+def xofMsgNat (pkSeed msg : List Nat) (ctr totalBits : Nat) : Nat :=
+  let numBlocks := (totalBits + 255) / 256
+  let rawBytes := xofBlocksLoop pkSeed msg ctr numBlocks 0
+  bytesToNatBE rawBytes % (2 ^ totalBits)
 
 /-- Mixed-radix digit extraction from least significant chain to most significant. -/
 def extractDigits : Nat → List Nat → List Nat × Nat
@@ -67,15 +84,21 @@ def extractDigits : Nat → List Nat → List Nat × Nat
       let (ds, rem) := extractDigits (val / w) ws
       (d :: ds, rem)
 
-/-- Decode `n`-byte digest into `Option (List Nat)` enforcing `b_z` leading zero bits,
-    exact radix bijection (`rem = 0`), and exact fixed sum `S`. -/
-def decodeDigest (digest : List Nat) (radices : List Nat) (bz targetSum : Nat) : Option (List Nat) :=
-  let bitlen := 8 * digest.length
-  let val := bytesToNatBE digest
-  let lzOk := if bz == 0 then true else (val >>> (bitlen - bz)) == 0
-  if !lzOk then none
+/-- Inverse of `extractDigits`: reconstruct natural number from mixed-radix digits. -/
+def reconstructNat : List Nat → List Nat → Nat
+  | [], _ => 0
+  | _, [] => 0
+  | d :: ds, w :: ws => d + w * reconstructNat ds ws
+
+/-- Exact verifier XOF decoder over `{0, ..., 2^(B + b_z) - 1}`:
+    1. Checks `b_z` leading zero bits (`raw >>> xofBits == 0`, i.e., `raw < 2^B`).
+    2. Enforces exact rejection rule `raw < prodList radices`.
+    3. Decomposes `raw` in mixed radix `radices` and verifies exact fixed sum `S`. -/
+def decodeDigestXOF (raw : Nat) (radices : List Nat) (xofBits targetSum : Nat) : Option (List Nat) :=
+  if (raw >>> xofBits) != 0 then none
+  else if !(raw < prodList radices) then none
   else
-    let (digits, rem) := extractDigits val radices
+    let (digits, rem) := extractDigits raw radices
     if rem == 0 && sumList digits == targetSum then some digits else none
 
 /-- Compute all chain tips from starting values `xs`, chain start steps `starts`, and step counts `counts`. -/
@@ -87,28 +110,137 @@ def evalChains (pkSeed : List Nat) (n : Nat) :
   | idx, st :: sts, cnt :: cnts, x :: xs =>
       chainIter pkSeed idx n st cnt x :: evalChains pkSeed n (idx + 1) sts cnts xs
 
-/-- Pure-kernel `WOTS+C` verification predicate. -/
+/-- Pure-kernel exact-XOF `WOTS+C` verification predicate (ZERO 128-bit truncation!). -/
 def verifyWotsC (radices : List Nat) (bz targetSum n : Nat)
     (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat)) : Bool :=
   if sigChains.length != radices.length then false
   else
-    let digest := hashMsgWithCtr pkSeed msg ctr n
-    match decodeDigest digest radices bz targetSum with
+    let xofB := xofBitWidth (prodList radices)
+    let raw := xofMsgNat pkSeed msg ctr (xofB + bz)
+    match decodeDigestXOF raw radices xofB targetSum with
     | none => false
     | some digits =>
         let counts := verifySteps radices digits
         let tips := evalChains pkSeed n 0 digits counts sigChains
         compressPk pkSeed tips n == pkRoot
 
-/-- Pure-kernel BIP-360 P2MR control-block verification (depth `m = 1` or general `sibs`). -/
+/-- Pure-kernel official BIP-360 / BIP-341 P2MR Merkle path fold (`TapBranch`). -/
 def foldMerklePath (cur : List Nat) : List (List Nat) → List Nat
   | [] => cur
-  | sib :: rest => foldMerklePath (p2mrBranchHash cur sib) rest
+  | sib :: rest => foldMerklePath (tapBranchHash cur sib) rest
 
+/-- Pure-kernel official BIP-360 P2MR control-block verification (`TapLeaf` + `CompactSize` + `TapBranch`). -/
 def verifyP2MR (expectedRoot : List Nat) (leafVersion : Nat)
     (leafScript : List Nat) (merkleSiblings : List (List Nat)) : Bool :=
-  let h0 := p2mrLeafHash leafVersion leafScript
+  let h0 := tapLeafHash leafVersion leafScript
   foldMerklePath h0 merkleSiblings == expectedRoot
+
+/-! ### Universal Exact-XOF Mixed-Radix Bijection & Uniformity Theorems -/
+
+/-- Every valid mixed-radix digit vector reconstructs strictly below `prodList ws`. -/
+theorem reconstructNat_lt_prodList : ∀ {ws ds : List Nat},
+    ValidDigits ws ds → reconstructNat ds ws < prodList ws
+  | [], [], .nil => Nat.zero_lt_one
+  | w :: ws, d :: ds, .cons hlt hrest => by
+      simp only [reconstructNat, prodList]
+      have ih := reconstructNat_lt_prodList hrest
+      have h1 : reconstructNat ds ws + 1 ≤ prodList ws := ih
+      have h2 : w * (reconstructNat ds ws + 1) ≤ w * prodList ws := Nat.mul_le_mul_left w h1
+      rw [Nat.mul_add, Nat.mul_one] at h2
+      omega
+
+/-- `extractDigits` is the exact left inverse of `reconstructNat` on all `ValidDigits ws ds`. -/
+theorem extractDigits_reconstructNat : ∀ {ws ds : List Nat},
+    ValidDigits ws ds → extractDigits (reconstructNat ds ws) ws = (ds, 0)
+  | [], [], .nil => rfl
+  | w :: ws, d :: ds, .cons hlt hrest => by
+      simp only [reconstructNat, extractDigits]
+      have hw : 0 < w := Nat.lt_of_le_of_lt (Nat.zero_le d) hlt
+      have hmod : (d + w * reconstructNat ds ws) % w = d := by
+        rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt]
+      have hdiv : (d + w * reconstructNat ds ws) / w = reconstructNat ds ws := by
+        rw [Nat.add_mul_div_left _ _ hw, Nat.div_eq_of_lt hlt, Nat.zero_add]
+      rw [hmod, hdiv, extractDigits_reconstructNat hrest]
+
+/-- `extractDigits` always produces `ValidDigits` whenever all radices are positive. -/
+theorem extractDigits_valid : ∀ (ws : List Nat) (val : Nat),
+    (∀ w ∈ ws, 0 < w) → ValidDigits ws (extractDigits val ws).1
+  | [], _, _ => .nil
+  | w :: ws, val, hpos => by
+      have hw : 0 < w := hpos w (List.Mem.head _)
+      have hws : ∀ u ∈ ws, 0 < u := fun u hu => hpos u (List.Mem.tail _ hu)
+      simp only [extractDigits]
+      exact .cons (Nat.mod_lt val hw) (extractDigits_valid ws (val / w) hws)
+
+/-- `reconstructNat` is the exact inverse of `extractDigits` for EVERY `val < prodList ws`,
+    and the quotient remainder is identically `0`! -/
+theorem reconstructNat_extractDigits : ∀ (ws : List Nat) (val : Nat),
+    (∀ w ∈ ws, 0 < w) →
+    val < prodList ws →
+    reconstructNat (extractDigits val ws).1 ws = val ∧ (extractDigits val ws).2 = 0
+  | [], val, _, hlt => by
+      simp only [prodList] at hlt
+      have hv : val = 0 := by omega
+      subst hv
+      exact ⟨rfl, rfl⟩
+  | w :: ws, val, hpos, hlt => by
+      have hw : 0 < w := hpos w (List.Mem.head _)
+      have hws : ∀ u ∈ ws, 0 < u := fun u hu => hpos u (List.Mem.tail _ hu)
+      simp only [prodList] at hlt
+      have hq : val / w < prodList ws := by
+        exact Nat.div_lt_of_lt_mul hlt
+      have ih := reconstructNat_extractDigits ws (val / w) hws hq
+      simp only [extractDigits, reconstructNat]
+      constructor
+      · rw [ih.1]
+        have hdm := Nat.div_add_mod val w
+        omega
+      · exact ih.2
+
+/-- **Universal Exact-XOF Bijection & Uniformity Theorem**:
+Whenever `prodList ws ≤ 2^xofBits` and all radices are positive, `decodeDigestXOF` accepts
+`raw` with output `some ds` IF AND ONLY IF `ds ∈ A_S(ws)` AND `raw = reconstructNat ds ws`!
+Consequently, over uniform `raw ∈ {0, ..., 2^(xofBits + b_z) - 1}`, the accepted outcomes
+are in exact 1-to-1 bijection with `A_S(ws)` (cardinality `N(ws, S)`), inducing the exact
+uniform distribution on `A_S(ws)` with exact expected grinding trials `2^(xofBits + b_z) / N(ws, S)`! -/
+theorem decodeDigestXOF_iff (ws : List Nat) (xofBits targetSum raw : Nat) (ds : List Nat)
+    (hpos : ∀ w ∈ ws, 0 < w)
+    (hB : prodList ws ≤ 2 ^ xofBits) :
+    decodeDigestXOF raw ws xofBits targetSum = some ds ↔
+      FixedSum ws targetSum ds ∧ raw = reconstructNat ds ws := by
+  constructor
+  · intro hdec
+    unfold decodeDigestXOF at hdec
+    split at hdec
+    · cases hdec
+    · split at hdec
+      · cases hdec
+      · rename_i hnotlt
+        have hlt : raw < prodList ws := by
+          cases h : decide (raw < prodList ws)
+          · simp [h] at hnotlt
+          · exact of_decide_eq_true h
+        simp only [Bool.and_eq_true, beq_iff_eq] at hdec
+        split at hdec
+        · rename_i hcond
+          injection hdec with hds
+          subst hds
+          have hval := extractDigits_valid ws raw hpos
+          have hrec := reconstructNat_extractDigits ws raw hpos hlt
+          exact ⟨⟨hval, hcond.2⟩, hrec.1.symm⟩
+        · cases hdec
+  · rintro ⟨⟨hvalid, hsum⟩, rfl⟩
+    have hlt : reconstructNat ds ws < prodList ws := reconstructNat_lt_prodList hvalid
+    have hltB : reconstructNat ds ws < 2 ^ xofBits := Nat.lt_of_lt_of_le hlt hB
+    have hshift : reconstructNat ds ws >>> xofBits = 0 := by
+      rw [Nat.shiftRight_eq_div_pow]
+      exact Nat.div_eq_of_lt hltB
+    have hrec := extractDigits_reconstructNat hvalid
+    unfold decodeDigestXOF
+    have h1 : ((reconstructNat ds ws >>> xofBits) != 0) = false := by simp [hshift]
+    have h2 : (!(decide (reconstructNat ds ws < prodList ws))) = false := by
+      simp [decide_eq_true hlt]
+    simp only [h1, Bool.false_eq_true, ↓reduceIte, h2, hrec, beq_self_eq_true, hsum, Bool.and_self]
 
 /-! ### Universal Completeness Theorems -/
 
@@ -156,21 +288,21 @@ theorem evalChains_complete (pkSeed : List Nat) (n : Nat) :
       rw [chainIter_split_valid pkSeed idx n w d sk hlt]
       rw [evalChains_complete pkSeed n (idx + 1) sks hrest]
 
-/-- **Universal 2-Leaf BIP-360 P2MR Completeness Theorem**:
+/-- **Universal 2-Leaf Official BIP-360 P2MR Completeness Theorem**:
 Both leaf 0 (with sibling `h1`) and leaf 1 (with sibling `h0`) ALWAYS verify against
-`p2mrRoot = p2mrBranchHash h0 h1`, thanks to universal Merkle commutativity! -/
+`p2mrRoot = tapBranchHash h0 h1`, thanks to universal `TapBranch` commutativity! -/
 theorem p2mr_two_leaf_complete (lv : Nat) (s0 s1 : List Nat) :
-    let h0 := p2mrLeafHash lv s0
-    let h1 := p2mrLeafHash lv s1
-    let root := p2mrBranchHash h0 h1
+    let h0 := tapLeafHash lv s0
+    let h1 := tapLeafHash lv s1
+    let root := tapBranchHash h0 h1
     verifyP2MR root lv s0 [h1] = true ∧ verifyP2MR root lv s1 [h0] = true := by
   dsimp only [verifyP2MR, foldMerklePath]
   constructor
   · exact beq_self_eq_true _
-  · rw [p2mrBranchHash_comm]
+  · rw [tapBranchHash_comm]
     exact beq_self_eq_true _
 
-/-! ### Live Pure-Kernel Verification of Hybrid `WOTS+C` + BIP-360 P2MR Test Vector -/
+/-! ### Live Pure-Kernel Verification of Exact-XOF Hybrid `WOTS+C` + Official BIP-360 P2MR Vectors -/
 
 def vecRadices : List Nat := [8, 8, 4, 4]
 def vecPkSeed  : List Nat := [0x8d, 0x11]
@@ -179,28 +311,50 @@ def vecSighash : List Nat := [
   0xfd, 0xff, 0x61, 0xb6, 0x64, 0x58, 0x12, 0x51, 0xfc, 0xa8, 0x78, 0xfc, 0xf9, 0xca, 0x17, 0x0f,
   0x18, 0x29, 0x5f, 0x3b, 0x8e, 0x9e, 0x20, 0x32, 0x2a, 0xee, 0x05, 0xdd, 0xca, 0x7b, 0xe8, 0x69
 ]
-def vecCtr     : Nat := 514
+def vecCtr     : Nat := 568
 def vecChains  : List (List Nat) := [
-  [0x7b, 0x26], [0xce, 0x04], [0xf8, 0xbe], [0xb7, 0x78]
+  [0x70, 0x66], [0x77, 0x78], [0xdc, 0x3d], [0xbf, 0xf2]
 ]
 def vecLeaf0Script : List Nat := [0x04, 0x8d, 0x11, 0x70, 0x0e, 0xba]
+def vecLeaf1Script : List Nat := [0x02, 0x90, 0x01, 0xb2, 0x75, 0x51]
 def vecLeaf1Hash : List Nat := [
+  0x5b, 0x80, 0xf4, 0xa6, 0xc9, 0xca, 0x31, 0xd7, 0xd1, 0xf3, 0x72, 0x65, 0x77, 0x0b, 0x14, 0x69,
+  0xbb, 0x2e, 0x41, 0xec, 0x34, 0xcf, 0x72, 0x60, 0x5f, 0x49, 0xfc, 0x48, 0x1b, 0xa9, 0x70, 0x3f
+]
+def vecP2MRRoot : List Nat := [
+  0x86, 0xb3, 0x3b, 0xe1, 0xe1, 0x45, 0x01, 0xd4, 0x78, 0xb2, 0x5e, 0x55, 0xa1, 0xe2, 0x02, 0x61,
+  0x89, 0x6b, 0x58, 0x6d, 0xb0, 0x6e, 0xb8, 0x39, 0xd0, 0x3e, 0x8e, 0x40, 0xbd, 0x00, 0x3a, 0x1e
+]
+def vecOpaqueSibling : List Nat := [
   0x90, 0x0f, 0x63, 0x89, 0xbd, 0x25, 0xfb, 0xb1, 0xd8, 0xe7, 0x7c, 0x44, 0x34, 0xb8, 0x66, 0xa9,
   0x0b, 0x76, 0xa7, 0x2b, 0x31, 0x46, 0x31, 0xb2, 0x68, 0x3d, 0xc9, 0x96, 0xd8, 0x64, 0x1a, 0xde
 ]
-def vecP2MRRoot : List Nat := [
-  0x0b, 0x1a, 0x6d, 0x99, 0xa3, 0x9f, 0xae, 0x8d, 0xaf, 0x31, 0x7c, 0xfb, 0x11, 0xa0, 0x42, 0xa1,
-  0x63, 0x20, 0xf4, 0x0d, 0x4f, 0xfe, 0x29, 0x27, 0x79, 0xf7, 0x73, 0x18, 0xbe, 0x10, 0x30, 0xf5
+def vecAuditOpaqueRoot : List Nat := [
+  0x16, 0x4d, 0xd6, 0xb5, 0xe7, 0x32, 0x87, 0x97, 0x94, 0x98, 0x0c, 0xb6, 0x3f, 0x77, 0xf5, 0x54,
+  0xab, 0xdb, 0x56, 0xf9, 0x51, 0x1e, 0x12, 0x22, 0xa7, 0xc4, 0xad, 0xd2, 0x09, 0x97, 0x15, 0x04
+]
+def vecLongScript260 : List Nat := List.replicate 260 0x51
+def vecLongScriptRoot : List Nat := [
+  0x99, 0x64, 0xc9, 0xf6, 0x27, 0x7f, 0xa6, 0xa4, 0x56, 0x46, 0x54, 0xbe, 0xa6, 0x2e, 0x2b, 0x82,
+  0x24, 0x7a, 0xf1, 0xae, 0xea, 0xdd, 0x34, 0x86, 0x98, 0x71, 0x24, 0x2e, 0xb8, 0xbd, 0x8d, 0xdb
 ]
 
-/-- Live hybrid `WOTS+C` signature verifies in Lean 4's pure kernel! -/
+/-- Live exact-XOF hybrid `WOTS+C` signature verifies in Lean 4's pure kernel! -/
 theorem live_hybrid_wotsc_verifies :
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot vecSighash vecCtr vecChains = true := by
   decide +kernel
 
-/-- Live 2-leaf BIP-360 P2MR control block verifies in Lean 4's pure kernel! -/
+/-- Live 2-leaf official BIP-360 P2MR control block (`TapLeaf` + `TapBranch` + `bc1z`) verifies! -/
 theorem live_p2mr_control_block_verifies :
-    verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [vecLeaf1Hash] = true := by
+    tapLeafHash 0xc0 vecLeaf1Script = vecLeaf1Hash ∧
+    verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [vecLeaf1Hash] = true ∧
+    p2mrBech32mAddress vecP2MRRoot = "bc1zs6enhc0pg5qag79jte26rcszvxykkkrdkphtswws868yp0gq8g0qs489q6" := by
+  decide +kernel
+
+/-- Official BIP-360 audit root (`164dd6b5...`) and long-script (`260 B`, 3-byte `CompactSize`) verify! -/
+theorem live_p2mr_audit_and_long_script_verify :
+    verifyP2MR vecAuditOpaqueRoot 0xc0 vecLeaf0Script [vecOpaqueSibling] = true ∧
+    verifyP2MR vecLongScriptRoot 0xc0 vecLongScript260 [vecOpaqueSibling] = true := by
   decide +kernel
 
 /-- Negative tamper test 1 (pure kernel): 1-bit flip in Bitcoin sighash is REJECTED. -/
@@ -212,7 +366,7 @@ theorem tamper_sighash_rejected :
 /-- Negative tamper test 2 (pure kernel): 1-bit flip in chain element 0 is REJECTED. -/
 theorem tamper_chain_rejected :
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot
-      vecSighash vecCtr ([0xfb, 0x26] :: vecChains.tail) = false := by
+      vecSighash vecCtr ([0xf0, 0x66] :: vecChains.tail) = false := by
   decide +kernel
 
 /-- Negative tamper test 3 (pure kernel): incrementing counter `ctr` is REJECTED. -/
@@ -223,7 +377,13 @@ theorem tamper_counter_rejected :
 
 /-- Negative tamper test 4 (pure kernel): 1-bit flip in P2MR Merkle sibling is REJECTED. -/
 theorem tamper_merkle_sibling_rejected :
-    verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [0x91 :: vecLeaf1Hash.tail] = false := by
+    verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [0x5a :: vecLeaf1Hash.tail] = false := by
+  decide +kernel
+
+/-- Negative tamper test 5 (pure kernel): non-standard `P2MRLeaf` tag does NOT match BIP-360 `TapLeaf`. -/
+theorem tamper_legacy_tag_rejected :
+    taggedHash "P2MRLeaf" (0xc0 :: encodeCompactSize vecLeaf0Script.length ++ vecLeaf0Script) ≠
+    tapLeafHash 0xc0 vecLeaf0Script := by
   decide +kernel
 
 end BtcPQSigs.P2MRVerifier

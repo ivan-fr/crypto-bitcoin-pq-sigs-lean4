@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "description": "Exact certified stateless BTC-SLH-DSA-C, stateful XMSS-WOTS+C, NIST FIPS 205, and literature baselines",
   "stateless_profiles": [
     {
@@ -360,7 +360,7 @@
       "k_active": 7,
       "a": 16,
       "b_fc": 20,
-      "wots_desc": "Hybrid WOTS+C (w1=192*16 + w2=128*1, bz=0, S=2040, ctr=3B)",
+      "wots_desc": "Hybrid WOTS+C (w1=256*9 + w2=128*8, bz=0, S=2135, ctr=3B)",
       "wots_is_hybrid": true,
       "wots_l": 17,
       "wots_ctr_bytes": 3,
@@ -369,7 +369,7 @@
       "pk_bytes": 32,
       "pk_plus_sig_bytes": 2854,
       "sign_sha256_ops": 15019955,
-      "verif_sha256_ops": 2433,
+      "verif_sha256_ops": 2499,
       "r_cutoff": 24,
       "exact_rational_certified": true,
       "certified_sec_bits_lower_centibits": 12862,
@@ -1219,13 +1219,22 @@
       "note": "Uses PORS+FP with faster signing budget (~2^18-2^20)."
     },
     {
-      "name": "SHRINCS_stateful_early",
-      "reference": "Blockstream SHRINCS draft (early unbalanced XMSS primary path)",
+      "name": "SHRINCS_BIP363_stateful_initial",
+      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 draft, Aug 2026)",
       "q_max_log2": 8,
       "sig_bytes": 324,
       "pk_bytes": 32,
       "pk_plus_sig_bytes": 356,
-      "note": "Early draft first-signature size; later BIP draft baseline ~548 B."
+      "note": "Stateful primary path initial signature size in BIP-363 draft (unbalanced XMSS); pairs with 5,777 B stateless fallback."
+    },
+    {
+      "name": "SHRINCS_BIP363_stateless_fallback",
+      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 draft, Aug 2026)",
+      "q_max_log2": 32,
+      "sig_bytes": 5777,
+      "pk_bytes": 32,
+      "pk_plus_sig_bytes": 5809,
+      "note": "Stateless fallback path in BIP-363 draft for safe wallet recovery when stateful counter is lost."
     }
   ]
 }

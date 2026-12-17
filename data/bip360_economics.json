@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "description": "Exact BIP-141 / BIP-360 P2MR (1-in 2-out, 4 MWU block) witness and block-capacity economics",
   "constants": {
     "non_witness_bytes_1in_2out": 137,
@@ -158,7 +158,7 @@
     },
     {
       "index": 7,
-      "label": "Blockstream SHRINCS Stateful (early 324B / BIP 548B)",
+      "label": "SHRINCS (BIP-363 Draft, Stateful Initial)",
       "category": "Published Hybrid Stateful Baseline",
       "quantum_safe": true,
       "assumption": "SHA-256 only (stateful primary)",
@@ -179,6 +179,27 @@
     },
     {
       "index": 8,
+      "label": "SHRINCS (BIP-363 Draft, Stateless Fallback)",
+      "category": "Published Hash-Based Baseline",
+      "quantum_safe": true,
+      "assumption": "SHA-256 only (stateless fallback)",
+      "sig_bytes": 5777,
+      "pk_bytes": 32,
+      "pk_plus_sig_bytes": 5809,
+      "non_witness_bytes": 137,
+      "witness_bytes_m0": 5820,
+      "weight_wu_m0": 6368,
+      "vbytes_m0": 1592,
+      "tx_per_block_m0": 628,
+      "ratio_vs_p2tr_bps_m0": 967,
+      "witness_bytes_m1": 5852,
+      "weight_wu_m1": 6400,
+      "vbytes_m1": 1600,
+      "tx_per_block_m1": 625,
+      "ratio_vs_p2tr_bps_m1": 963
+    },
+    {
+      "index": 9,
       "label": "Ours: SLH-DSA-C-128 (q=2^64, compact <=2^24)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -199,7 +220,7 @@
       "ratio_vs_p2tr_bps_m1": 1112
     },
     {
-      "index": 9,
+      "index": 10,
       "label": "Ours: SLH-DSA-C-128 (q=2^64, ultra <=2^27)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -220,7 +241,7 @@
       "ratio_vs_p2tr_bps_m1": 1275
     },
     {
-      "index": 10,
+      "index": 11,
       "label": "Ours: BTC-SLH-DSA-C-128 (q=2^32, compact <=2^24)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -241,7 +262,7 @@
       "ratio_vs_p2tr_bps_m1": 1549
     },
     {
-      "index": 11,
+      "index": 12,
       "label": "Ours: BTC-SLH-DSA-C-128 (q=2^20, compact <=2^24)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -262,7 +283,7 @@
       "ratio_vs_p2tr_bps_m1": 1788
     },
     {
-      "index": 12,
+      "index": 13,
       "label": "Ours: BTC-SLH-DSA-C-128 (q=2^20, ultra <=2^27)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -283,7 +304,7 @@
       "ratio_vs_p2tr_bps_m1": 1930
     },
     {
-      "index": 13,
+      "index": 14,
       "label": "Ours: Pure FORS+C Stateless (q=16, <=2^20)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -304,7 +325,7 @@
       "ratio_vs_p2tr_bps_m1": 2102
     },
     {
-      "index": 14,
+      "index": 15,
       "label": "Ours: Pure FORS+C Stateless (q=4, <=2^20)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -325,7 +346,7 @@
       "ratio_vs_p2tr_bps_m1": 2161
     },
     {
-      "index": 15,
+      "index": 16,
       "label": "Ours: XMSS-WOTS+C Stateful (q=256, G<=2^20)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -346,7 +367,7 @@
       "ratio_vs_p2tr_bps_m1": 6498
     },
     {
-      "index": 16,
+      "index": 17,
       "label": "Ours: 1-Time WOTS+C Randomized (+R, q=1, G<=2^20)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -367,7 +388,7 @@
       "ratio_vs_p2tr_bps_m1": 7394
     },
     {
-      "index": 17,
+      "index": 18,
       "label": "Ours: 1-Time WOTS+C UTXO-Bound (q=1, G<=2^20)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
@@ -388,7 +409,7 @@
       "ratio_vs_p2tr_bps_m1": 7539
     },
     {
-      "index": 18,
+      "index": 19,
       "label": "Ours: 1-Time WOTS+C Ultra (q=1, G<=2^24)",
       "category": "Ours (Exact Zero-Float Certified)",
       "quantum_safe": true,
