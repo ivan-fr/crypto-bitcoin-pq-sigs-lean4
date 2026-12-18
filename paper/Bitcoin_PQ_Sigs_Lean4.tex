@@ -31,6 +31,7 @@
 \newcommand{\OPSHA}{\texttt{OP\_SHA256}}
 \newcommand{\vB}{\mathrm{vB}}
 \newcommand{\WU}{\mathrm{WU}}
+\newcommand{\ub}{\_\discretionary{}{}{}}
 
 \title[Pure-Kernel Lean 4 Certification of Bitcoin PQ Hash-Based Signatures]{%
   Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based
@@ -40,10 +41,10 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 124 audited theorems),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 193 audited theorems),
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.2.0}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.3.0}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -57,15 +58,15 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits an output solely to a 32-byte Merkle root, every spending
 transaction must reveal its public key inside the witness leaf script alongside the signature.
 We present a pure-kernel Lean 4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero
-\texttt{native\_decide}, \textbf{124 kernel-audited theorems}) and an exact zero-float
-combinatorial optimization of hash-based post-quantum signatures relying exclusively on
-FIPS~180-4 $\SHATWO$. Our Lean~4 proofs formally certify the combinatorial antichain, exact
-generating-function cardinality, exact deterministic counter-mode XOF bijection, zero-float
-rational $\FORSC$ forgery bounds, official BIP-341/BIP-350/BIP-360
-\texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z} verifier semantics, and
-exact BIP-141/BIP-360 idealized homogeneous block-weight accounting, while game-based
-EUF-CMA/QROM reductions and cryptographic uniformity of $\SHATWO$ outputs remain standard
-cryptographic assumptions grounded in the hash-based signature literature.
+\texttt{axiom}, zero \texttt{native\_decide}, \textbf{193 kernel-audited theorems}) and an exact
+zero-float combinatorial optimization of hash-based post-quantum signatures relying exclusively on
+FIPS~180-4 $\SHATWO$. Our Lean~4 proofs certify the combinatorial antichain, exact DP cardinality,
+exact deterministic counter-mode XOF bijection, zero-float rational $\FORSC$ bounds, official
+BIP-341/350/360 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z} semantics,
+idealized BIP-141/360 block-weight accounting, \emph{and} a non-circular structural EUF-CMA
+reduction with Classical ROM and Quantum QROM ($8(Q+1)^2$) game-hopping bounds and exact $0.01$-bit
+security accounting across all 42 profiles (parametrized over explicit ROM/QROM query-bound
+structures; concrete $\SHATWO$ cryptanalysis and consensus opcodes remain external assumptions).
 
 First, we prove universally that every fixed-sum slice $\mathcal{A}_S$ of a mixed-radix space
 $\prod_{i} \{0,\dots,w_i-1\}$ forms a strict antichain, prove the exact verifier-cost
@@ -99,9 +100,11 @@ $1{,}014$~tx/block ($986~\vB$) at $q = 2^{32}$ and $1{,}171$--$1{,}266$~tx/block
 $+25.8\%$ to $+36.0\%$) at $q = 2^{20}$, strictly beating lattice $\mathrm{ML\text{-}DSA\text{-}44}$
 ($931$~tx/block, $1{,}074~\vB$). Stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q=256$, $325$~B)
 reaches $4{,}366$~tx/block ($229~\vB$, $2.32\times$ $\mathrm{FALCON\text{-}512}$), and single-use
-UTXO $\WOTSC$ ($196$~B, $128/64$-bit) reaches $5{,}095$~tx/block ($197~\vB$, $78.5\%$ of current
-P2TR Schnorr). All results are cross-verified across four independent zero-float toolchains with
-20/20 adversarial tamper rejections.
+UTXO $\WOTSC$ ($196$~B, $128/64$-bit nominal; $61.33$/$57.49$~bits tight/conservative QROM)
+reaches $5{,}095$~tx/block ($197~\vB$, $78.5\%$ of P2TR Schnorr). Across all 42 profiles, our
+pure-kernel QROM accounting certifies $61.00$--$61.50$~tight bits (matching FIPS~205's $61.20$~bits)
+and $57.49$--$61.50$~conservative chain-hybrid bits at $n=16$, cross-verified across four
+independent zero-float toolchains with 22/22 adversarial tamper rejections.
 \end{abstract}
 
 \maketitle
@@ -165,7 +168,7 @@ for Bitcoin. Yet three foundational gaps remain:
 \end{enumerate}
 
 \subsection*{Contributions and Formal Security Boundary}
-We address these gaps with four verifiable contributions:
+We address these gaps with five verifiable contributions:
 \begin{enumerate}
   \item \textbf{Exact-XOF Mixed-Radix $\WOTSC$ Theory and 1,439 Exhaustively Reproduced Dominance
     Points (Section~\ref{sec:wotsc}).} We formalize mixed-radix $\WOTSC$ in Lean~4.37.0, proving
@@ -197,33 +200,44 @@ We address these gaps with four verifiable contributions:
     $\mathrm{FALCON\text{-}512}$ ($1{,}881$~tx/block) by $2.32\times$--$2.71\times$, alongside a
     candid treatment of Tapscript's 520-byte stack limit, RBF and wallet-backup state discipline,
     and BIP-360 draft consensus status.
+  \item \textbf{Formal Quantum EUF-CMA Reduction and Bit-Exact QROM/ROM Accounting
+    (Section~\ref{sec:quantum_eufcma}).} In \texttt{QuantumEUFCMA.lean} (zero custom Lean
+    \texttt{axiom}s), we prove universal structural forgery reductions extracting explicit hash-break
+    witnesses for $\WOTSC$, \texttt{TapBranch}/Merkle trees, stateful $\mathrm{XMSS\text{-}WOTS{+}C}$,
+    and $d$-layer $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ hypertrees (Theorem~\ref{thm:eufcma_struct}),
+    compose exact game-hopping Classical ROM and Quantum QROM ($8(Q+1)^2$) advantage bounds in
+    $\mathrm{RatQ}$ parametrized over explicit query-bound structures, and certify exact $0.01$-bit
+    tight and conservative chain-hybrid security levels across all 42 profiles
+    (Theorem~\ref{thm:eufcma_accounting}).
   \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance and 4-Chain Zero-Float Verification
-    (Section~\ref{sec:verification}).} All \textbf{124 theorems} in standalone Lean~4.37.0 (zero
-    Mathlib, zero \texttt{sorry}, zero \texttt{native\_decide}) are audited strictly within
-    \texttt{[propext, Classical.choice, Quot.sound]}, include bit-exact \texttt{TapLeaf},
-    \texttt{TapBranch}, \texttt{CompactSize} (1/3/5/9-byte), \texttt{OP\_2}, and \texttt{bc1z}
-    Bech32m proofs, and are cross-checked by strict C99 (\texttt{-Werror}), pure-stdlib Julia,
-    and AST-audited zero-float Python with \textbf{20/20 negative tamper rejections}.
+    (Section~\ref{sec:verification}).} All \textbf{193 theorems} in standalone Lean~4.37.0 (zero
+    Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero \texttt{native\_decide}) are audited
+    strictly within \texttt{[propext, Classical.choice, Quot.sound]}, include bit-exact
+    \texttt{TapLeaf}, \texttt{TapBranch}, \texttt{CompactSize} (1/3/5/9-byte), \texttt{OP\_2},
+    and \texttt{bc1z} Bech32m proofs, and are cross-checked by strict C99 (\texttt{-Werror}),
+    pure-stdlib Julia, and AST-audited zero-float Python with \textbf{22/22 negative tamper rejections}.
 \end{enumerate}
 
 \begin{remark}[Formal Security Boundary and Classical vs.\ Quantum Security]
 \label{rem:sec_boundary}
-Our Lean~4 formalization machine-checks five exact layers: (a)~universal mixed-radix fixed-sum
+Our Lean~4 formalization machine-checks six exact layers: (a)~universal mixed-radix fixed-sum
 antichain chain-extension immunity, (b)~exact generating-function DP cardinality and
 hybrid-vs-uniform Pareto dominance on the declared search box $\mathcal{G}$, (c)~exact zero-float
 rational $\FORSC$ $r$-forgery probability upper bounds (with universally proved dyadic, Bernoulli,
 and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360 \texttt{TapLeaf},
 \texttt{TapBranch}, \texttt{CompactSize}, and \texttt{bc1z} hashing, exact deterministic XOF
-bijection, and verifier completeness, and (e)~exact BIP-141 and draft BIP-360 weight and
-idealized homogeneous 4~MWU throughput accounting. Lean~4 does \emph{not} formalize a game-based
-EUF-CMA or QROM security reduction from $\SHATWO$ collision/second-preimage resistance, nor does
-it prove cryptographic pseudorandomness/uniformity of concrete $\SHATWO$ outputs; those rely on
-standard cryptographic assumptions and the hash-based signature
-literature~\cite{fips205,sphincsc,blockstream2025}. Throughout this paper, classical parameter
-security $\lambda \in \{128, 160, 192, 256\}$~bits ($n = \lambda/8$~bytes) corresponds to
-$\lambda/2 \in \{64, 80, 96, 128\}$~bits of generic Grover quantum preimage/second-preimage
-security (matching NIST Categories~1, 3, and~5 for $128/64$-, $192/96$-, and $256/128$-bit
-parameters, respectively).
+bijection, and verifier completeness, (e)~exact BIP-141 and draft BIP-360 weight and idealized
+homogeneous 4~MWU throughput accounting, and (f)~universal structural EUF-CMA forgery-to-hash-break
+reductions, game-hopping Classical ROM and Quantum QROM advantage composition, and exact $0.01$-bit
+security accounting across all 42 certified profiles. To remain strictly free of custom Lean axioms,
+the concrete ROM and QROM oracle query bounds on $\SHATWO$ (as well as cryptographic uniformity of
+concrete $\SHATWO$ outputs and Bitcoin consensus opcode standardization) are passed as explicit
+mathematical \texttt{structure} hypotheses grounded in the hash-based signature
+literature~\cite{hrs2016,bernstein2019,zhandry2019,fips205,sphincsc,blockstream2025}. Throughout
+this paper, nominal classical security $\lambda = 8n \in \{128, 160, 192, 256\}$~bits corresponds
+to nominal generic Grover quantum security $\lambda/2 = 4n \in \{64, 80, 96, 128\}$~bits, while
+Section~\ref{sec:quantum_eufcma} reports the exact machine-certified concrete ROM and QROM bit
+levels accounting for every reduction constant and chain-hybrid factor.
 \end{remark}
 
 % ==============================================================================
@@ -685,6 +699,177 @@ protocol constraints:
 \end{enumerate}
 
 % ==============================================================================
+\section{Formal Quantum EUF-CMA Security Reduction and Bit-Exact Security Accounting}
+\label{sec:quantum_eufcma}
+
+Nominal hash-width labels such as ``$128/64$-bit'' omit concrete reduction constants, multi-primitive
+union-bound factors, and Winternitz chain-hybrid losses. In \texttt{BtcPQSigs/QuantumEUFCMA.lean}
+(zero Mathlib, zero custom Lean \texttt{axiom}s), we formalize a non-circular three-layer proof
+linking executable signature verification to exact Classical ROM and Quantum QROM EUF-CMA work
+factors across all 42 certified profiles.
+
+\subsection{Structural Forgery Reduction and Game-Hopping EUF-CMA Bounds}
+
+\begin{theorem}[Structural Forgery Reduction \& Game-Hopping Bound]
+\label{thm:eufcma_struct}
+In \texttt{QuantumEUFCMA.lean}, the following structural reductions and exact $\mathrm{RatQ}$
+game-hopping bounds hold universally:
+\begin{enumerate}
+  \item \emph{Antichain backward chain \& chain-break extraction}
+    (\texttt{antichain\ub exists\ub strict\ub backward\ub chain},
+    \texttt{chain\ub backward\ub step\ub implies\ub collision\ub or\ub preimage}):
+    From Theorem~\ref{thm:antichain}, any two distinct fixed-sum digit vectors
+    $\mathbf{d}_1 \neq \mathbf{d}^{\ast}$ admit an index $j$ with $d^{\ast}_j < d_{1,j}$;
+    matching chain endpoints from $d^{\ast}_j$ and $d_{1,j}$ constructively yield either an
+    explicit tweakable-hash preimage of $\sigma_{1,j}$ at tweak $d_{1,j}-1$ or an explicit
+    same-tweak collision $(k, a, b)$ with $d_{1,j} \le k < w_j - 1$, $a \neq b$, and
+    $\mathrm{Th}_k(a) = \mathrm{Th}_k(b)$.
+  \item \emph{1-time $\WOTSC$, \texttt{TapBranch}/Merkle, $\mathrm{XMSS}$, and $d$-layer hypertree
+    reductions} (theorems \texttt{\small wotsc\ub forgery\ub implies\ub hash\ub break},
+    \texttt{\small merkle\ub diff\ub leaf\ub implies\ub tapbranch\ub collision},
+    \texttt{\small xmss\ub p2mr\ub forgery\ub implies\ub break}, and
+    \texttt{\small hypertree\ub forgery\ub implies\ub break}):
+    Directly over \texttt{\small P2MRVerifier.\discretionary{}{}{}verifyWotsC}, any distinct-message
+    forgery yields an explicit XOF target collision, a \texttt{WOTSC\_PK} compression collision, or
+    a backward-chain preimage/collision. By induction on Merkle depth $m$ and hypertree depth $d$,
+    any stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ or stateless
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ forgery reduces constructively to
+    $\mathrm{PRF}$, $\mathrm{PRF}_{\mathrm{msg}}$, $\FORSC$ $\mathrm{ITSR}$, $\mathrm{XOF\text{-}TCR}$,
+    $\WOTSC$ $\mathrm{SM\text{-}PRE}$, $\mathrm{SM\text{-}TCR}$, $\mathrm{SM\text{-}UD}$, or
+    positional Merkle / \texttt{TapBranch} $\mathrm{SM\text{-}TCR}$.
+  \item \emph{Game-hopping EUF-CMA advantage composition}
+    (\texttt{wotsc\ub 1time\ub euf\ub cma\ub bound}, \texttt{xmss\ub wotsc\ub euf\ub cma\ub bound},
+    \texttt{slhdsa\ub c\ub euf\ub cma\ub bound}):
+    For every stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ (and FIPS~205) adversary
+    $\mathcal{A}$ making $q_s$ signing queries~\cite{bernstein2019,fips205}:
+    \begin{equation}
+      \label{eq:eufcma_master}
+      \begin{aligned}
+        \mathrm{Adv}^{\mathrm{EUF\text{-}CMA}}_{\SLHDSAC}(\mathcal{A})
+        &\le \mathrm{Adv}^{\mathrm{PRF}}
+          + \mathrm{Adv}^{\mathrm{PRF}_{\mathrm{msg}}}
+          + \mathrm{Adv}^{\mathrm{ITSR}}_{\FORSC}(q_s)
+          + \mathrm{Adv}^{\mathrm{XOF\text{-}TCR}}_{B+b_z} \\
+        &\quad + \mathrm{Adv}^{\mathrm{SM\text{-}PRE}}_{n}
+          + \mathrm{Adv}^{\mathrm{SM\text{-}TCR}}_{n}
+          + \mathrm{Adv}^{\mathrm{SM\text{-}UD}}_{n, w_{\max}}
+          + \mathrm{Adv}^{\mathrm{Merkle\text{-}TCR}}_{n},
+      \end{aligned}
+    \end{equation}
+    where 1-time $\WOTSC$ omits $\mathrm{PRF}_{\mathrm{msg}}$, $\mathrm{ITSR}$, and Merkle, and
+    stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ omits $\mathrm{PRF}_{\mathrm{msg}}$ and $\mathrm{ITSR}$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Explicit ROM / QROM Query Models and Bit-Exact Centibit Accounting}
+
+To preserve a 100\% axiom-free kernel, we encode both oracle query models as explicit Lean~4
+\texttt{structure} hypotheses in $\mathrm{RatQ}$:
+\begin{itemize}
+  \item \emph{Classical ROM (\texttt{ClassicalROMModel}):} Each active $8n$-bit addressed
+    primitive has advantage $\le (Q+1) \cdot 2^{-8n}$ (with $\mathrm{XOF\text{-}TCR} \le (Q+1) \cdot 2^{-(B+b_z)}$
+    and $\FORSC\text{-}\mathrm{ITSR} \le (Q+1) \cdot P_{\FORSC}^{\mathrm{upper}}(q_s)$), yielding
+    $\mathrm{Adv}_{\mathrm{cl}}(Q) \le (Q+1) \cdot C_{\mathrm{tot}}$.
+  \item \emph{Quantum QROM (\texttt{QuantumQROMModel}):} Following H\"ulsing--Rijneveld--Song
+    (\emph{PKC~2016})~\cite{hrs2016}, Bernstein et al.\ (\emph{CCS~2019})~\cite{bernstein2019},
+    and Zhandry's compressed random oracle~\cite{zhandry2019}, unique per-call
+    $\mathrm{PK.seed} \Vert \mathrm{ADRS}$ tweaks prevent BHT $Q^3 / 2^{8n}$ collision collapse,
+    yielding quadratic Grover speedup only: $\mathrm{Adv}_{\mathrm{QROM}}(Q) \le 8(Q+1)^2 \cdot C_{\mathrm{tot}}$.
+\end{itemize}
+We compute \emph{both} variants of $\mathrm{SM\text{-}UD}$ explicitly: a \emph{tight} ROM/QROM
+variant (idealized independent tweakable steps, factor $1$) and a \emph{conservative standard-model
+chain-hybrid} variant carrying the explicit multiplicative factor $w_{\max} - 1$ across the chain
+length. Scaling all component coefficients cleanly over $2^{8n + 16}$ (with $\FORSC$ rescaled
+soundly upward via \texttt{ceilDiv\_rescale\_sound} from Section~\ref{sec:slhdsa}), every profile
+has exact integer numerators $M_{\mathrm{tight}}$ and $M_{\mathrm{cons}}$ with
+$C_{\mathrm{tot}} \le M / 2^{8n+16}$.
+
+\begin{theorem}[Bit-Exact ROM \& QROM Accounting]
+\label{thm:eufcma_accounting}
+For every profile with scaled numerator $M$ over $2^{8n+16}$:
+\begin{enumerate}
+  \item \emph{Centibit soundness and work-factor scaling}
+    (theorems \texttt{\small classical\ub centibit\ub sound},
+    \texttt{\small quantum\ub centibit\ub sound},
+    \texttt{\small certified\ub profile\ub classical\ub work\ub factor}, and
+    \texttt{\small certified\ub profile\ub qrom\ub work\ub factor}):
+    If $M^{100} \le 2^{100(8n+16) - b_{\mathrm{cl}}^{\mathrm{cb}}}$, then every classical ROM
+    adversary making $Q + 1 \le 2^{\lfloor b_{\mathrm{cl}}^{\mathrm{cb}}/100 \rfloor - \tau}$
+    queries satisfies $\mathrm{Adv}^{\mathrm{EUF\text{-}CMA}}_{\mathrm{cl}}(Q) \le 2^{-\tau}$.
+    If $(8M)^{50} \le 2^{50(8n+16) - b_{q}^{\mathrm{cb}}}$, then every QROM adversary making
+    $Q + 1 \le 2^{\lfloor b_{q}^{\mathrm{cb}}/100 \rfloor - \tau}$ superposition queries satisfies
+    $\mathrm{Adv}^{\mathrm{EUF\text{-}CMA}}_{\mathrm{QROM}}(Q) \le 2^{-2\tau}$.
+  \item \emph{Exact 42-profile certification:} All 13 flagship $\WOTSC$, 3 stateful
+    $\mathrm{XMSS\text{-}WOTS{+}C}$, 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$,
+    and 4 NIST FIPS~205 baselines are certified to exact $0.01$-bit sharpness (lower bound passes
+    and $+0.01$~bit strictly fails) inside Lean~4's pure kernel, C99 (3,328-bit arithmetic),
+    Julia, and zero-float Python.
+\end{enumerate}
+\end{theorem}
+
+\begin{figure}[t!]
+  \centering
+  \includegraphics[width=\textwidth]{fig_euf_cma_security_accounting.pdf}
+  \caption{(a)~Lean-certified concrete $128/64$-bit QROM EUF-CMA security levels across flagship
+    $\WOTSC$, $\mathrm{XMSS\text{-}WOTS{+}C}$, $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$,
+    pure $\FORSC$, and NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ under both tight QROM
+    (blue) and conservative standard-model chain-hybrid QROM (orange).
+    (b)~Exact decomposition of QROM bit loss below nominal $4n$ bits into the constant $8\times$
+    multi-primitive overhead ($2.50$--$3.00$~bits) plus the additional chain-hybrid loss
+    ($\frac{1}{2}\log_2 w_{\max}$, rising from $0.87$~bits at $w=16$ to $3.53$~bits at $w=1024$).}
+  \label{fig:euf_cma_accounting}
+\end{figure}
+
+Figure~\ref{fig:euf_cma_accounting} and Table~\ref{tab:euf_cma_accounting} expose a transparent
+architectural tradeoff for protocol designers. In the tight QROM model (idealized independent tweaks),
+every $128/64$-bit profile incurs a uniform $2.50$--$3.00$-bit QROM constant overhead from the
+$8(Q+1)^2$ factor and multi-primitive union bound ($61.00$--$61.50$~bits, directly matching NIST
+FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ at $61.20$~bits). Under the conservative
+standard-model chain-hybrid bound, however, $\mathrm{SM\text{-}UD}$ incurs an explicit
+$\frac{1}{2}\log_2 w_{\max}$ quantum bit loss: high-radix $w=1024$ profiles ($196$~B $\WOTSC$,
+$325$~B $\mathrm{XMSS}$, $4{,}204$~B $\SLHDSAC$) trade $2.84$ additional conservative QROM bits
+($57.49$ vs.\ FIPS~205's $60.33$~bits) for extreme on-chain compactness, whereas moderate-radix
+profiles ($w=16$--$64$, such as strict $370$~B $\WOTSC$ at $59.47$~bits) and pure $\FORSC$
+($1{,}888$~B at $61.50$~bits, zero $\WOTSC$ chains) preserve high conservative bounds.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Lean-certified exact Classical ROM and Quantum QROM EUF-CMA security bits (exact to
+    $0.01$~bit; both lower bound and $+0.01$-bit sharpness proved in \texttt{QuantumEUFCMA.lean}
+    and archived across all 42 certified profiles in
+    \texttt{data/quantum\ub euf\ub cma\ub accounting.json}).}
+  \label{tab:euf_cma_accounting}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}lcrrrrrl@{}}
+    \toprule
+    Certified Profile (Size, $w_{\max}$) & Nominal & Cl.\ Tight & Cl.\ Cons. & QROM Tight & QROM Cons. & $\Delta_{\mathrm{Q}}$ (T/C) & Dominant Bottleneck (Cons.) \\
+    \midrule
+    $\WOTSC$ UTXO ($196$~B, $w{=}1024$) & $128/64$ & $125.67$ & $117.99$ & \textbf{61.33} & $57.49$ & $-2.67/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Strict ($243$~B, $B{=}140, w{=}1024$) & $128/64$ & $125.99$ & $117.99$ & \textbf{61.49} & $57.49$ & $-2.51/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Practical ($258$~B, $w{=}256$) & $128/64$ & $125.67$ & $119.98$ & \textbf{61.33} & $58.49$ & $-2.67/-5.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Hybrid ($338$~B, $w{=}128$) & $128/64$ & $125.67$ & $120.96$ & \textbf{61.33} & $58.98$ & $-2.67/-5.02$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Strict ($370$~B, $B{=}136, w{=}64$) & $128/64$ & $125.99$ & $121.95$ & \textbf{61.49} & \textbf{59.47} & $-2.51/-4.53$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$, $325$~B, $w{=}1024$) & $128/64$ & $125.41$ & $117.99$ & \textbf{61.20} & $57.49$ & $-2.80/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    \midrule
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{64}$, $4{,}912$~B, $w{=}384$) & $128/64$ & $125.16$ & $119.39$ & \textbf{61.08} & $58.19$ & $-2.92/-5.81$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{64}$, $4{,}204$~B, $w{=}1024$) & $128/64$ & $125.04$ & $117.99$ & \textbf{61.02} & $57.49$ & $-2.98/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{32}$, $3{,}352$~B, $w{=}384$) & $128/64$ & $125.13$ & $119.39$ & \textbf{61.06} & $58.19$ & $-2.94/-5.81$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{20}$, $2{,}822$~B, $w{=}256$) & $128/64$ & $125.06$ & $119.96$ & \textbf{61.03} & $58.48$ & $-2.97/-5.52$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{20}$, $2{,}568$~B, $w{=}1024$) & $128/64$ & $125.01$ & $117.99$ & \textbf{61.00} & $57.49$ & $-3.00/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    Pure $\FORSC$ ($q{=}1$, $1{,}888$~B, no WOTS) & $128/64$ & $126.00$ & $126.00$ & \textbf{61.50} & \textbf{61.50} & $-2.50/-2.50$ & $\FORSC\text{-}\mathrm{ITSR}$ + $8n$-bit hash \\
+    \midrule
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{64}$, $11{,}016$~B, $w{=}256$) & $192/96$ & $189.13$ & $183.97$ & \textbf{93.06} & $90.48$ & $-2.94/-5.52$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{64}$, $19{,}963$~B, $w{=}192$) & $256/128$ & $253.09$ & $248.37$ & \textbf{125.04} & $122.68$ & $-2.96/-5.32$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    \midrule
+    NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($7{,}856$~B, $w{=}16$) & $128/64$ & $125.41$ & $123.67$ & \textbf{61.20} & \textbf{60.33} & $-2.80/-3.67$ & $\mathrm{WOTS{+}}$ chain-hybrid ($w{=}16$) \\
+    NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128f}$ ($17{,}088$~B, $w{=}16$) & $128/64$ & $125.39$ & $123.67$ & \textbf{61.19} & \textbf{60.33} & $-2.81/-3.67$ & $\mathrm{WOTS{+}}$ chain-hybrid ($w{=}16$) \\
+    NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}192s}$ ($16{,}224$~B, $w{=}16$) & $192/96$ & $189.35$ & $187.65$ & \textbf{93.17} & \textbf{92.32} & $-2.83/-3.68$ & $\mathrm{WOTS{+}}$ chain-hybrid ($w{=}16$) \\
+    NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}256s}$ ($29{,}792$~B, $w{=}16$) & $256/128$ & $253.19$ & $251.60$ & \textbf{125.09} & \textbf{124.30} & $-2.91/-3.70$ & $\mathrm{WOTS{+}}$ chain-hybrid ($w{=}16$) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+% ==============================================================================
 \section{Pure-Kernel Lean 4 Formalization and Four-Chain Zero-Float Verification}
 \label{sec:verification}
 
@@ -692,7 +877,7 @@ Every theorem, vector, and Pareto certificate is unified inside a standalone Lea
 library (\emph{zero Mathlib}) and cross-checked across four independent zero-float toolchains
 in continuous integration (Table~\ref{tab:verification}).
 
-\begin{table}[t]
+\begin{table}[htbp]
   \centering
   \caption{Four-chain independent zero-float verification architecture executed on every commit.}
   \label{tab:verification}
@@ -701,17 +886,17 @@ in continuous integration (Table~\ref{tab:verification}).
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{124} audited theorems across 7 modules & Zero \texttt{sorry}/\texttt{native\_decide}; multi-line axiom audit \\
-    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 2 BIP-350, 3 interop, 5 P2MR, 1,439 Pareto & Bit-exact \texttt{reproduce\_pareto} + \texttt{-\/-no-prune-check}; 10/10 tamper \\
-    Chain 3 & Pure-stdlib Julia & Direct Lean parser, 1,439 Pareto, \texttt{TapLeaf}/\texttt{CompactSize} & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
-    Chain 4 & Zero-float Python 3 & 5 \texttt{SHA256SUMS}, 1,439 Pareto, Lean$\leftrightarrow$JSON$\leftrightarrow$\LaTeX & AST zero-float audit; 10/10 tamper rejections \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{193} audited theorems across 8 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
+    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 2 BIP-350, 3 interop, 5 P2MR, 42 QROM, 1,439 Pareto & 3,328-bit QROM check; \texttt{reproduce\_pareto}; 11/11 tamper \\
+    Chain 3 & Pure-stdlib Julia & Direct Lean parser, 42 QROM, 1,439 Pareto, \texttt{TapLeaf}/\texttt{CompactSize} & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
+    Chain 4 & Zero-float Python 3 & 6 \texttt{SHA256SUMS}, 42 QROM, 1,439 Pareto, Lean$\leftrightarrow$JSON$\leftrightarrow$\LaTeX & AST zero-float audit; 11/11 tamper rejections \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
 \subsection{Lean 4.37.0 Architecture and Official BIP-341/BIP-350/BIP-360 Conformance}
 
-Our Lean~4 library comprises seven modules under \texttt{BtcPQSigs/}:
+Our Lean~4 library comprises eight modules under \texttt{BtcPQSigs/}:
 \begin{enumerate}
   \item \texttt{Sha256.lean}: Complete structurally recursive FIPS~180-4 $\SHATWO$ verified
     against official NIST CAVP vectors; full 1-, 3-, 5-, and 9-byte Bitcoin \texttt{CompactSize}
@@ -743,12 +928,17 @@ Our Lean~4 library comprises seven modules under \texttt{BtcPQSigs/}:
     two-leaf \texttt{P2MR} completeness, live pure-kernel verification of exact-XOF hybrid
     $\WOTSC$ + 2-leaf \texttt{P2MR} + 260-byte long-script vectors, and 5/5 pure-kernel negative
     tamper rejections (including rejecting the non-standard \texttt{P2MRLeaf} tag).
-  \item \texttt{Main.lean} and \texttt{Audit.lean}: Five master synthesis theorems and
-    \texttt{\#print axioms} over all \textbf{124 audited theorems}, verified by a multi-line
+  \item \texttt{QuantumEUFCMA.lean}: Universal structural forgery-to-hash-break reductions
+    (Theorem~\ref{thm:eufcma_struct}), game-hopping Classical ROM and Quantum QROM ($8(Q+1)^2$)
+    advantage composition in $\mathrm{RatQ}$ (zero custom axioms), universal centibit work-factor
+    soundness, and pure-kernel $0.01$-bit exact security accounting across all 42 certified profiles
+    (Theorem~\ref{thm:eufcma_accounting}).
+  \item \texttt{Main.lean} and \texttt{Audit.lean}: Six master synthesis theorems and
+    \texttt{\#print axioms} over all \textbf{193 audited theorems}, verified by a multi-line
     parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
-\subsection{Independent External Verifiers and 20/20 Negative Tamper Suite}
+\subsection{Independent External Verifiers and 22/22 Negative Tamper Suite}
 
 Beyond Lean~4, our strict C99 toolchain (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both
 \texttt{c99/reproduce\_pareto} (exhaustively reproducing all 1,439 hybrid-dominance Pareto
@@ -756,16 +946,17 @@ points bit-for-bit in $\sim 1.4$~s, plus \texttt{-\/-no-prune-check} confirming 
 equivalence against a completely unpruned brute-force scan) and \texttt{c99/verify\_btc\_pq\_sigs}
 (verifying 5/5 NIST CAVP vectors including $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3
 BIP-341/BIP-360 interop vectors, 5/5 live exact-XOF $\WOTSC$ + \texttt{P2MR} vectors including a
-260-byte script and a 140-bit XOF strict-antichain signature, 20/20 BIP-360 economics rows, and
-10/10 negative tamper rejections including mutating \texttt{TapLeaf} to \texttt{P2MRLeaf},
-breaking 3-byte \texttt{CompactSize}, or flipping \texttt{pk\_seed}). Our pure-stdlib Julia
-verifier parses Lean~4 sources directly and independently verifies all 1,439 Pareto points, all
-26 $\FORSC$ theorems, and BIP-341/BIP-360 hashing in exact \texttt{BigInt}/\texttt{Rational\{BigInt\}}.
-Finally, our AST-audited zero-float Python verifier validates \texttt{data/SHA256SUMS}, all 1,439
-Pareto points, JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ synchronization, and 10/10
-adversarial tamper rejections---specifically including Case~9 rejecting a record that satisfies
-$2^{b_z} W \le G \cdot N$ while violating $2^{B+b_z} \le G \cdot N$, and Case~10 rejecting any
-premature-pruning regression at $128/64$-bit, $466$~B, $G \le 2^8$ ($261$ vs.\ $259$ ops).
+260-byte script and a 140-bit XOF strict-antichain signature, 20/20 BIP-360 economics rows,
+42/42 Quantum EUF-CMA \& Classical ROM centibit accounting rows in exact 3,328-bit integer
+arithmetic, and 11/11 negative tamper rejections including inflating a QROM bound by $+1$~bit or
+omitting the QROM factor~$8$). Our pure-stdlib Julia verifier parses Lean~4 sources directly and
+independently verifies all 1,439 Pareto points, all 26 $\FORSC$ theorems, all 42 Quantum EUF-CMA
+accounting theorems, and BIP-341/BIP-360 hashing in exact \texttt{BigInt}/\texttt{Rational\{BigInt\}}.
+Finally, our AST-audited zero-float Python verifier validates 6/6 \texttt{data/SHA256SUMS}, all
+1,439 Pareto points, all 42 EUF-CMA accounting profiles, JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\
+synchronization, and 11/11 adversarial tamper rejections---specifically including Case~9
+(exact XOF digest-domain audit bug), Case~10 (premature-pruning regression at $466$~B, $G \le 2^8$),
+and Case~11 (inflating a Quantum QROM EUF-CMA bit bound upward by $+1$~bit).
 
 % ==============================================================================
 \section{Conclusion}
@@ -782,9 +973,10 @@ $\mathrm{ML\text{-}DSA\text{-}44}$'s $931$~tx/block), statefully ($4{,}366$~tx/b
 $\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block, matching draft BIP-363 $\mathrm{SHRINCS}$'s
 $324$~B initial path), or as single-use UTXO commitments ($5{,}095$~tx/block, preserving
 $78.5\%$ of current Taproot capacity and fitting well within Tapscript's 520-byte stack limit).
-Anchoring every theorem, security envelope, BIP-360 test vector, and Pareto certificate in 124
-pure-kernel Lean~4.37.0 proofs and four independent zero-float verification chains provides a
-transparent, audit-ready research foundation for post-quantum Bitcoin script design.
+Anchoring every theorem, security reduction, exact QROM/ROM bit ledger, BIP-360 test vector, and
+Pareto certificate in 193 pure-kernel Lean~4.37.0 proofs and four independent zero-float
+verification chains provides a transparent, audit-ready research foundation for post-quantum
+Bitcoin script design.
 
 % ==============================================================================
 \begin{thebibliography}{9}
@@ -840,6 +1032,21 @@ Blockstream Research, IACR Cryptology ePrint Archive, Paper 2025/2203, December 
 National Institute of Standards and Technology,
 \emph{Secure Hash Standard (SHS)},
 FIPS PUB 180-4, August 2015.
+
+\bibitem{hrs2016}
+A.~H\"ulsing, J.~Rijneveld, and F.~Song,
+\emph{Mitigating Multi-Target Attacks in Hash-Based Signatures},
+Public-Key Cryptography --- PKC~2016, LNCS~9614, pp.~387--416, Springer, 2016.
+
+\bibitem{bernstein2019}
+D.~J.~Bernstein, A.~H\"ulsing, S.~K\"olbl, R.~Niederhagen, J.~Rijneveld, and P.~Schwabe,
+\emph{The SPHINCS+ Signature Framework},
+ACM CCS~2019, pp.~2129--2146, 2019.
+
+\bibitem{zhandry2019}
+M.~Zhandry,
+\emph{How to Record Quantum Queries, and Applications to Quantum Indifferentiability},
+Advances in Cryptology --- CRYPTO~2019, LNCS~11693, pp.~239--268, Springer, 2019.
 
 \end{thebibliography}
 

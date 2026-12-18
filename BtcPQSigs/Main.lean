@@ -4,14 +4,15 @@ import BtcPQSigs.WotsCExactDP
 import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.Bip360Economics
 import BtcPQSigs.P2MRVerifier
+import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.2.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.3.0`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, BIP-341/BIP-350/BIP-360
-conformance, exact-XOF uniformity, and Bitcoin witness-economics theorems into unified
-master certification theorems verified solely by Lean 4.37.0's pure kernel
-(`[propext, Classical.choice, Quot.sound]`).
+conformance, exact-XOF uniformity, quantum EUF-CMA structural reduction & bit-exact QROM/ROM
+security accounting, and Bitcoin witness-economics theorems into unified master certification
+theorems verified solely by Lean 4.37.0's pure kernel (`[propext, Classical.choice, Quot.sound]`).
 -/
 
 namespace BtcPQSigs.Main
@@ -22,6 +23,7 @@ open BtcPQSigs.WotsCExactDP
 open BtcPQSigs.ForsCRationalBound
 open BtcPQSigs.Bip360Economics
 open BtcPQSigs.P2MRVerifier
+open BtcPQSigs.QuantumEUFCMA
 
 /-- **Master Theorem 1 (Universal `WOTS+C` Antichain, Asymmetric-Sum & Exact-XOF Bijection Foundations)**:
 Combines zero-checksum chain-extension immunity, exact verifier cost conservation,
@@ -136,5 +138,35 @@ theorem master_sha256_and_p2mr_e2e :
    tamper_counter_rejected,
    tamper_merkle_sibling_rejected,
    tamper_legacy_tag_rejected⟩
+
+/-- **Master Theorem 6 (Quantum EUF-CMA Security Reduction & Bit-Exact QROM/ROM Accounting)**:
+Unifies universal classical ROM and quantum QROM advantage bounds (`8 (Q + 1)^2 * c.total`)
+with pure-kernel centibit-exact (`0.01`-bit) certifications across flagship 1-time `WOTS+C`,
+stateful `XMSS-WOTS+C`, stateless `BTC-SLH-DSA-C`, and NIST FIPS 205 baselines. -/
+theorem master_quantum_euf_cma_and_accounting
+    (Q : Nat) (c : ProfileCoeffs) (p : PrimAdvantages)
+    (hqrom : QuantumQROMModel Q c p) :
+    RatQ.le (slhDsaCAdvSum p) (RatQ.mul (RatQ.ofNat (8 * (Q + 1) * (Q + 1))) c.total) ∧
+    certifyProfileAccounting prof_wots_128_196B_g20 327680 67305472 12567 11799 6133 5749 = true ∧
+    certifyProfileAccounting prof_wots_128_strict_370B_g8 262400 4325632 12599 12195 6149 5947 = true ∧
+    certifyProfileAccounting prof_xmss_q256_325B 393216 67371008 12541 11799 6120 5749 = true ∧
+    certifyProfileAccounting prof_slh_128_q64_compact_4912B 468577 25503329 12516 11939 6108 5819 = true ∧
+    certifyProfileAccounting prof_slh_128_q64_ultra_4204B 508252 67486044 12504 11799 6102 5749 = true ∧
+    certifyProfileAccounting prof_slh_128_q20_compact_2822B 501345 17147489 12506 11996 6103 5848 = true ∧
+    certifyProfileAccounting prof_slh_128_q1_compact_1888B 262144 262144 12600 12600 6150 6150 = true ∧
+    certifyProfileAccounting prof_slh_192_q64_compact_11016B 478270 17124414 18913 18397 9306 9048 = true ∧
+    certifyProfileAccounting prof_slh_256_q64_compact_19963B 490698 12942538 25309 24837 12504 12268 = true ∧
+    certifyProfileAccounting prof_fips205_128s 394435 1311939 12541 12367 6120 6033 = true :=
+  ⟨quantum_qrom_euf_cma_bound Q c p hqrom,
+   acct_wots_128_196B_g20,
+   acct_wots_128_strict_370B_g8,
+   acct_xmss_q256_325B,
+   acct_slh_128_q64_compact_4912B,
+   acct_slh_128_q64_ultra_4204B,
+   acct_slh_128_q20_compact_2822B,
+   acct_slh_128_q1_compact_1888B,
+   acct_slh_192_q64_compact_11016B,
+   acct_slh_256_q64_compact_19963B,
+   acct_fips205_128s⟩
 
 end BtcPQSigs.Main

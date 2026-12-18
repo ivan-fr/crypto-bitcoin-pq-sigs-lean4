@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""10-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.2.0).
+"""11-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.3.0).
 
 Mutates temporary copies of data/*.json, data/SHA256SUMS, Lean sources, and
 paper/Bitcoin_PQ_Sigs_Lean4.tex and asserts that verify_btc_pq_json.py REJECTS
 every single mutation with a non-zero exit code!
-Includes Case 9 specifically catching the exact XOF digest-domain audit bug
-(a record satisfying W * 2^bz <= G * N but violating 2^(B + bz) <= G * N) and
-Case 10 catching any premature-pruning regression at 128-bit 466 B, G <= 2^8
-(261 ops vs the true unpruned 259 ops)!
+Includes Case 9 (exact XOF digest-domain audit bug), Case 10 (premature-pruning
+regression at 128-bit 466 B, G <= 2^8), and Case 11 (inflating a Quantum QROM
+EUF-CMA security bit bound upward by +1 bit in JSON/paper)!
 """
 
 import hashlib
@@ -38,6 +37,7 @@ def update_sha256sums(dst: Path) -> None:
     files = [
         "bip360_economics.json",
         "p2mr_test_vectors.json",
+        "quantum_euf_cma_accounting.json",
         "slhdsa_c_stateless_records.json",
         "wotsc_hybrid_pareto_certified.json",
         "wotsc_hybrid_records.json",
@@ -200,7 +200,16 @@ def main() -> int:
         update_sha256sums(d10)
         assert_rejected("10. Premature-pruning regression at 128-bit 466B G<=2^8 (261 ops > 259)", run_verifier(d10))
 
-    print("[PASS] Chain 4-Negative: All 10/10 Python adversarial tamper tests passed!")
+        # Case 11: Inflate a Quantum QROM EUF-CMA bit bound upward by +1 bit (+100 centibits) in JSON
+        d11 = clone_repo_to_temp(tmp / "c11")
+        a11 = json.loads((d11 / "data" / "quantum_euf_cma_accounting.json").read_text(encoding="utf-8"))
+        a11["profiles"][16]["b_qrom_tight_cb"] += 100
+        a11["profiles"][16]["loss_qrom_tight_cb"] -= 100
+        (d11 / "data" / "quantum_euf_cma_accounting.json").write_text(json.dumps(a11, indent=2) + "\n", encoding="utf-8")
+        update_sha256sums(d11)
+        assert_rejected("11. Inflated Quantum QROM EUF-CMA bit bound (+1 bit / +100 cb)", run_verifier(d11))
+
+    print("[PASS] Chain 4-Negative: All 11/11 Python adversarial tamper tests passed!")
     return 0
 
 

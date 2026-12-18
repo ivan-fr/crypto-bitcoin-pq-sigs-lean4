@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.2.0).
+Exact int/Fraction Cryptographic, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.3.0).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -52,8 +52,8 @@ def verify_sha256_manifest(repo_dir: Path) -> int:
     if not manifest.exists():
         raise AssertionError("Missing data/SHA256SUMS")
     lines = [ln.strip() for ln in manifest.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    if len(lines) != 5:
-        raise AssertionError(f"Expected 5 entries in data/SHA256SUMS, got {len(lines)}")
+    if len(lines) != 6:
+        raise AssertionError(f"Expected 6 entries in data/SHA256SUMS, got {len(lines)}")
     for ln in lines:
         parts = ln.split()
         if len(parts) != 2:
@@ -504,6 +504,121 @@ def verify_p2mr_vectors(repo_dir: Path) -> tuple[int, int, int]:
     return len(vdata["bip350_bech32m_vectors"]), len(vdata["bip341_bip360_interop_vectors"]), len(vdata["p2mr_signed_vectors"])
 
 
+def fors_upper_scaled_int(q_log2: int, h: int, k: int, a: int, b_fc: int,
+                          target_bits: int, r_cut: int, prec: int) -> int:
+    unit = 1 << prec
+    prec_b = target_bits + 64
+    two_b = 1 << prec_b
+    if h == 0:
+        if q_log2 == 0:
+            return ceil_div(unit, 1 << (b_fc + a * k - target_bits))
+        two_a = 1 << a
+        cur = ((two_a - 1) << prec_b) // two_a
+        for _ in range(q_log2):
+            cur = (cur * cur) >> prec_b
+        leaf_ub = two_b - cur
+        f_ub = dyadic_pow_upper_scaled(leaf_ub, k, prec_b)
+        return ceil_div(f_ub, 1 << (64 + b_fc - prec))
+    if q_log2 == 0:
+        return ceil_div(unit, 1 << (b_fc + h + a * k - target_bits))
+    q = 1 << q_log2
+    denom_step = (1 << h) - 1
+    u0 = dyadic_pow2_upper(denom_step, 1 << h, q_log2, prec_b)
+    two_a = 1 << a
+    one_m_2a_fl = ((two_a - 1) << prec_b) // two_a
+    t_num = u0
+    pow_lb = two_b
+    acc = 0
+    r_steps = min(q, r_cut)
+    for r in range(1, r_steps + 1):
+        t_num = ceil_div(t_num * (q - r + 1), r * denom_step)
+        pow_lb = (pow_lb * one_m_2a_fl) >> prec_b
+        leaf_ub = two_b - pow_lb
+        f_ub = dyadic_pow_upper_scaled(leaf_ub, k, prec_b)
+        term_ub = (t_num * f_ub + two_b - 1) >> prec_b
+        acc += term_ub
+    if r_steps == q:
+        total_ub = acc
+    else:
+        if 2 * (q - r_steps) > (r_steps + 1) * denom_step:
+            raise AssertionError("Geometric tail ratio exceeds 1/2 in fors_upper_scaled_int")
+        next_t = ceil_div(t_num * (q - r_steps), (r_steps + 1) * denom_step)
+        total_ub = acc + 2 * next_t
+    return ceil_div(total_ub, 1 << (64 + b_fc - prec))
+
+
+def verify_quantum_euf_cma_json_and_lean(repo_dir: Path) -> int:
+    adata = json.loads(repo_dir.joinpath("data", "quantum_euf_cma_accounting.json").read_text(encoding="utf-8"))
+    if adata["qrom_query_constant"] != 8 or adata["scale_prec_bits"] != 16:
+        raise AssertionError("Unexpected QROM constant or scale_prec_bits in quantum_euf_cma_accounting.json")
+    profs = adata["profiles"]
+    if len(profs) != 42 or adata["counts"]["total"] != 42:
+        raise AssertionError(f"Expected 42 EUF-CMA accounting profiles, got {len(profs)}")
+
+    lean_src = repo_dir.joinpath("BtcPQSigs", "QuantumEUFCMA.lean").read_text(encoding="utf-8")
+    lean_accts: dict[str, tuple[str, int, int, int, int, int, int]] = {}
+    for m in re.finditer(
+        r"theorem\s+(acct_\w+)\s*:\s*certifyProfileAccounting\s+(prof_\w+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*true",
+        lean_src,
+        re.S,
+    ):
+        lean_accts[m.group(1)] = (
+            m.group(2),
+            int(m.group(3)), int(m.group(4)), int(m.group(5)),
+            int(m.group(6)), int(m.group(7)), int(m.group(8)),
+        )
+    if len(lean_accts) != 42:
+        raise AssertionError(f"Expected 42 acct theorems in QuantumEUFCMA.lean, found {len(lean_accts)}")
+
+    prec = 16
+    unit = 1 << prec
+    for p in profs:
+        pid = p["id"]
+        n = p["n_bytes"]
+        hb = 8 * n
+        xof_b = p["xof_domain_bits"]
+        wmax = p["w_max"]
+        has_m, has_pm, has_w, has_f = p["has_merkle"], p["has_prf_msg"], p["has_wots"], p["has_fors"]
+        fp = p["fors_params"]
+        c_prf = unit
+        c_pm = unit if has_pm else 0
+        c_xof = ceil_div(unit, 1 << (xof_b - hb)) if (has_w and xof_b > 0) else 0
+        c_pre = unit if has_w else 0
+        c_tcr = unit if has_w else 0
+        c_ud_t = unit if has_w else 0
+        c_ud_c = (wmax - 1) * unit if has_w else 0
+        c_mk = unit if has_m else 0
+        c_fs = fors_upper_scaled_int(fp["q_log2"], fp["h"], fp["k"], fp["a"], fp["b_fc"], hb, fp["r_cut"], prec) if has_f else 0
+        mt = c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_t + c_mk + c_fs
+        mc = c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_c + c_mk + c_fs
+
+        if (c_prf, c_pm, c_xof, c_pre, c_tcr, c_ud_t, c_ud_c, c_mk, c_fs, mt, mc) != (
+            p["c_prf_scaled"], p["c_prf_msg_scaled"], p["c_xof_scaled"], p["c_wots_pre_scaled"],
+            p["c_wots_tcr_scaled"], p["c_wots_ud_tight_scaled"], p["c_wots_ud_cons_scaled"],
+            p["c_merkle_scaled"], p["c_fors_itsr_scaled"], p["m_total_tight"], p["m_total_cons"],
+        ):
+            raise AssertionError(f"Component/sum mismatch in {pid}")
+
+        e_cl = 100 * (hb + prec)
+        e_q = 50 * (hb + prec)
+        cl_t, cl_c, q_t, q_c = p["b_cl_tight_cb"], p["b_cl_cons_cb"], p["b_qrom_tight_cb"], p["b_qrom_cons_cb"]
+        if not ((mt ** 100) << cl_t <= (1 << e_cl) < (mt ** 100) << (cl_t + 1)):
+            raise AssertionError(f"Exact classical tight centibit bound failed for {pid}")
+        if not ((mc ** 100) << cl_c <= (1 << e_cl) < (mc ** 100) << (cl_c + 1)):
+            raise AssertionError(f"Exact classical cons centibit bound failed for {pid}")
+        if not (((8 * mt) ** 50) << q_t <= (1 << e_q) < ((8 * mt) ** 50) << (q_t + 1)):
+            raise AssertionError(f"Exact QROM tight centibit bound failed for {pid}")
+        if not (((8 * mc) ** 50) << q_c <= (1 << e_q) < ((8 * mc) ** 50) << (q_c + 1)):
+            raise AssertionError(f"Exact QROM cons centibit bound failed for {pid}")
+        if (p["loss_cl_tight_cb"], p["loss_cl_cons_cb"], p["loss_qrom_tight_cb"], p["loss_qrom_cons_cb"]) != (
+            100 * hb - cl_t, 100 * hb - cl_c, 400 * n - q_t, 400 * n - q_c
+        ):
+            raise AssertionError(f"Loss field mismatch in {pid}")
+        if pid not in lean_accts or lean_accts[pid] != (p["lean_profile_def"], mt, mc, cl_t, cl_c, q_t, q_c):
+            raise AssertionError(f"Lean QuantumEUFCMA.lean desync on {pid}")
+    return len(profs)
+
+
 def check_paper_sync(repo_dir: Path) -> int:
     """Row-by-row check that key numerical values in paper/Bitcoin_PQ_Sigs_Lean4.tex match verified JSON."""
     tex_path = repo_dir.joinpath("paper", "Bitcoin_PQ_Sigs_Lean4.tex")
@@ -556,11 +671,38 @@ def check_paper_sync(repo_dir: Path) -> int:
                 raise AssertionError(f"Paper missing BIP-360 table row (sig={sb}, vB={vb}, tx/blk={tx})")
             checks += 1
 
+    # Verify Table 5 (Quantum EUF-CMA & Classical ROM centibit accounting rows) in paper against JSON
+    adata = json.loads(repo_dir.joinpath("data", "quantum_euf_cma_accounting.json").read_text(encoding="utf-8"))
+    by_aid = {p["id"]: p for p in adata["profiles"]}
+    key_acct_ids = [
+        "acct_wots_128_196B_g20", "acct_wots_128_strict_243B_g12", "acct_wots_128_258B_g12",
+        "acct_wots_128_338B_g8", "acct_wots_128_strict_370B_g8", "acct_xmss_q256_325B",
+        "acct_slh_128_q64_compact_4912B", "acct_slh_128_q64_ultra_4204B",
+        "acct_slh_128_q32_compact_3352B", "acct_slh_128_q20_compact_2822B",
+        "acct_slh_128_q20_ultra_2568B", "acct_slh_128_q1_compact_1888B",
+        "acct_slh_192_q64_compact_11016B", "acct_slh_256_q64_compact_19963B",
+        "acct_fips205_128s", "acct_fips205_128f", "acct_fips205_192s", "acct_fips205_256s",
+    ]
+    def fmt_cb(cb: int) -> str:
+        return f"{cb // 100}.{cb % 100:02d}"
+    for aid in key_acct_ids:
+        ap = by_aid[aid]
+        sb = str(ap["sig_bytes"])
+        cl_t_s = fmt_cb(ap["b_cl_tight_cb"])
+        q_t_s = fmt_cb(ap["b_qrom_tight_cb"])
+        q_c_s = fmt_cb(ap["b_qrom_cons_cb"])
+        pat = re.compile(rf"\b{sb}\b[^\n]*{re.escape(cl_t_s)}[^\n]*{re.escape(q_t_s)}[^\n]*{re.escape(q_c_s)}")
+        if not pat.search(tex_nocomma):
+            raise AssertionError(
+                f"Paper missing EUF-CMA accounting table row ({aid}: sig={sb}, cl_t={cl_t_s}, q_t={q_t_s}, q_c={q_c_s})"
+            )
+        checks += 1
+
     return checks
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.2.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.3.0)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
@@ -585,9 +727,12 @@ def main() -> int:
     n_b350, n_iop, n_vec = verify_p2mr_vectors(args.repo_dir)
     print(f"[PASS] Chain 4E: Verified 5/5 CAVP SHA-256 + {n_b350}/2 BIP-350 + {n_iop}/3 BIP-341/360 interop + {n_vec}/5 live exact-XOF P2MR vectors.")
 
+    n_acct = verify_quantum_euf_cma_json_and_lean(args.repo_dir)
+    print(f"[PASS] Chain 4F: Verified ALL {n_acct}/42 Quantum EUF-CMA & Classical ROM centibit accounting rows + Lean QuantumEUFCMA.lean sync.")
+
     if args.check_paper:
         n_paper = check_paper_sync(args.repo_dir)
-        print(f"[PASS] Chain 4F: Verified {n_paper}/{n_paper} paper LaTeX table rows against JSON certificates.")
+        print(f"[PASS] Chain 4G: Verified {n_paper}/{n_paper} paper LaTeX table rows against JSON certificates.")
 
     return 0
 

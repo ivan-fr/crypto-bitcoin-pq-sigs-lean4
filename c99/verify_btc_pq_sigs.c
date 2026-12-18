@@ -560,6 +560,114 @@ static const char *find_key_in_span(const char *start, const char *end, const ch
     return NULL;
 }
 
+static int parse_bool_field(const char *start, const char *end, const char *key, int *out) {
+    const char *v = find_key_in_span(start, end, key);
+    if (!v) return 0;
+    if (v + 4 <= end && strncmp(v, "true", 4) == 0) { *out = 1; return 1; }
+    if (v + 5 <= end && strncmp(v, "false", 5) == 0) { *out = 0; return 1; }
+    return 0;
+}
+
+static const char *find_matching_brace(const char *open_brace) {
+    int depth = 0;
+    const char *p = open_brace;
+    while (*p) {
+        if (*p == '{') depth++;
+        else if (*p == '}') {
+            depth--;
+            if (depth == 0) return p;
+        }
+        ++p;
+    }
+    return NULL;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5b. Exact 3,328-Bit Zero-Float BigNat for QROM/ROM Centibit Certification   */
+/* -------------------------------------------------------------------------- */
+
+#define BN_LIMBS 104
+
+typedef struct {
+    uint32_t d[BN_LIMBS];
+} bignat_t;
+
+static void bn_zero(bignat_t *r) {
+    memset(r->d, 0, sizeof(r->d));
+}
+
+static void bn_set_u64(bignat_t *r, uint64_t v) {
+    bn_zero(r);
+    r->d[0] = (uint32_t)(v & 0xFFFFFFFFU);
+    r->d[1] = (uint32_t)(v >> 32);
+}
+
+static int bn_mul(bignat_t *out, const bignat_t *a, const bignat_t *b) {
+    uint64_t acc[BN_LIMBS];
+    memset(acc, 0, sizeof(acc));
+    for (size_t i = 0; i < BN_LIMBS; ++i) {
+        if (a->d[i] == 0U) continue;
+        uint64_t carry = 0U;
+        for (size_t j = 0; j < BN_LIMBS; ++j) {
+            if (b->d[j] == 0U && carry == 0U) continue;
+            if (i + j >= BN_LIMBS) {
+                if (b->d[j] != 0U || carry != 0U) return 0;
+                continue;
+            }
+            uint64_t prod = (uint64_t)a->d[i] * (uint64_t)b->d[j] + acc[i + j] + carry;
+            acc[i + j] = prod & 0xFFFFFFFFU;
+            carry = prod >> 32;
+        }
+        if (carry != 0U) return 0;
+    }
+    for (size_t i = 0; i < BN_LIMBS; ++i) out->d[i] = (uint32_t)acc[i];
+    return 1;
+}
+
+static int bn_pow_u64(bignat_t *out, uint64_t base, uint32_t exp) {
+    bignat_t res, cur, tmp;
+    bn_set_u64(&res, 1U);
+    bn_set_u64(&cur, base);
+    while (exp > 0U) {
+        if (exp & 1U) {
+            if (!bn_mul(&tmp, &res, &cur)) return 0;
+            res = tmp;
+        }
+        exp >>= 1;
+        if (exp > 0U) {
+            if (!bn_mul(&tmp, &cur, &cur)) return 0;
+            cur = tmp;
+        }
+    }
+    *out = res;
+    return 1;
+}
+
+/* Compare x against 2^k: returns -1 if x < 2^k, 0 if x == 2^k, +1 if x > 2^k. */
+static int bn_cmp_pow2(const bignat_t *x, uint64_t k) {
+    size_t word = (size_t)(k / 32U);
+    uint32_t bit = (uint32_t)(k % 32U);
+    if (word >= BN_LIMBS) return -1;
+    for (size_t i = BN_LIMBS; i > word + 1; --i) {
+        if (x->d[i - 1] != 0U) return 1;
+    }
+    uint32_t target = (uint32_t)1U << bit;
+    if (x->d[word] > target) return 1;
+    if (x->d[word] < target) return -1;
+    for (size_t i = 0; i < word; ++i) {
+        if (x->d[i] != 0U) return 1;
+    }
+    return 0;
+}
+
+/* Exact centibit lower + sharpness check: base^exp <= 2^(e - cb) AND base^exp > 2^(e - cb - 1). */
+static int check_exact_cb(uint64_t base, uint32_t exp, uint64_t e, uint64_t cb) {
+    if (cb + 1U > e) return 0;
+    bignat_t p;
+    if (!bn_pow_u64(&p, base, exp)) return 0;
+    return (bn_cmp_pow2(&p, e - cb) <= 0) && (bn_cmp_pow2(&p, e - cb - 1U) > 0);
+}
+
 static int parse_u64_field(const char *start, const char *end, const char *key, uint64_t *out) {
     const char *v = find_key_in_span(start, end, key);
     if (!v) return 0;
@@ -999,6 +1107,115 @@ int main(void) {
         return 1;
     }
     printf("[PASS] Chain 2C: All 20/20 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. SHRINCS BIP-363).\n");
-    printf("[PASS] Chain 2D: All 10/10 adversarial tamper rejection tests passed (incl. legacy P2MRLeaf, 3B CompactSize & pk_seed).\n");
+
+    /* Part D: Exact 3,328-Bit Quantum EUF-CMA & Classical ROM Security Accounting (42 Profiles) + Tamper 11 */
+    char *acct_json = read_entire_file("data/quantum_euf_cma_accounting.json");
+    if (!acct_json) {
+        fprintf(stderr, "FAIL: could not open data/quantum_euf_cma_accounting.json\n");
+        return 1;
+    }
+    const char *profs = strstr(acct_json, "\"profiles\"");
+    if (!profs) { free(acct_json); return 1; }
+    cur = strchr(profs, '[');
+    if (!cur) { free(acct_json); return 1; }
+    ++cur;
+
+    int acct_count = 0;
+    int tamper11_ok = 0;
+    while (1) {
+        while (*cur && (*cur == ' ' || *cur == '\t' || *cur == '\n' || *cur == '\r' || *cur == ',')) ++cur;
+        if (*cur != '{') break;
+        const char *os = cur;
+        const char *oe = find_matching_brace(os);
+        if (!oe) { free(acct_json); return 1; }
+
+        char pid[128];
+        uint64_t n_b = 0, nom_cl = 0, nom_q = 0, xof_b = 0, w_max = 0, prec = 0;
+        uint64_t c_prf = 0, c_pm = 0, c_xof = 0, c_pre = 0, c_tcr = 0, c_ud_t = 0, c_ud_c = 0, c_mk = 0, c_fs = 0;
+        uint64_t m_t = 0, m_c = 0, b_cl_t = 0, b_cl_c = 0, b_q_t = 0, b_q_c = 0;
+        uint64_t l_cl_t = 0, l_cl_c = 0, l_q_t = 0, l_q_c = 0;
+        int has_m = 0, has_pm = 0, has_w = 0, has_f = 0;
+
+        if (!parse_str_field(os, oe, "id", pid, sizeof(pid)) ||
+            !parse_u64_field(os, oe, "n_bytes", &n_b) ||
+            !parse_u64_field(os, oe, "nominal_cl_bits", &nom_cl) ||
+            !parse_u64_field(os, oe, "nominal_q_bits", &nom_q) ||
+            !parse_u64_field(os, oe, "xof_domain_bits", &xof_b) ||
+            !parse_u64_field(os, oe, "w_max", &w_max) ||
+            !parse_u64_field(os, oe, "scale_prec_bits", &prec) ||
+            !parse_bool_field(os, oe, "has_merkle", &has_m) ||
+            !parse_bool_field(os, oe, "has_prf_msg", &has_pm) ||
+            !parse_bool_field(os, oe, "has_wots", &has_w) ||
+            !parse_bool_field(os, oe, "has_fors", &has_f) ||
+            !parse_u64_field(os, oe, "c_prf_scaled", &c_prf) ||
+            !parse_u64_field(os, oe, "c_prf_msg_scaled", &c_pm) ||
+            !parse_u64_field(os, oe, "c_xof_scaled", &c_xof) ||
+            !parse_u64_field(os, oe, "c_wots_pre_scaled", &c_pre) ||
+            !parse_u64_field(os, oe, "c_wots_tcr_scaled", &c_tcr) ||
+            !parse_u64_field(os, oe, "c_wots_ud_tight_scaled", &c_ud_t) ||
+            !parse_u64_field(os, oe, "c_wots_ud_cons_scaled", &c_ud_c) ||
+            !parse_u64_field(os, oe, "c_merkle_scaled", &c_mk) ||
+            !parse_u64_field(os, oe, "c_fors_itsr_scaled", &c_fs) ||
+            !parse_u64_field(os, oe, "m_total_tight", &m_t) ||
+            !parse_u64_field(os, oe, "m_total_cons", &m_c) ||
+            !parse_u64_field(os, oe, "b_cl_tight_cb", &b_cl_t) ||
+            !parse_u64_field(os, oe, "b_cl_cons_cb", &b_cl_c) ||
+            !parse_u64_field(os, oe, "b_qrom_tight_cb", &b_q_t) ||
+            !parse_u64_field(os, oe, "b_qrom_cons_cb", &b_q_c) ||
+            !parse_u64_field(os, oe, "loss_cl_tight_cb", &l_cl_t) ||
+            !parse_u64_field(os, oe, "loss_cl_cons_cb", &l_cl_c) ||
+            !parse_u64_field(os, oe, "loss_qrom_tight_cb", &l_q_t) ||
+            !parse_u64_field(os, oe, "loss_qrom_cons_cb", &l_q_c)) {
+            fprintf(stderr, "FAIL: malformed accounting row %d\n", acct_count);
+            free(acct_json);
+            return 1;
+        }
+        uint64_t unit = (uint64_t)1U << prec;
+        uint64_t exp_xof = (has_w && xof_b > 0U) ? ((unit + ((uint64_t)1U << (xof_b - nom_cl)) - 1U) / ((uint64_t)1U << (xof_b - nom_cl))) : 0U;
+        if (prec != 16U || nom_cl != 8U * n_b || nom_q != 4U * n_b ||
+            c_prf != unit || c_pm != (has_pm ? unit : 0U) || c_xof != exp_xof ||
+            c_pre != (has_w ? unit : 0U) || c_tcr != (has_w ? unit : 0U) ||
+            c_ud_t != (has_w ? unit : 0U) || c_ud_c != (has_w ? (w_max - 1U) * unit : 0U) ||
+            c_mk != (has_m ? unit : 0U) || (!has_f && c_fs != 0U) ||
+            c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_t + c_mk + c_fs != m_t ||
+            c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_c + c_mk + c_fs != m_c ||
+            l_cl_t != 100U * nom_cl - b_cl_t || l_cl_c != 100U * nom_cl - b_cl_c ||
+            l_q_t != 100U * nom_q - b_q_t || l_q_c != 100U * nom_q - b_q_c) {
+            fprintf(stderr, "FAIL: exact component/loss mismatch on %s\n", pid);
+            free(acct_json);
+            return 1;
+        }
+        uint64_t e_cl = 100U * (nom_cl + prec);
+        uint64_t e_q  = 50U  * (nom_cl + prec);
+        if (!check_exact_cb(m_t, 100U, e_cl, b_cl_t) ||
+            !check_exact_cb(m_c, 100U, e_cl, b_cl_c) ||
+            !check_exact_cb(8U * m_t, 50U, e_q, b_q_t) ||
+            !check_exact_cb(8U * m_c, 50U, e_q, b_q_c)) {
+            fprintf(stderr, "FAIL: exact 3328-bit centibit check failed on %s\n", pid);
+            free(acct_json);
+            return 1;
+        }
+        /* Tamper 11: Inflating b_qrom_tight_cb by +1 bit (+100 cb) OR omitting the QROM factor 8 (+150 cb) MUST FAIL! */
+        if (strcmp(pid, "acct_slh_128_q64_compact_4912B") == 0) {
+            int bad_inflate = check_exact_cb(8U * m_t, 50U, e_q, b_q_t + 100U);
+            int bad_no8     = check_exact_cb(8U * m_t, 50U, e_q, b_q_t + 150U);
+            int fake_no8_ok = check_exact_cb(m_t, 50U, e_q, b_q_t + 150U);
+            if (bad_inflate || bad_no8 || !fake_no8_ok) {
+                fprintf(stderr, "FAIL Tamper 11: QROM inflation or missing factor-8 check failed!\n");
+                free(acct_json);
+                return 1;
+            }
+            tamper11_ok = 1;
+        }
+        acct_count++;
+        cur = oe + 1;
+    }
+    free(acct_json);
+    if (acct_count != 42 || !tamper11_ok) {
+        fprintf(stderr, "FAIL: expected 42 EUF-CMA accounting rows & tamper 11, got %d & %d\n", acct_count, tamper11_ok);
+        return 1;
+    }
+    printf("[PASS] Chain 2D: All 42/42 Quantum EUF-CMA & Classical ROM centibit accounting rows verified in exact 3,328-bit integer arithmetic.\n");
+    printf("[PASS] Chain 2E: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
     return 0;
 }

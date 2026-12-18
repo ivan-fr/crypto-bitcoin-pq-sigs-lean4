@@ -3,8 +3,8 @@
 [![Author](https://img.shields.io/badge/Author-Ivan%20Be%C5%A1evi%C4%87-blue.svg)](https://orcid.org/0009-0004-4124-1465)
 [![Affiliation](https://img.shields.io/badge/Affiliation-Independent%20Researcher-informational.svg)]()
 [![Lean 4](https://img.shields.io/badge/Lean-4.37.0%20(Zero%20Mathlib)-blueviolet.svg)](./lean-toolchain)
-[![Audited Theorems](https://img.shields.io/badge/Audited%20Theorems-124%20Pure--Kernel-brightgreen.svg)](./BtcPQSigs/Audit.lean)
-[![Version](https://img.shields.io/badge/Version-v1.2.0-orange.svg)](./CITATION.cff)
+[![Audited Theorems](https://img.shields.io/badge/Audited%20Theorems-193%20Pure--Kernel-brightgreen.svg)](./BtcPQSigs/Audit.lean)
+[![Version](https://img.shields.io/badge/Version-v1.3.0-orange.svg)](./CITATION.cff)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
 **Author:** Ivan Bešević (Independent Researcher, ORCID [`0009-0004-4124-1465`](https://orcid.org/0009-0004-4124-1465), `b.ivan.fr@gmail.com`)  
@@ -12,9 +12,9 @@
 
 ---
 
-## Overview & Key Verified Results (`v1.2.0`)
+## Overview & Key Verified Results (`v1.3.0`)
 
-This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 formalization** (zero Mathlib, zero `sorry`, zero `native_decide`, **124 audited theorems**), a **standalone zero-float 512-bit C99 zero-pruning Pareto frontier reproducer** (`c99/reproduce_pareto.c`, reproducing all **1,439** certified hybrid-dominance Pareto points in `~1.4 s` in CI plus `--no-prune-check` bit-for-bit brute-force equivalence), structured zero-float JSON certificates with SHA-256 manifests, **four independent zero-float verification toolchains** (Lean 4.37.0, strict C99, pure-stdlib Julia, and AST-verified Python 3) with **20/20 adversarial negative tamper rejections**, and the companion AMS LaTeX manuscript for post-quantum hash-based signatures targeting draft Bitcoin **BIP-360 Pay-to-Merkle-Root (`P2MR`, `bc1z`)**.
+This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 formalization** (zero Mathlib, zero `sorry`, zero `axiom`, zero `native_decide`, **193 audited theorems**), including a **non-circular Quantum EUF-CMA (QROM) structural security reduction and bit-exact component-by-component security accounting across all 42 certified profiles**, a **standalone zero-float 512-bit C99 zero-pruning Pareto frontier reproducer** (`c99/reproduce_pareto.c`, reproducing all **1,439** certified hybrid-dominance Pareto points in `~1.4 s` in CI plus `--no-prune-check` bit-for-bit brute-force equivalence), structured zero-float JSON certificates with SHA-256 manifests, **four independent zero-float verification toolchains** (Lean 4.37.0, strict C99, pure-stdlib Julia, and AST-verified Python 3) with **22/22 adversarial negative tamper rejections**, and the companion AMS LaTeX manuscript for post-quantum hash-based signatures targeting draft Bitcoin **BIP-360 Pay-to-Merkle-Root (`P2MR`, `bc1z`)**.
 
 1. **Official BIP-341 / BIP-350 / BIP-360 Conformance (`TapLeaf`, `TapBranch`, `CompactSize`, `OP_2`, `bc1z`):**
    - Implements and proves full 1/3/5/9-byte Bitcoin `CompactSize` (`encodeCompactSize_length`, universal roundtrips, exact boundary theorems `0, 252, 253, 254, 260, 65535, 65536, 2^32-1, 2^32`), official BIP-341/BIP-360 `TapLeaf` & `TapBranch` tagged hashing (`tapBranchHash_comm`), P2MR `scriptPubKey` (`0x52 0x20 <32B root>`), and BIP-350 Bech32m (`bc1z`, witness version 2) across Lean 4, C99, Julia, and Python — verified bit-for-bit on official BIP-350 vectors, the audit root `164dd6b5e732879794980cb63f77f554abdb56f9511e1222a7c4add209971504`, a 260-byte script exercising 3-byte `CompactSize` (`0xfd 0x04 0x01`), and a live 140-bit XOF signature.
@@ -35,12 +35,16 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
      - Stateful `XMSS-WOTS+C` (`q = 256`, `325 B`): **`229 vB` / `4,366 tx/block`** (`2.32×` `FALCON-512`, matching BIP-363 `SHRINCS`'s `324 B` stateful path at `4,371 tx/block`).
      - Single-use UTXO `WOTS+C` (`196 B`): **`197 vB` / `5,095 tx/block`** (**78.5%** of current P2TR Schnorr, **`2.71×`** `FALCON-512`).
 
+5. **Formal Quantum EUF-CMA Security Reduction & Bit-Exact QROM/ROM Accounting (All 42 Profiles):**
+   - In `BtcPQSigs/QuantumEUFCMA.lean` (zero custom Lean `axiom`s), proves universal structural forgery reductions extracting explicit hash-break witnesses (`antichain_exists_strict_backward_chain`, `chain_backward_step_implies_collision_or_preimage`, `wotsc_forgery_implies_hash_break`, `merkle_diff_leaf_implies_tapbranch_collision`, `xmss_p2mr_forgery_implies_break`, `hypertree_forgery_implies_break`), composes exact Classical ROM and Quantum QROM (`8(Q+1)^2`) game-hopping advantage bounds in `RatQ` over explicit query-bound structures, and certifies exact `0.01`-bit tight and conservative chain-hybrid (`w_max - 1`) security levels across all **42 profiles** (`13` `WOTS+C`, `3` `XMSS-WOTS+C`, `22` `BTC-SLH-DSA-C`, `4` NIST FIPS 205 baselines).
+   - At `128/64`-bit nominal security, all profiles achieve **`61.00–61.50` tight QROM bits** (directly matching NIST FIPS 205 `128s` at `61.20` bits; `2.50–3.00` bits constant QROM overhead) and **`57.49–61.50` conservative chain-hybrid QROM bits** (quantifying the exact `½ log2(w_max)` standard-model chain-hybrid tradeoff between `w=16..64` and `w=1024`).
+
 ---
 
 ## Formal Security Boundary & Bitcoin Deployment Caveats
 
-- **What Lean 4 formally proves:** (a) universal mixed-radix fixed-sum antichain chain-extension immunity, (b) exact generating-function DP cardinality and grid-scoped hybrid-vs-uniform Pareto dominance, (c) exact zero-float rational `FORS+C` $r$-forgery upper-bound inequalities (with proved dyadic, Bernoulli, and geometric-tail soundness), (d) exact BIP-341/BIP-350/BIP-360 `TapLeaf`/`TapBranch`/`CompactSize`/`bc1z` hashing, exact deterministic XOF bijection (`decodeDigestXOF_iff`), and verifier completeness, and (e) exact BIP-141/BIP-360 idealized homogeneous 4 MWU weight/throughput accounting.
-- **What relies on standard cryptographic literature:** Lean 4 does **not** formalize a full game-based EUF-CMA or QROM security reduction from `SHA-256` collision/second-preimage resistance, nor does it prove cryptographic uniformity/pseudorandomness of concrete `SHA-256` outputs (which follow standard cryptographic assumptions, Hülsing et al., NIST FIPS 205, and Kudinov–Nick ePrint 2025/2203). Classical security levels (`128/160/192/256`-bit) correspond to `64/80/96/128`-bit generic Grover quantum security.
+- **What Lean 4 formally proves:** (a) universal mixed-radix fixed-sum antichain chain-extension immunity, (b) exact generating-function DP cardinality and grid-scoped hybrid-vs-uniform Pareto dominance, (c) exact zero-float rational `FORS+C` $r$-forgery upper-bound inequalities (with proved dyadic, Bernoulli, and geometric-tail soundness), (d) exact BIP-341/BIP-350/BIP-360 `TapLeaf`/`TapBranch`/`CompactSize`/`bc1z` hashing, exact deterministic XOF bijection (`decodeDigestXOF_iff`), and verifier completeness, (e) exact BIP-141/BIP-360 idealized homogeneous 4 MWU weight/throughput accounting, and (f) universal structural EUF-CMA forgery-to-hash-break reductions, game-hopping Classical ROM / Quantum QROM advantage composition, and exact `0.01`-bit security accounting across all 42 certified profiles.
+- **What remains external cryptographic / consensus assumptions:** To keep the kernel strictly free of custom Lean `axiom`s, the concrete ROM and QROM query bounds for `SHA-256` (as well as cryptographic uniformity/pseudorandomness of concrete `SHA-256` outputs) are passed as explicit mathematical `structure` hypotheses grounded in the hash-based signature literature (Hülsing–Rijneveld–Song *PKC 2016*, Bernstein et al. *CCS 2019*, Zhandry *CRYPTO 2019*, NIST FIPS 205, `SPHINCS+C`). Nominal classical security levels (`128/160/192/256`-bit) correspond to `64/80/96/128`-bit nominal generic Grover quantum security, with exact certified QROM/ROM concrete bit levels documented in `data/quantum_euf_cma_accounting.json`.
 - **Bitcoin consensus & operational caveats:**
   - BIP-360 is a draft proposal and does **not** define a post-quantum signature opcode.
   - Current Tapscript enforces `MAX_SCRIPT_ELEMENT_SIZE = 520` bytes (a consensus change is required for `> 520 B` signatures; our compact 1-time `WOTS+C ≤ 383 B` and `XMSS-WOTS+C` `q ≤ 256` at `325 B` already fit within `520 B`).
@@ -61,30 +65,33 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
 │   ├── ForsCRationalBound.lean       # Universal dyadic/tail soundness + 4 FIPS 205 & 22 SLH-DSA-C proofs
 │   ├── Bip360Economics.lean          # Exact BIP-141/BIP-360 idealized 4 MWU weight, SHRINCS BIP-363 & 6 Inversion proofs
 │   ├── P2MRVerifier.lean             # Universal exact-XOF bijection, P2MR completeness, live vectors & 5 tamper proofs
-│   ├── Main.lean                     # 5 master synthesis theorems
-│   └── Audit.lean                    # #print axioms audit across all 124 core & master theorems
+│   ├── QuantumEUFCMA.lean            # Universal structural EUF-CMA reductions, QROM/ROM bounds & 42-profile centibit accounting
+│   ├── Main.lean                     # 6 master synthesis theorems
+│   └── Audit.lean                    # #print axioms audit across all 193 core, reduction, accounting & master theorems
 ├── data/
+│   ├── quantum_euf_cma_accounting.json # Exact 0.01-bit Classical ROM & Quantum QROM security ledger across all 42 profiles
 │   ├── wotsc_hybrid_pareto_certified.json # All 1,439 zero-pruning exhaustively reproduced hybrid-dominance Pareto points
 │   ├── wotsc_hybrid_records.json     # Exact BigInt DP records, 8 dominance pairs, exact-XOF Pareto frontier curves
 │   ├── slhdsa_c_stateless_records.json # Stateless BTC-SLH-DSA-C, stateful XMSS, FIPS 205 & SHRINCS BIP-363 baselines
 │   ├── bip360_economics.json         # Exact integer BIP-141/BIP-360 idealized 4 MWU tables (20 schemes)
 │   ├── p2mr_test_vectors.json        # 5 CAVP + 2 BIP-350 + 3 BIP-341/360 interop + 5 live exact-XOF P2MR vectors
-│   └── SHA256SUMS                    # Cryptographic SHA-256 manifest of all 5 data certificates
+│   └── SHA256SUMS                    # Cryptographic SHA-256 manifest of all 6 data certificates
 ├── c99/
-│   ├── verify_btc_pq_sigs.c          # Chain 2: Strict C99 (-Werror) verifier & 10-case tamper suite
+│   ├── verify_btc_pq_sigs.c          # Chain 2: Strict C99 (-Werror) verifier, 3,328-bit QROM check & 11-case tamper suite
 │   └── reproduce_pareto.c            # Chain 2: Standalone zero-float 512-bit C99 1,439-point reproducer + --no-prune-check
-├── julia/verify_btc_pq_lean.jl       # Chain 3: Pure-stdlib Julia BigInt/Rational direct-Lean & 1,439-Pareto verifier
+├── julia/verify_btc_pq_lean.jl       # Chain 3: Pure-stdlib Julia BigInt/Rational direct-Lean, 42 QROM & 1,439-Pareto verifier
 ├── python/
-│   ├── verify_btc_pq_json.py         # Chain 4: Strictly zero-float AST-checked sync, 1,439-Pareto & --check-paper
-│   └── test_python_negative.py       # Chain 4: 10-case adversarial negative tamper suite
+│   ├── verify_btc_pq_json.py         # Chain 4: Strictly zero-float AST-checked sync, 42 QROM, 1,439-Pareto & --check-paper
+│   └── test_python_negative.py       # Chain 4: 11-case adversarial negative tamper suite
 ├── paper/
-│   ├── Bitcoin_PQ_Sigs_Lean4.tex     # Publication-grade AMS LaTeX manuscript (v1.2.0)
+│   ├── Bitcoin_PQ_Sigs_Lean4.tex     # Publication-grade AMS LaTeX manuscript (v1.3.0)
 │   ├── Bitcoin_PQ_Sigs_Lean4.pdf     # Compiled PDF (0 warnings, 0 overfull hboxes)
 │   ├── fig_wotsc_hybrid_pareto.pdf   # Figure 1 (Exact-XOF WOTS+C Pareto frontier & 1,439 zero-pruning counts)
 │   ├── fig_slhdsa_c_stateless_pareto.pdf # Figure 2 (Stateless BTC-SLH-DSA-C vs. FIPS 205, PORS+FP & SHRINCS BIP-363)
-│   └── fig_bip360_block_throughput.pdf   # Figure 3 (Idealized 4 MWU BIP-360 Witness-Economics Inversion)
+│   ├── fig_bip360_block_throughput.pdf   # Figure 3 (Idealized 4 MWU BIP-360 Witness-Economics Inversion)
+│   └── fig_euf_cma_security_accounting.pdf # Figure 4 (Certified QROM Tight vs. Conservative Chain-Hybrid Accounting)
 ├── lean-toolchain                    # leanprover/lean4:v4.37.0
-├── lakefile.toml                     # Zero external dependencies (zero Mathlib, v1.2.0)
+├── lakefile.toml                     # Zero external dependencies (zero Mathlib, v1.3.0)
 └── .github/workflows/ci.yml          # 5-job automated CI verification pipeline
 ```
 
@@ -95,21 +102,21 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
 Run all four independent zero-float verification chains from the repository root:
 
 ```bash
-# Chain 1: Pure-Kernel Lean 4.37.0 Build & 124-Theorem Axiom Audit
+# Chain 1: Pure-Kernel Lean 4.37.0 Build & 193-Theorem Axiom Audit
 lake build
 lake env lean BtcPQSigs/Audit.lean
 
-# Chain 2: Strict C99 (-Werror) Verifier (10/10 Tamper) + Standalone 1,439-Point Zero-Pruning Pareto Reproducer
+# Chain 2: Strict C99 (-Werror) Verifier (42 QROM + 11/11 Tamper) + Standalone 1,439-Point Zero-Pruning Pareto Reproducer
 cc -std=c99 -O2 -Wall -Wextra -Werror c99/verify_btc_pq_sigs.c -o c99/verify_btc_pq_sigs
 ./c99/verify_btc_pq_sigs
 cc -std=c99 -O2 -Wall -Wextra -Werror c99/reproduce_pareto.c -o c99/reproduce_pareto
 ./c99/reproduce_pareto --verify data/wotsc_hybrid_pareto_certified.json
 ./c99/reproduce_pareto --no-prune-check
 
-# Chain 3: Pure-Stdlib Julia Exact BigInt/Rational Direct-Lean & 1,439-Point Pareto Verifier
+# Chain 3: Pure-Stdlib Julia Exact BigInt/Rational Direct-Lean, 42 QROM & 1,439-Point Pareto Verifier
 julia julia/verify_btc_pq_lean.jl
 
-# Chain 4: Strictly Zero-Float Python Sync, AST Audit, 1,439-Point Pareto, --check-paper & 10/10 Tamper Suite
+# Chain 4: Strictly Zero-Float Python Sync, AST Audit, 42 QROM, 1,439-Point Pareto, --check-paper & 11/11 Tamper Suite
 python3 python/verify_btc_pq_json.py --ast-zero-float --check-paper
 python3 python/test_python_negative.py
 ```
@@ -125,7 +132,7 @@ If you use this formalization, parameter certificates, or BIP-360 economics anal
   author       = {Be{\v{s}}evi{\'c}, Ivan},
   title        = {Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based Post-Quantum Signatures for Bitcoin BIP-360},
   year         = {2026},
-  howpublished = {Preprint and Lean 4.37.0 formalization, v1.2.0},
+  howpublished = {Preprint and Lean 4.37.0 formalization, v1.3.0},
   note         = {Independent Researcher, ORCID: 0009-0004-4124-1465}
 }
 ```

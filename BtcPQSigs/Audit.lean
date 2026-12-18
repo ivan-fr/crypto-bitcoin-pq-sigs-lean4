@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 124 Core & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 193 Core, Reduction, Accounting & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -139,9 +139,82 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.P2MRVerifier.tamper_merkle_sibling_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_legacy_tag_rejected
 
--- 7. Master Synthesis Theorems (5 theorems)
+-- 7. Quantum EUF-CMA Structural Reductions & Game-Hopping Bounds (26 universal theorems)
+#print axioms BtcPQSigs.QuantumEUFCMA.antichain_exists_strict_backward_chain
+#print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_eq_chainIter
+#print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_add
+#print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_collision_of_ne
+#print axioms BtcPQSigs.QuantumEUFCMA.chain_backward_step_implies_collision_or_preimage
+#print axioms BtcPQSigs.QuantumEUFCMA.wotsc_forgery_implies_hash_break
+#print axioms BtcPQSigs.QuantumEUFCMA.tapbranch_same_path_implies_collision
+#print axioms BtcPQSigs.QuantumEUFCMA.merkle_diff_leaf_implies_tapbranch_collision
+#print axioms BtcPQSigs.QuantumEUFCMA.merkle_positional_diff_leaf_implies_collision
+#print axioms BtcPQSigs.QuantumEUFCMA.xmss_p2mr_forgery_implies_break
+#print axioms BtcPQSigs.QuantumEUFCMA.hypertree_forgery_implies_break
+#print axioms BtcPQSigs.QuantumEUFCMA.game_hop_telescoping
+#print axioms BtcPQSigs.QuantumEUFCMA.wotsc_1time_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.xmss_wotsc_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.slhdsa_c_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.classical_rom_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.quantum_qrom_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.classical_work_factor_of_coeff_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.quantum_work_factor_of_coeff_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.classical_centibit_sound
+#print axioms BtcPQSigs.QuantumEUFCMA.quantum_centibit_sound
+#print axioms BtcPQSigs.QuantumEUFCMA.ceilDiv_rescale_sound
+#print axioms BtcPQSigs.QuantumEUFCMA.checkClassicalExactCb_implies_ratQ
+#print axioms BtcPQSigs.QuantumEUFCMA.checkQromExactCb_implies_ratQ
+#print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_classical_work_factor
+#print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_qrom_work_factor
+
+-- 8. Bit-Exact Classical ROM & Quantum QROM Security Accounting Across All 42 Profiles (42 theorems)
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_196B_g20
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_196B_g24
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_211B_g12
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_211B_g16
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_243B_g12
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_243B_g16
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_258B_g12
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_338B_g8
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_370B_g8
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_275B_ht
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_160_383B_g20
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_192_555B_g20
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_256_996B_g24
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_xmss_q4_229B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_xmss_q16_261B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_xmss_q256_325B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q64_compact_4912B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q64_ultra_4204B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q40_compact_3727B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q40_ultra_3280B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q32_compact_3352B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q32_ultra_3036B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q30_compact_3260B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q30_ultra_2924B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q20_compact_2822B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q20_ultra_2568B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q256_compact_2276B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q16_compact_2132B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q4_compact_2100B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_128_q1_compact_1888B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_192_q64_compact_11016B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_192_q64_ultra_9450B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_192_q20_compact_6630B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_192_q20_ultra_6078B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_256_q64_compact_19963B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_256_q64_ultra_16786B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_256_q20_compact_12105B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_slh_256_q20_ultra_11046B
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_128s
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_128f
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_192s
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_256s
+
+-- 9. Master Synthesis Theorems (6 theorems)
 #print axioms BtcPQSigs.Main.master_wotsc_universal_foundations
 #print axioms BtcPQSigs.Main.master_wotsc_flagship_and_dominance
 #print axioms BtcPQSigs.Main.master_slhdsa_c_certified_records
 #print axioms BtcPQSigs.Main.master_bip360_witness_inversion
 #print axioms BtcPQSigs.Main.master_sha256_and_p2mr_e2e
+#print axioms BtcPQSigs.Main.master_quantum_euf_cma_and_accounting

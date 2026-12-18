@@ -1,15 +1,17 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.2.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.3.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
      - BtcPQSigs/WotsCExactDP.lean (29 WotsCRecord defs under exact XOF domain)
      - BtcPQSigs/ForsCRationalBound.lean (4 FIPS 205 + 22 BTC-SLH-DSA-C theorems)
      - BtcPQSigs/Bip360Economics.lean (14 p2mrWeight defs incl. SHRINCS BIP-363)
-2. Cross-checks EVERY parsed Lean record AND EVERY SINGLE ONE of the 1,439 hybrid-dominance
-   Pareto points in data/wotsc_hybrid_pareto_certified.json under the exact XOF verifier
-   domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
+     - BtcPQSigs/QuantumEUFCMA.lean (42 SecurityProfile defs & 42 exact centibit accounting theorems)
+2. Cross-checks EVERY parsed Lean record, ALL 42 Quantum EUF-CMA / Classical ROM security
+   accounting profiles against data/quantum_euf_cma_accounting.json, AND EVERY SINGLE ONE of
+   the 1,439 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json under
+   the exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
 3. Independently verifies official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch
    interoperability vectors (164dd6b5... & 260B 3-byte CompactSize) via stdlib SHA.
 =#
@@ -298,8 +300,108 @@ function verify_lean_bip360_and_tapleaf()
     println("[PASS] Chain 3C: Verified all 14 BIP-360 Lean weight defs (incl. SHRINCS BIP-363) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
 end
 
+function fors_upper_scaled_big(q_log2::Int, h::Int, k::Int, a::Int,
+                               b_fc::Int, target_bits::Int, r_cut::Int)::BigInt
+    P = 16
+    unit = big(1) << P
+    B = target_bits + 64
+    two_b = big(1) << B
+    if h == 0
+        if q_log2 == 0
+            return ceil_div(unit, big(1) << (b_fc + a * k - target_bits))
+        end
+        two_a = big(1) << a
+        cur = fld((two_a - 1) << B, two_a)
+        for _ in 1:q_log2
+            cur = (cur * cur) >> B
+        end
+        leaf_ub = two_b - cur
+        f_ub = dyadic_pow_upper_scaled(leaf_ub, k, B)
+        return ceil_div(f_ub, big(1) << (64 + b_fc - P))
+    elseif q_log2 == 0
+        return ceil_div(unit, big(1) << (b_fc + h + a * k - target_bits))
+    end
+    q = big(1) << q_log2
+    denom_step = (big(1) << h) - 1
+    u0 = dyadic_pow2_upper(denom_step, big(1) << h, q_log2, B)
+    two_a = big(1) << a
+    one_m_2a_fl = fld((two_a - 1) << B, two_a)
+    t_num = u0
+    pow_lb = two_b
+    acc = big(0)
+    r_steps = Int(min(q, big(r_cut)))
+    for r in 1:r_steps
+        t_num = ceil_div(t_num * (q - r + 1), big(r) * denom_step)
+        pow_lb = (pow_lb * one_m_2a_fl) >> B
+        leaf_ub = two_b - pow_lb
+        f_ub = dyadic_pow_upper_scaled(leaf_ub, k, B)
+        term_ub = (t_num * f_ub + two_b - 1) >> B
+        acc += term_ub
+    end
+    total_ub = (big(r_steps) == q) ? acc : (acc + 2 * ceil_div(t_num * (q - r_steps), (big(r_steps) + 1) * denom_step))
+    return ceil_div(total_ub, big(1) << (64 + b_fc - P))
+end
+
+function verify_lean_quantum_euf_cma()
+    src = read("BtcPQSigs/QuantumEUFCMA.lean", String)
+    pat_prof = r"def\s+(prof_\w+)\s*:\s*SecurityProfile\s*:=\s*⟨\s*(\d+),\s*(\d+),\s*(\d+),\s*(true|false),\s*(true|false),\s*(true|false),\s*(true|false),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\s*⟩"
+    pat_acct = r"theorem\s+(acct_\w+)\s*:\s*certifyProfileAccounting\s+(prof_\w+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*=\s*true"s
+
+    profs = Dict{String, Tuple}()
+    for m in eachmatch(pat_prof, src)
+        profs[m.captures[1]] = (
+            parse(Int, m.captures[2]), parse(Int, m.captures[3]), parse(Int, m.captures[4]),
+            m.captures[5] == "true", m.captures[6] == "true", m.captures[7] == "true", m.captures[8] == "true",
+            parse(Int, m.captures[9]), parse(Int, m.captures[10]), parse(Int, m.captures[11]),
+            parse(Int, m.captures[12]), parse(Int, m.captures[13]), parse(Int, m.captures[14])
+        )
+    end
+    accts = collect(eachmatch(pat_acct, src))
+    @assert length(profs) == 42 && length(accts) == 42 "Expected 42 SecurityProfile defs and 42 acct theorems"
+
+    ajson = read("data/quantum_euf_cma_accounting.json", String)
+    P = 16
+    unit = big(1) << P
+    for m in accts
+        tname = m.captures[1]
+        pname = m.captures[2]
+        exp_mt, exp_mc, cl_t, cl_c, q_t, q_c = parse.(Int, m.captures[3:8])
+        n, xof_b, wmax, has_m, has_pm, has_w, has_f, ql, h, k, a, bfc, rcut = profs[pname]
+        hb = 8 * n
+        c_prf = unit
+        c_pm = has_pm ? unit : big(0)
+        c_xof = (has_w && xof_b > 0) ? ceil_div(unit, big(1) << (xof_b - hb)) : big(0)
+        c_pre = has_w ? unit : big(0)
+        c_tcr = has_w ? unit : big(0)
+        c_ud_t = has_w ? unit : big(0)
+        c_ud_c = has_w ? big(wmax - 1) * unit : big(0)
+        c_mk = has_m ? unit : big(0)
+        c_fs = has_f ? fors_upper_scaled_big(ql, h, k, a, bfc, hb, rcut) : big(0)
+        mt = c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_t + c_mk + c_fs
+        mc = c_prf + c_pm + c_xof + c_pre + c_tcr + c_ud_c + c_mk + c_fs
+        @assert mt == big(exp_mt) && mc == big(exp_mc) "Exact scaled sum mismatch in $tname"
+
+        # Exact centibit lower AND sharpness bounds in exact BigInt (ZERO Float64!)
+        e_cl = 100 * (hb + P)
+        e_q  = 50 * (hb + P)
+        @assert (mt^100 << cl_t) <= (big(1) << e_cl) < (mt^100 << (cl_t + 1)) "cl_t mismatch in $tname"
+        @assert (mc^100 << cl_c) <= (big(1) << e_cl) < (mc^100 << (cl_c + 1)) "cl_c mismatch in $tname"
+        @assert ((8 * mt)^50 << q_t) <= (big(1) << e_q) < ((8 * mt)^50 << (q_t + 1)) "q_t mismatch in $tname"
+        @assert ((8 * mc)^50 << q_c) <= (big(1) << e_q) < ((8 * mc)^50 << (q_c + 1)) "q_c mismatch in $tname"
+
+        # Confirm exact JSON sync for this profile
+        @assert occursin("\"id\": \"$tname\"", ajson) "Missing $tname in JSON"
+        @assert occursin("\"m_total_tight\": $exp_mt", ajson) "m_total_tight mismatch for $tname in JSON"
+        @assert occursin("\"m_total_cons\": $exp_mc", ajson) "m_total_cons mismatch for $tname in JSON"
+        @assert occursin("\"b_qrom_tight_cb\": $q_t", ajson) "b_qrom_tight_cb mismatch for $tname in JSON"
+        @assert occursin("\"b_qrom_cons_cb\": $q_c", ajson) "b_qrom_cons_cb mismatch for $tname in JSON"
+    end
+    println("[PASS] Chain 3D: Parsed & independently verified ALL 42/42 Quantum EUF-CMA & Classical ROM Lean accounting theorems + JSON sync in exact BigInt/Rational{BigInt}!")
+end
+
 verify_lean_wotsc_and_pareto()
 verify_lean_fors_c()
 verify_lean_bip360_and_tapleaf()
-println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean & 1,439-point Pareto audit succeeded.")
+verify_lean_quantum_euf_cma()
+println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean, Quantum EUF-CMA & 1,439-point Pareto audit succeeded.")
 flush(stdout)
