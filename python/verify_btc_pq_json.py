@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.4.0).
+Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.5.0).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -70,6 +70,16 @@ def verify_sha256_manifest(repo_dir: Path) -> int:
 
 def xof_bit_width(w_prod: int) -> int:
     return 0 if w_prod <= 1 else (w_prod - 1).bit_length()
+
+
+def choose_int(n: int, k: int) -> int:
+    if k > n:
+        return 0
+    k_eff = min(k, n - k)
+    acc = 1
+    for i in range(k_eff):
+        acc = (acc * (n - i)) // (i + 1)
+    return acc
 
 
 def dp_count_hybrid(w1: int, l1: int, w2: int, l2: int, target_sum: int) -> int:
@@ -273,6 +283,23 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
     missing = lean_tuples - json_tuples
     if missing:
         raise AssertionError(f"Lean WotsCRecord tuples missing from JSON: {missing}")
+
+    # Verify exact Stars-and-Bars information-theoretic lower bounds (l = 12, 128-bit)
+    sb = wdata["stars_and_bars_lower_bounds"]
+    two128 = 1 << 128
+    c_4425 = choose_int(4425 + 11, 11) << 20
+    c_4426 = choose_int(4426 + 11, 11) << 20
+    c_3438 = choose_int(3438 + 11, 11) << 24
+    c_3439 = choose_int(3439 + 11, 11) << 24
+    c_2060 = choose_int(2060 + 11, 11) << 32
+    if not (c_4425 < two128 <= c_4426 and c_3438 < two128 <= c_3439 and c_2060 < two128):
+        raise AssertionError("Stars-and-Bars information-theoretic inequalities failed")
+    if (str(c_4425) != sb["g20"]["comb_impossible_times_2g"]
+            or str(c_4426) != sb["g20"]["comb_vmin_times_2g"]
+            or str(c_3438) != sb["g24"]["comb_impossible_times_2g"]
+            or str(c_3439) != sb["g24"]["comb_vmin_times_2g"]
+            or str(c_2060) != sb["avilalabs_2060_g32"]["comb_v_times_2g"]):
+        raise AssertionError("Stars-and-Bars JSON values mismatch exact BigInt calculation")
     return len(all_recs), len(lean_tuples), len(pdata["points"])
 
 
@@ -972,11 +999,35 @@ def check_paper_sync(repo_dir: Path) -> int:
             )
         checks += 1
 
+    # Verify v1.5.0 Stars-and-Bars bounds, new fast-verify profiles (0x05/0x06/0x07/259B) & live bitcoind benchmarks
+    v150_tokens = [
+        ("4426", "Stars-and-Bars G<=2^20 lower bound V_min=4426"),
+        ("3439", "Stars-and-Bars G<=2^24 lower bound V_min=3439"),
+        ("2060", "AvilaLabs V=2060 impossibility at l=12, G<=2^32"),
+        ("15033", "Profile 0x05 target sum S=15033"),
+        ("4463", "Profile 0x05 exact verify ops 4463"),
+        ("3953", "Profile 0x06 target sum S=3953"),
+        ("1592", "Profile 0x06 exact verify ops 1592"),
+        ("2278", "Profile 0x07 target sum S=2278"),
+        ("1804", "Profile 0x07 exact verify ops 1804"),
+        ("2589", "259B fast-verify target sum S=2589"),
+        ("1493", "259B fast-verify exact verify ops 1493"),
+        ("d902a18", "Experimental Bitcoin Core v30.5 branch commit d902a18"),
+        ("136.71", "Measured ARM64 verify latency 136.71 us for 0x05"),
+        ("46.05", "Measured ARM64 verify latency 46.05 us for 259B fast"),
+        ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
+        ("55.58", "Measured ARM64 verify latency 55.58 us for 0x07"),
+    ]
+    for tok, desc in v150_tokens:
+        if tok not in tex_nocomma:
+            raise AssertionError(f"Paper missing v1.5.0 verified entry ({desc}: token '{tok}')")
+        checks += 1
+
     return checks
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.4.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.5.0)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")

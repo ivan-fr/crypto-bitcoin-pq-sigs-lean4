@@ -1,18 +1,20 @@
 import BtcPQSigs.Sha256
 import BtcPQSigs.WotsCAntichain
 import BtcPQSigs.WotsCExactDP
+import BtcPQSigs.StarsAndBarsBound
 import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.Bip360Economics
 import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.4.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.5.0`)
 
-Aggregates all core mathematical, cryptographic, combinatorial, BIP-341/BIP-350/BIP-360
-conformance, exact-XOF uniformity, quantum EUF-CMA structural reduction & bit-exact QROM/ROM
-security accounting, and Bitcoin witness-economics theorems into unified master certification
-theorems verified solely by Lean 4.37.0's pure kernel (`[propext, Classical.choice, Quot.sound]`).
+Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
+stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,
+quantum EUF-CMA structural reduction & bit-exact QROM/ROM security accounting, and Bitcoin
+witness-economics theorems into unified master certification theorems verified solely by
+Lean 4.37.0's pure kernel (`[propext, Classical.choice, Quot.sound]`).
 -/
 
 namespace BtcPQSigs.Main
@@ -20,6 +22,7 @@ namespace BtcPQSigs.Main
 open BtcPQSigs.Sha256
 open BtcPQSigs.WotsCAntichain
 open BtcPQSigs.WotsCExactDP
+open BtcPQSigs.StarsAndBarsBound
 open BtcPQSigs.ForsCRationalBound
 open BtcPQSigs.Bip360Economics
 open BtcPQSigs.P2MRVerifier
@@ -172,5 +175,34 @@ theorem master_quantum_euf_cma_and_accounting
    acct_slh_192_q64_compact_11016B,
    acct_slh_256_q64_compact_19963B,
    acct_fips205_128s⟩
+
+/-- **Master Theorem 7 (Universal Stars-and-Bars Information-Theoretic Lower Bound & Fast-Verify Breakthroughs)**:
+Unifies the universal mixed-radix stars-and-bars cardinality upper bound
+`N(ws, S) <= choose (V + l - 1) (l - 1)`, the exact `196 B` (`l = 12`) impossibility corollaries
+(`V_min = 4,426` at `G <= 2^20`, `V_min = 3,439` at `G <= 2^24`, and `V = 2,060` impossible at `G <= 2^32`),
+and exact certification of profiles `0x05` (`196 B`, `4,463` ops), `0x06` (`243 B`, `1,592` ops),
+`0x07` (`258 B`, `1,804` ops), and `259 B` (`1,493` ops). -/
+theorem master_stars_and_bars_and_fast_verify
+    (ws : List Nat) (S : Nat) (hne : ws ≠ []) (hpos : ∀ w ∈ ws, 0 < w) (hle : S ≤ maxSum ws) :
+    countValidSum ws S ≤ choose (maxSum ws - S + ws.length - 1) (ws.length - 1) ∧
+    choose (4425 + 11) 11 * 2 ^ 20 < 2 ^ 128 ∧
+    2 ^ 128 ≤ choose (4426 + 11) 11 * 2 ^ 20 ∧
+    choose (3438 + 11) 11 * 2 ^ 24 < 2 ^ 128 ∧
+    2 ^ 128 ≤ choose (3439 + 11) 11 * 2 ^ 24 ∧
+    choose (2060 + 11) 11 * 2 ^ 32 < 2 ^ 128 ∧
+    rec_128_opt_196B_g20.certValid = true ∧ rec_128_opt_196B_g20.verifOps = 4463 ∧
+    rec_128_fast_243B_g16.certValid = true ∧ rec_128_fast_243B_g16.verifOps = 1592 ∧
+    rec_128_fast_258B_g10.certValid = true ∧ rec_128_fast_258B_g10.verifOps = 1804 ∧
+    rec_128_fast_259B_g12.certValid = true ∧ rec_128_fast_259B_g12.verifOps = 1493 :=
+  ⟨stars_and_bars_cardinality_bound ws S hne hpos hle,
+   impossibility_128bit_l12_g20.1,
+   impossibility_128bit_l12_g20.2.1,
+   impossibility_128bit_l12_g24.1,
+   impossibility_128bit_l12_g24.2.1,
+   impossibility_128bit_l12_avilalabs_2060_g32.1,
+   cert_wots_128_opt_196B_g20.1, cert_wots_128_opt_196B_g20.2.2.2.2.2.1,
+   cert_wots_128_fast_243B_g16.1, cert_wots_128_fast_243B_g16.2.2.2.2.2.1,
+   cert_wots_128_fast_258B_g10.1, cert_wots_128_fast_258B_g10.2.2.2.2.1,
+   cert_wots_128_fast_259B_g12.1, cert_wots_128_fast_259B_g12.2.2.2.2.1⟩
 
 end BtcPQSigs.Main

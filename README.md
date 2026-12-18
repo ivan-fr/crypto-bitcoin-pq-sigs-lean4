@@ -3,19 +3,33 @@
 [![Author](https://img.shields.io/badge/Author-Ivan%20Be%C5%A1evi%C4%87-blue.svg)](https://orcid.org/0009-0004-4124-1465)
 [![Affiliation](https://img.shields.io/badge/Affiliation-Independent%20Researcher-informational.svg)]()
 [![Lean 4](https://img.shields.io/badge/Lean-4.37.0%20(Zero%20Mathlib)-blueviolet.svg)](./lean-toolchain)
-[![Audited Theorems](https://img.shields.io/badge/Audited%20Theorems-196%20Pure--Kernel-brightgreen.svg)](./BtcPQSigs/Audit.lean)
-[![Version](https://img.shields.io/badge/Version-v1.4.0-orange.svg)](./CITATION.cff)
+[![Audited Theorems](https://img.shields.io/badge/Audited%20Theorems-214%20Pure--Kernel-brightgreen.svg)](./BtcPQSigs/Audit.lean)
+[![Version](https://img.shields.io/badge/Version-v1.5.0-orange.svg)](./CITATION.cff)
+[![Bitcoin Core Branch](https://img.shields.io/badge/Bitcoin%20Core-v30.5%20p2mr--wotsc-blue.svg)](https://github.com/ivan-fr/bitcoin-p2mr-wotsc)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 
 **Author:** Ivan Bešević (Independent Researcher, ORCID [`0009-0004-4124-1465`](https://orcid.org/0009-0004-4124-1465), `b.ivan.fr@gmail.com`)  
 **Manuscript:** [`paper/Bitcoin_PQ_Sigs_Lean4.pdf`](./paper/Bitcoin_PQ_Sigs_Lean4.pdf) ([LaTeX source](./paper/Bitcoin_PQ_Sigs_Lean4.tex))  
-**Draft BIP:** [`bip/bip-p2mr-wotsc.md`](./bip/bip-p2mr-wotsc.md) (`OP_CHECKSIG_WOTSC`, `0xbc` over BIP-360 P2MR)
+**Draft BIP:** [`bip/bip-p2mr-wotsc.md`](./bip/bip-p2mr-wotsc.md) (`OP_CHECKSIG_WOTSC`, `0xbc` over BIP-360 P2MR)  
+**Live Experimental Bitcoin Core `v30.5` Branch:** [`https://github.com/ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc) (branch `p2mr-wotsc`, commit `d902a18`, CI run `50353801999` GREEN)
 
 ---
 
-## Overview & Key Verified Results (`v1.4.0`)
+## Overview & Key Verified Results (`v1.5.0`)
 
-This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 formalization** (zero Mathlib, zero `sorry`, zero `axiom`, zero `native_decide`, **196 audited theorems**), including a **non-circular Quantum EUF-CMA (QROM) structural security reduction and bit-exact component-by-component security accounting across all 42 certified profiles**, a **Draft Bitcoin Improvement Proposal** ([`bip/bip-p2mr-wotsc.md`](./bip/bip-p2mr-wotsc.md)), a **zero-dependency, `#![forbid(unsafe_code)]` Rust reference implementation & verifier** (`rust_verifier/`), **end-to-end Bitcoin Core BIP-360 P2MR transaction & witness test vectors** (`data/bitcoin_core_p2mr_vectors.json`), a **standalone zero-float 512-bit C99 zero-pruning Pareto frontier reproducer** (`c99/reproduce_pareto.c`, reproducing all **1,439** certified hybrid-dominance Pareto points in `~1.4 s` in CI plus `--no-prune-check` bit-for-bit brute-force equivalence), structured zero-float JSON certificates with SHA-256 manifests (`7/7`), **five independent verification toolchains** (Lean 4.37.0, strict C99, pure-stdlib Julia, AST-verified zero-float Python 3, and zero-dependency Rust) with **32/32 adversarial negative tamper rejections**, and the companion AMS LaTeX manuscript for post-quantum hash-based signatures targeting draft Bitcoin **BIP-360 Pay-to-Merkle-Root (`P2MR`, `bc1z`)**.
+This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 formalization** (zero Mathlib, zero `sorry`, zero `axiom`, zero `native_decide`, **214 audited theorems** across 9 modules), including a **universal Stars-and-Bars information-theoretic verification-cost lower bound** (`BtcPQSigs/StarsAndBarsBound.lean`), exact certification of **four new fast-verify / information-theoretically near-optimal profiles** (`0x05` `196 B` at `4,463` ops, `0x06` `243 B` at `1,592` ops, `0x07` `258 B` at `1,804` ops / `G <= 2^10`, and `259 B` at `1,493` ops / `G <= 2^12`), a **non-circular Quantum EUF-CMA (QROM) structural security reduction and bit-exact component-by-component security accounting across all 42 certified profiles**, a **Draft Bitcoin Improvement Proposal** ([`bip/bip-p2mr-wotsc.md`](./bip/bip-p2mr-wotsc.md)), a **live experimental Bitcoin Core `v30.5` implementation & `bitcoind -regtest` benchmark suite** ([`ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc), commit `d902a18`), a **zero-dependency, `#![forbid(unsafe_code)]` Rust reference implementation & verifier** (`rust_verifier/`), **end-to-end Bitcoin Core BIP-360 P2MR transaction & witness test vectors** (`data/bitcoin_core_p2mr_vectors.json`), a **standalone zero-float 512-bit C99 zero-pruning Pareto frontier reproducer** (`c99/reproduce_pareto.c`, reproducing all **1,439** certified hybrid-dominance Pareto points in `~1.4 s` in CI plus `--no-prune-check` bit-for-bit brute-force equivalence), structured zero-float JSON certificates with SHA-256 manifests (`7/7`), **five independent verification toolchains** (Lean 4.37.0, strict C99, pure-stdlib Julia, AST-verified zero-float Python 3, and zero-dependency Rust) with **32/32 adversarial negative tamper rejections**, and the companion AMS LaTeX manuscript for post-quantum hash-based signatures targeting draft Bitcoin **BIP-360 Pay-to-Merkle-Root (`P2MR`, `bc1z`)**.
+
+0. **Universal Stars-and-Bars Information-Theoretic Lower Bound, Fast-Verify Breakthroughs & Live `bitcoind v30.5` Benchmarks (`v1.5.0`):**
+   - **Universal Pure-Kernel Lower Bound (`BtcPQSigs/StarsAndBarsBound.lean`):** Proves structurally via coefficient domination `(1 + x + ... + x^{w_i-1}) <= (1 - x)^{-1}` that for ANY mixed-radix vector `w` of length `l` and fixed verification chain-hash budget `V = sum(w_i - 1) - S`, `N(w, S) <= C(V + l - 1, l - 1)`. Exact 128-bit `196 B` (`l = 12`) impossibility corollaries:
+     - At `G <= 2^20`: `C(4425 + 11, 11) * 2^20 < 2^128 <= C(4426 + 11, 11) * 2^20` (universal minimum **`V_min = 4,426`**).
+     - At `G <= 2^24`: `C(3438 + 11, 11) * 2^24 < 2^128 <= C(3439 + 11, 11) * 2^24` (universal minimum **`V_min = 3,439`**).
+     - At AvilaLabs's verification budget `V = 2,060` (`l = 12`): `C(2060 + 11, 11) * 2^32 < 2^128` (proving **no** 12-chain 128-bit fixed-sum `WOTS+C` scheme can reach `V <= 2,060` with `G <= 2^32`).
+   - **New Breakthrough Profiles (Lean-certified + Rust/C99/Julia/Python + live C++ `bitcoind v30.5` `CSHA256` benchmarks):**
+     - **`0x05` (`wots_128_opt_g20_196B`)**: `1626^6 * 1625^6`, `b_z = 0`, `S = 15,033`, `max_sum = 19,494`, `ctr = 4 B`, **`196 B`**, **`4,461` chain hashes (`4,463` SHA-256)** (`-13.2%` vs `1024^12`'s `5,143`, within **`0.79%`** of `V_min = 4,426`, measured **`136.71 µs`** ARM64 / **`319.90 µs`** x86\_64 — `-11%` real CPU time vs `0x01`'s `153.53 µs` / `356.05 µs`!).
+     - **`259 B` fast (`wots_128_fast_259B_g12`)**: `256^16`, `b_z = 0`, `S = 2,589`, `ctr = 3 B`, **`259 B`** (`850 WU / 213 vB`), **`1,491` chain hashes (`1,493` SHA-256)** at `G <= 2^12`, measured **`46.05 µs`** (`21,717/s`) ARM64 / **`103.27 µs`** (`9,683/s`) x86\_64.
+     - **`0x06` (`wots_128_fast_g16_243B`)**: `371^8 * 370^7`, `b_z = 0`, `S = 3,953`, `max_sum = 5,543`, `ctr = 3 B`, **`243 B`** (`832 WU / 208 vB`), **`1,590` chain hashes (`1,592` SHA-256)**, measured **`48.26 µs`** (`20,719/s`) ARM64 / **`119.53 µs`** (`8,366/s`) x86\_64 — strictly dominates AvilaLabs `266 B / ~2,060` on **both** size (`-8.6%`) and verify (`-22.7%`)!
+     - **`0x07` (`wots_128_fast_g10_258B`)**: `256^16`, `b_z = 0`, `S = 2,278`, `ctr = 2 B`, **`258 B`** (`849 WU / 213 vB`), **`1,802` chain hashes (`1,804` SHA-256)** at **`G <= 2^10 = 1,024`**, measured **`55.58 µs`** (`17,992/s`) ARM64 / **`135.18 µs`** (`7,397/s`) x86\_64 — strictly dominates AvilaLabs on **both** size (`-3.0%`) and verify (`-12.4%`) at almost identical grinding (`1,024` vs `748`)!
+   - **Live Experimental Bitcoin Core `v30.5` Branch ([`ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc), branch `p2mr-wotsc`, commit `d902a18`, CI run `50353801999` GREEN):** `wotsc_tests` (4/4), **70/70** Bitcoin Core consensus regression suites (0 regressions), and `feature_p2mr_wotsc.py` on live `bitcoind -regtest` (7 valid P2MR spends mined into blocks, 6 tamper classes rejected, exact `getrawtransaction` weight/vsize: `196 B m=0`: `785 WU / 197 vB`; `259 B fast m=0`: `850 WU / 213 vB`; `325 B XMSS m=1`: `948 WU / 237 vB`).
 
 1. **Official BIP-341 / BIP-350 / BIP-360 Conformance, Draft BIP & End-to-End Bitcoin Core P2MR Vectors (`OP_CHECKSIG_WOTSC`, `0xbc`):**
    - Implements and proves full 1/3/5/9-byte canonical Bitcoin `CompactSize` (including pure-kernel rejection of non-minimal encodings `compactSize_nonminimal_rejected`), official BIP-341/BIP-360 `TapLeaf` & `TapBranch` tagged hashing (`tapBranchHash_comm`), BIP-341 script-path `TapSighash`, P2MR `scriptPubKey` (`0x52 0x20 <32B root>`), and BIP-350 Bech32m (`bc1z`, witness version 2) across Lean 4, C99, Julia, Python, and zero-dependency Rust.
@@ -64,13 +78,14 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
 ├── BtcPQSigs/
 │   ├── Sha256.lean                   # FIPS 180-4 SHA-256 + CompactSize + BIP-341/360 TapLeaf/TapBranch + BIP-350 bc1z
 │   ├── WotsCAntichain.lean           # Universal mixed-radix antichain & asymmetric-sum conservation
-│   ├── WotsCExactDP.lean             # Universal DP spec + 13 flagship & 8 hybrid-dominance proofs (exact XOF domain)
+│   ├── WotsCExactDP.lean             # Universal DP spec + 17 flagship (incl. 0x05/0x06/0x07/259B) & 8 hybrid-dominance proofs
+│   ├── StarsAndBarsBound.lean        # Universal stars-and-bars bound N(w,S) <= C(V+l-1,l-1) & 128-bit 196B impossibility proofs
 │   ├── ForsCRationalBound.lean       # Universal dyadic/tail soundness + 4 FIPS 205 & 22 SLH-DSA-C proofs
-│   ├── Bip360Economics.lean          # Exact BIP-141/BIP-360 idealized 4 MWU weight, SHRINCS BIP-363 (548B/48B), P2QOP & 6 Inversion proofs
+│   ├── Bip360Economics.lean          # Exact BIP-141/BIP-360 weight, SHRINCS (548B/48B), P2QOP, fast-verify & 6 Inversion proofs
 │   ├── P2MRVerifier.lean             # Universal exact-XOF bijection, P2MR completeness, Bitcoin Core vectors & 5 tamper proofs
 │   ├── QuantumEUFCMA.lean            # Universal structural EUF-CMA reductions, QROM/ROM bounds & 42-profile centibit accounting
-│   ├── Main.lean                     # 6 master synthesis theorems
-│   └── Audit.lean                    # #print axioms audit across all 196 core, reduction, accounting & master theorems
+│   ├── Main.lean                     # 7 master synthesis theorems
+│   └── Audit.lean                    # #print axioms audit across all 214 core, stars-and-bars, reduction, accounting & master theorems
 ├── bip/
 │   └── bip-p2mr-wotsc.md             # Draft BIP: OP_CHECKSIG_WOTSC (0xbc) over BIP-360 P2MR (196B/211B/243B/325B)
 ├── rust_verifier/                    # Chain 5: Zero-dependency, #![forbid(unsafe_code)] Rust reference verifier & CLI
@@ -95,14 +110,14 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
 │   ├── verify_btc_pq_json.py         # Chain 4: Strictly zero-float AST-checked sync, Bitcoin Core vectors, 42 QROM, 1,439-Pareto & --check-paper
 │   └── test_python_negative.py       # Chain 4: 12-case adversarial negative tamper suite
 ├── paper/
-│   ├── Bitcoin_PQ_Sigs_Lean4.tex     # Publication-grade AMS LaTeX manuscript (v1.4.0)
+│   ├── Bitcoin_PQ_Sigs_Lean4.tex     # Publication-grade AMS LaTeX manuscript (v1.5.0)
 │   ├── Bitcoin_PQ_Sigs_Lean4.pdf     # Compiled PDF (0 warnings, 0 overfull hboxes)
 │   ├── fig_wotsc_hybrid_pareto.pdf   # Figure 1 (Exact-XOF WOTS+C Pareto frontier & 1,439 zero-pruning counts)
 │   ├── fig_slhdsa_c_stateless_pareto.pdf # Figure 2 (Stateless BTC-SLH-DSA-C vs. FIPS 205, PORS+FP & SHRINCS q=2^40)
 │   ├── fig_bip360_block_throughput.pdf   # Figure 3 (Idealized 4 MWU BIP-360 Witness-Economics Inversion incl. SHRINCS 548B & P2QOP)
 │   └── fig_euf_cma_security_accounting.pdf # Figure 4 (Certified QROM Tight vs. Conservative Chain-Hybrid Accounting)
 ├── lean-toolchain                    # leanprover/lean4:v4.37.0
-├── lakefile.toml                     # Zero external dependencies (zero Mathlib, v1.4.0)
+├── lakefile.toml                     # Zero external dependencies (zero Mathlib, v1.5.0)
 └── .github/workflows/ci.yml          # 6-job automated CI verification pipeline
 ```
 
@@ -113,7 +128,7 @@ This repository contains the complete, self-contained **pure-kernel Lean 4.37.0 
 Run all five independent verification chains from the repository root:
 
 ```bash
-# Chain 1: Pure-Kernel Lean 4.37.0 Build & 196-Theorem Axiom Audit
+# Chain 1: Pure-Kernel Lean 4.37.0 Build & 214-Theorem Axiom Audit
 lake build
 lake env lean BtcPQSigs/Audit.lean
 
@@ -147,7 +162,7 @@ If you use this formalization, parameter certificates, or BIP-360 economics anal
   author       = {Be{\v{s}}evi{\'c}, Ivan},
   title        = {Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based Post-Quantum Signatures for Bitcoin BIP-360},
   year         = {2026},
-  howpublished = {Preprint and Lean 4.37.0 formalization, v1.4.0},
+  howpublished = {Preprint and Lean 4.37.0 formalization, v1.5.0},
   note         = {Independent Researcher, ORCID: 0009-0004-4124-1465}
 }
 ```

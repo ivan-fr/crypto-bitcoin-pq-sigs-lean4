@@ -731,6 +731,37 @@ static int check_exact_cb(uint64_t base, uint32_t exp, uint64_t e, uint64_t cb) 
     return (bn_cmp_pow2(&p, e - cb) <= 0) && (bn_cmp_pow2(&p, e - cb - 1U) > 0);
 }
 
+static int bn_mul_u64(bignat_t *x, uint64_t rhs) {
+    uint64_t carry = 0U;
+    for (size_t i = 0; i < BN_LIMBS; ++i) {
+        uint64_t prod = (uint64_t)x->d[i] * rhs + carry;
+        x->d[i] = (uint32_t)(prod & 0xFFFFFFFFU);
+        carry = prod >> 32;
+    }
+    return carry == 0U;
+}
+
+static uint64_t bn_div_u64(bignat_t *x, uint64_t d) {
+    uint64_t rem = 0U;
+    for (size_t i = BN_LIMBS; i-- > 0;) {
+        uint64_t cur = (rem << 32) | (uint64_t)x->d[i];
+        x->d[i] = (uint32_t)(cur / d);
+        rem = cur % d;
+    }
+    return rem;
+}
+
+static int bn_choose(bignat_t *out, uint64_t n, uint64_t k) {
+    bn_set_u64(out, 1U);
+    if (k > n) { bn_zero(out); return 1; }
+    if (k > n - k) k = n - k;
+    for (uint64_t i = 0; i < k; ++i) {
+        if (!bn_mul_u64(out, n - i)) return 0;
+        if (bn_div_u64(out, i + 1U) != 0U) return 0;
+    }
+    return 1;
+}
+
 static int parse_u64_field(const char *start, const char *end, const char *key, uint64_t *out) {
     const char *v = find_key_in_span(start, end, key);
     if (!v) return 0;
@@ -1159,8 +1190,8 @@ int main(void) {
         cur = oe + 1;
     }
     free(econ_json);
-    if (econ_count != 21) {
-        fprintf(stderr, "FAIL: expected 21 BIP-360 economics rows, got %d\n", econ_count);
+    if (econ_count != 24) {
+        fprintf(stderr, "FAIL: expected 24 BIP-360 economics rows, got %d\n", econ_count);
         return 1;
     }
     /* Tamper 8: Mutated BIP-360 witness weight (+1 WU) MUST fail exact check */
@@ -1169,7 +1200,7 @@ int main(void) {
         fprintf(stderr, "FAIL Tamper 8\n");
         return 1;
     }
-    printf("[PASS] Chain 2C: All 21/21 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. current SHRINCS 548B & AvilaLabs P2QOP 266B).\n");
+    printf("[PASS] Chain 2C: All 24/24 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. current SHRINCS 548B, AvilaLabs P2QOP 266B & 243B/258B/259B fast-verify).\n");
 
     /* Part D: Exact 3,328-Bit Quantum EUF-CMA & Classical ROM Security Accounting (42 Profiles) + Tamper 11 */
     char *acct_json = read_entire_file("data/quantum_euf_cma_accounting.json");
@@ -1394,6 +1425,32 @@ int main(void) {
         return 1;
     }
     printf("[PASS] Chain 2E: All 5/5 end-to-end Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC vectors verified (196B/211B/243B/325B + tamper).\n");
-    printf("[PASS] Chain 2F: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
+
+    /* Part F: Exact 3,328-Bit Stars-and-Bars Lower Bounds & New Fast-Verify Profiles (0x05/0x06/0x07/259B) */
+    {
+        bignat_t c1, c2, c3, c4, c5;
+        if (!bn_choose(&c1, 4425U + 11U, 11U) || bn_cmp_pow2(&c1, 108U) >= 0 ||
+            !bn_choose(&c2, 4426U + 11U, 11U) || bn_cmp_pow2(&c2, 108U) < 0 ||
+            !bn_choose(&c3, 3438U + 11U, 11U) || bn_cmp_pow2(&c3, 104U) >= 0 ||
+            !bn_choose(&c4, 3439U + 11U, 11U) || bn_cmp_pow2(&c4, 104U) < 0 ||
+            !bn_choose(&c5, 2060U + 11U, 11U) || bn_cmp_pow2(&c5, 96U) >= 0) {
+            fprintf(stderr, "FAIL: Stars-and-Bars information-theoretic lower bound check failed!\n");
+            return 1;
+        }
+        static const uint16_t r05[12] = {1626,1626,1626,1626,1626,1626,1625,1625,1625,1625,1625,1625};
+        static const uint16_t r06[15] = {371,371,371,371,371,371,371,371,370,370,370,370,370,370,370};
+        static const uint16_t r07[16] = {256,256,256,256,256,256,256,256,256,256,256,256,256,256,256,256};
+        if (compute_xof_bits(r05, 12) != 129U || compute_xof_bits(r06, 15) != 129U || compute_xof_bits(r07, 16) != 128U) {
+            fprintf(stderr, "FAIL: xof_bits mismatch on v1.5.0 profiles 0x05/0x06/0x07!\n");
+            return 1;
+        }
+        if (p2mr_weight_wu(259U, 32U, 0U) != 850U || p2mr_weight_wu(243U, 32U, 0U) != 832U ||
+            p2mr_weight_wu(258U, 32U, 0U) != 849U) {
+            fprintf(stderr, "FAIL: P2MR weight mismatch on v1.5.0 fast-verify profiles!\n");
+            return 1;
+        }
+    }
+    printf("[PASS] Chain 2F: Verified all 3 Stars-and-Bars impossibility thresholds (V_min=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B.\n");
+    printf("[PASS] Chain 2G: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
     return 0;
 }

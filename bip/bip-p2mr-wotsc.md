@@ -11,7 +11,7 @@
 
 ## Abstract
 
-This document specifies `OP_CHECKSIG_WOTSC` (`0xbc`, redefining Tapscript `OP_SUCCESS188`), a post-quantum hash-based signature verification opcode operating inside Bitcoin BIP-360 Pay-to-Merkle-Root (`P2MR`, witness version 2, `bc1z`) script-path spends. Relying exclusively on FIPS 180-4 `SHA-256`, it defines four fixed-length, machine-certified signature profiles—all strictly below Tapscript's existing 520-byte `MAX_SCRIPT_ELEMENT_SIZE` limit: three single-use mixed-radix `WOTS+C` profiles (`196 B`, `211 B`, and `243 B` strict antichain) and one stateful 256-leaf `XMSS-WOTS+C` profile (`325 B`), each authenticated by a 32-byte public-key commitment (`16 B pk_seed || 16 B pk_root`). All mathematical invariants, exact counter-mode XOF bijection, and QROM/ROM security bounds are formally certified in pure-kernel Lean 4.37.0 and cross-verified across zero-dependency Rust (`rust_verifier/`), strict C99 (`c99/`), Julia (`julia/`), and zero-float Python (`python/`).
+This document specifies `OP_CHECKSIG_WOTSC` (`0xbc`, redefining Tapscript `OP_SUCCESS188`), a post-quantum hash-based signature verification opcode operating inside Bitcoin BIP-360 Pay-to-Merkle-Root (`P2MR`, witness version 2, `bc1z`) script-path spends. Relying exclusively on FIPS 180-4 `SHA-256`, it defines five length-dispatched consensus signature profiles—all strictly below Tapscript's existing 520-byte `MAX_SCRIPT_ELEMENT_SIZE` limit: four single-use `WOTS+C` profiles (`196 B`, `211 B`, `243 B` strict antichain, and `259 B` fast-verify at `1,493` SHA-256 calls / `46.05 µs` on ARM64) and one stateful 256-leaf `XMSS-WOTS+C` profile (`325 B`), plus three explicitly profiled stars-and-bars near-optimal / fast-verify extensions (`0x05` `196 B` at `4,463` ops, `0x06` `243 B` at `1,592` ops, and `0x07` `258 B` at `1,804` ops / `G <= 2^10`), each authenticated by a 32-byte public-key commitment (`16 B pk_seed || 16 B pk_root`). All mathematical invariants, universal stars-and-bars information-theoretic lower bounds, exact counter-mode XOF bijection, and QROM/ROM security bounds are formally certified in pure-kernel Lean 4.37.0 (**214 audited theorems**), cross-verified across zero-dependency Rust (`rust_verifier/`), strict C99 (`c99/`), Julia (`julia/`), and zero-float Python (`python/`), and implemented in a live experimental Bitcoin Core `v30.5` branch ([`ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc), branch `p2mr-wotsc`, commit `d902a18`, CI run `50353801999`).
 
 ## Motivation
 
@@ -43,22 +43,35 @@ This proposal builds directly on BIP-341, BIP-342, BIP-350, and draft BIP-360 (`
   1. If `sig` is empty (`0 B`), push `0x00` (empty byte vector, standard Tapscript failed-checksig behavior) and continue.
   2. Fail script execution if `len(pubkey) != 32`. Split `pk_seed = pubkey[0..16]`, `pk_root = pubkey[16..32]`.
   3. Determine `(profile, hash_type, raw_sig)`:
-     - If `len(sig) ∈ {196, 211, 243, 325}`: `hash_type = 0x00` (`SIGHASH_DEFAULT`), `raw_sig = sig`.
-     - Else if `len(sig) ∈ {197, 212, 244, 326}`: `hash_type = sig[len(sig)-1]`, fail if `hash_type == 0x00` or undefined per BIP-341; `raw_sig = sig[0..len(sig)-1]`.
+     - If `len(sig) ∈ {196, 211, 243, 259, 325}`: `hash_type = 0x00` (`SIGHASH_DEFAULT`), `raw_sig = sig`.
+     - Else if `len(sig) ∈ {197, 212, 244, 260, 326}`: `hash_type = sig[len(sig)-1]`, fail if `hash_type == 0x00` or undefined per BIP-341; `raw_sig = sig[0..len(sig)-1]`.
      - Else: fail script execution.
   4. Compute the 32-byte BIP-341/BIP-342 script-path `TapSighash` `m` (`epoch = 0x00`, `ext_flag = 1`, `tapleaf_hash`, `key_version = 0x00`, `codesep_pos`).
   5. Run the profile verification algorithm below on `(pk_seed, pk_root, m, raw_sig)`. If verification succeeds, push `0x01`; otherwise fail script execution immediately.
 
 ### 3. Certified Profiles and Exact Wire Serialization
 
-All four signature lengths are pairwise distinct, enabling unambiguous dispatch without an extra profile tag byte:
+All five primary consensus signature lengths (`196`, `211`, `243`, `259`, `325` B) are pairwise distinct, enabling unambiguous length-based dispatch in `OP_CHECKSIG_WOTSC` without an extra profile tag byte:
 
-| Profile ID | Mode | Radices `w` | `B` | `b_z` | Fixed Sum `S` | `c` (B) | Wire Sig (B) | Exact Verify `SHA-256` Calls | Tight / Cons. QROM Bits |
+| Profile ID | Mode | Radices `w` | `B` | `b_z` | Fixed Sum `S` | `c` (B) | Wire Sig (B) | Exact Verify `SHA-256` Calls | Real `bitcoind` C++ Verify (ARM64 / x86\_64) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `wotsc_128_196B_g20` | 1-time UTXO | `1024×12` | 120 | 8 | `7,135` | 4 | **196** | `5,143` | `61.33 / 57.49` |
-| `wotsc_128_211B_g12` | 1-time Hybrid | `1024×11 + 512×2` | 128 | 0 | `7,136` | 3 | **211** | `5,141` | `61.33 / 57.49` |
-| `wotsc_128_strict_243B_g12` | 1-time Strict Antichain | `1024×5 + 512×10` | 140 | 0 | `6,084` | 3 | **243** | `4,143` | `61.49 / 57.49` |
-| `xmss_wotsc_128_q256_325B` | Stateful XMSS (`q = 256`, `h = 8`) | `1024×12` + 8-level tree | 120 | 8 | `7,135` | 4 | **325** | `5,151` | `61.20 / 57.49` |
+| `wotsc_128_196B_g20` (`0x01`) | 1-time UTXO (`G <= 2^20`) | `1024×12` | 120 | 8 | `7,135` | 4 | **196** | `5,143` | `153.53 µs` / `356.05 µs` |
+| `wotsc_128_211B_g12` (`0x02`) | 1-time Hybrid (`G <= 2^12`) | `1024×11 + 512×2` | 128 | 0 | `7,136` | 3 | **211** | `5,141` | `152.9 µs` / — |
+| `wotsc_128_strict_243B_g12` (`0x03`) | 1-time Strict Antichain (`G <= 2^12`) | `1024×5 + 512×10` | 140 | 0 | `6,084` | 3 | **243** | `4,143` | `123.2 µs` / — |
+| `wotsc_128_fast_259B_g12` | 1-time Fast-Verify (`G <= 2^12`) | `256×16` | 128 | 0 | `2,589` | 3 | **259** | **1,493** | **46.05 µs** (`21,717/s`) / **103.27 µs** (`9,683/s`) |
+| `xmss_wotsc_128_q256_325B` (`0x04`) | Stateful XMSS (`q = 256`, `h = 8`) | `1024×12` + 8-level tree | 120 | 8 | `7,135` | 4 | **325** | `5,151` | `152.6 µs` / — |
+
+#### Additional Stars-and-Bars Near-Optimal & Fast-Verify Profiles (`0x05`, `0x06`, `0x07`)
+
+Also certified in Lean 4 (`WotsCExactDP.lean`, `StarsAndBarsBound.lean`), implemented in `rust_verifier/src/lib.rs`, and benchmarked in `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` (`VerifyProfile`):
+
+| Profile ID | Mode | Radices `w` | `B` / `b_z` | Fixed Sum `S` (`max_sum`) | `c` (B) | Wire Sig (B) | Exact Verify `SHA-256` Calls | Real `bitcoind` C++ Verify (ARM64 / x86\_64) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `wotsc_128_opt_196B_g20` (`0x05`) | Near-Opt `196 B` (`W/N <= 2^20`, XOF `<= 2^21`) | `1626×6 + 1625×6` | `129 / 0` | `15,033` (`19,494`) | 4 | **196** | **4,463** (`4,461` chain) | **136.71 µs** / **319.90 µs** (`-11%` vs `0x01`!) |
+| `wotsc_128_fast_243B_g16` (`0x06`) | Fast Hybrid `243 B` (`W/N <= 2^16`, XOF `<= 2^17`) | `371×8 + 370×7` | `129 / 0` | `3,953` (`5,543`) | 3 | **243** | **1,592** (`1,590` chain) | **48.26 µs** (`20,719/s`) / **119.53 µs** (`8,366/s`) |
+| `wotsc_128_fast_258B_g10` (`0x07`) | Low-Grind Fast `258 B` (`G <= 2^10 = 1,024`) | `256×16` | `128 / 0` | `2,278` (`4,080`) | 2 | **258** | **1,804** (`1,802` chain) | **55.58 µs** (`17,992/s`) / **135.18 µs** (`7,397/s`) |
+
+By our Lean-proved universal **Stars-and-Bars Information-Theoretic Lower Bound** (`StarsAndBarsBound.lean`), ANY 12-chain (`196 B`) 128-bit fixed-sum `WOTS+C` scheme requires at least `V_min = 4,426` chain hashes at `G <= 2^20` and `V_min = 3,439` at `G <= 2^24` (and `V <= 2,060` is mathematically impossible for any `G <= 2^32`). Profile `0x05` (`4,461` chain hashes) lands within **`0.79%`** of the universal `4,426` limit, while `0x06`, `0x07`, and `259 B` strictly dominate AvilaLabs `P2QOP` (`266 B` / `~2,060` ops) on **both** size and verification cost simultaneously.
 
 #### 3.1 `WOTS+C` Wire Layout (`196 B`, `211 B`, `243 B`)
 
@@ -101,9 +114,18 @@ For a standard 1-input (`P2MR`), 2-output (`P2MR`) transaction (`non_witness = 1
 | `wotsc_128_196B_g20` | 196 | 237 | `785 WU` / **197 vB** | 269 | `817 WU` / **205 vB** | `5,143` | `21.70` |
 | `wotsc_128_211B_g12` | 211 | 252 | `800 WU` / **200 vB** | 284 | `832 WU` / **208 vB** | `5,141` | `20.40` |
 | `wotsc_128_strict_243B_g12` | 243 | 284 | `832 WU` / **208 vB** | 316 | `864 WU` / **216 vB** | `4,143` | `14.59` |
+| `wotsc_128_fast_243B_g16` (`0x06`) | 243 | 284 | `832 WU` / **208 vB** | 316 | `864 WU` / **216 vB** | **1,592** | **5.61** |
+| `wotsc_128_fast_258B_g10` (`0x07`) | 258 | 301 | `849 WU` / **213 vB** | 333 | `881 WU` / **221 vB** | **1,804** | **5.99** |
+| `wotsc_128_fast_259B_g12` | 259 | 302 | `850 WU` / **213 vB** | 334 | `882 WU` / **221 vB** | **1,493** | **4.94** |
 | `xmss_wotsc_128_q256_325B` | 325 | 368 | `916 WU` / **229 vB** | 400 | `948 WU` / **237 vB** | `5,151` | `14.00` |
 
-**Validation-weight (sigop) accounting:** Under BIP-342, each Tapscript signature check consumes `50` from the transaction's `validation_weight = 50 + witness_size` budget. Because every valid `OP_CHECKSIG_WOTSC` signature executes a **strictly constant, message-independent** number of `SHA-256` compressions (`4,143`–`5,151` compressions, ~10–15 µs on hardware SHA-NI; malformed digests fail after a single `SHA-256` call), `OP_CHECKSIG_WOTSC` consumes `50` validation-weight units (or a conservative `150` units if consensus prefers capping worst-case block hashing at `< 1.1 × 10^8` single-block `SHA-256` compressions per 4 MWU block, `< 0.3 s` single-threaded on SHA-NI).
+**Experimental Bitcoin Core `v30.5` Implementation & Live `bitcoind -regtest` Verification:**
+A live C++20 implementation of BIP-360 `P2MR` (`OP_2`) + `OP_CHECKSIG_WOTSC` (`0xbc`) is published at [`https://github.com/ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc) (branch `p2mr-wotsc`, commit `d902a18`, CI run `50353801999` GREEN):
+- `test_bitcoin --run_test=wotsc_tests`: **4/4** unit/vector/benchmark test suites pass; **70/70** existing Bitcoin Core consensus regression suites pass with 0 regressions.
+- `test/functional/feature_p2mr_wotsc.py` on live `bitcoind -regtest`: mines **7** valid P2MR spends into blocks, rejects **6** tamper classes (mutated signature, control block, leaf script, parity bit, key-path spend, invalid sighash), and confirms exact `getrawtransaction` weight/vsize (`196 B m=0`: `785 WU / 197 vB`; `259 B fast m=0`: `850 WU / 213 vB`; `325 B XMSS m=1`: `948 WU / 237 vB`).
+- Measured C++ `CSHA256` wall-clock verification latency (`test_bitcoin`): **`46.05 µs`** (`21,717/s` ARM64) / **`103.27 µs`** (`9,683/s` x86\_64) for `259 B` fast; **`48.26 µs`** / **`119.53 µs`** for `0x06` (`243 B`); **`55.58 µs`** / **`135.18 µs`** for `0x07` (`258 B`); **`136.71 µs`** / **`319.90 µs`** for `0x05` (`196 B` opt, `-11%` real CPU time vs `0x01`'s `153.53 µs` / `356.05 µs`).
+
+**Validation-weight (sigop) accounting:** Under BIP-342, each Tapscript signature check consumes `50` from the transaction's `validation_weight = 50 + witness_size` budget (enforced in consensus in `bitcoin-p2mr-wotsc`). Because every valid `OP_CHECKSIG_WOTSC` signature executes a **strictly constant, message-independent** number of `SHA-256` compressions (`1,493`–`5,151` compressions, `46`–`154 µs` on ARM64 SHA-NI and `103`–`356 µs` on x86\_64; malformed digests fail after a single `SHA-256` call), even a full 4 MWU block of fast-verify `259 B` spends validates in `< 0.22 s` single-threaded on ARM64!
 
 ### 5. Deterministic End-to-End Test Vectors
 
@@ -133,6 +155,10 @@ Raw signature byte size alone does **not** determine protocol suitability; schem
 | **Ours: `WOTS+C` (`196 B`)** | `SHA-256` only | 32 | **196** | **197** (`5,095`) | 1-time UTXO; `G <= 2^20` grinding, `5,143` verify ops; requires strict 1-time state discipline (no RBF re-sign without XMSS/anchor) |
 | **Ours: `WOTS+C` (`211 B`)** | `SHA-256` only | 32 | **211** | **200** (`5,000`) | 1-time hybrid (`b_z = 0`, `G <= 2^12` light grinding, `5,141` verify ops) |
 | **Ours: `WOTS+C` Strict (`243 B`)** | `SHA-256` only | 32 | **243** | **208** (`4,807`) | 1-time strict antichain (`\|A_S\| >= 2^128`, `B = 140`, `G <= 2^12`, `4,143` verify ops) |
+| **Ours: `WOTS+C` (`196 B`, `0x05` opt)** | `SHA-256` only | 32 | **196** | **197** (`5,095`) | 1-time UTXO; `1626^6·1625^6`, **`4,463` verify ops** (`136.71 µs` ARM64, within `0.79%` of universal stars-and-bars limit `4,426`) |
+| **Ours: `WOTS+C` (`243 B`, `0x06` fast)** | `SHA-256` only | 32 | **243** | **208** (`4,807`) | 1-time fast hybrid (`371^8·370^7`, **`1,592` ops**, `48.26 µs` ARM64); strictly beats AvilaLabs on **both** size (`-8.6%`) and verify (`-22.7%`) |
+| **Ours: `WOTS+C` (`258 B`, `0x07` `G<=2^10`)** | `SHA-256` only | 32 | **258** | **213** (`4,711`) | 1-time low-grind (`256^16`, `G <= 1,024`, **`1,804` ops**, `55.58 µs` ARM64); strictly beats AvilaLabs on **both** size (`-3.0%`) and verify (`-12.4%`) |
+| **Ours: `WOTS+C` (`259 B`, `G<=2^12` fast)** | `SHA-256` only | 32 | **259** | **213** (`4,705`) | 1-time fast consensus (`256^16`, `G <= 4,096`, **`1,493` ops**, **`46.05 µs`** ARM64 / `21,717/s`); live in `bitcoin-p2mr-wotsc` |
 | **AvilaLabs `P2QOP` (W-leaf)** | `SHA-256` (W) + `secp256k1` (E) | 32 | `266` | `215` (`4,667`)\* | 1-time `16×256` (`S = 2040`, `~748` avg grinding, `~2,060` verify ops); \*native witness-v3 `P2QOP` (`h = 2` 4-key tree) is `126.25 vB`/input (`~222 vB` 1-in 2-out), with `66.00 vB` Schnorr E-path, `41.75 vB` tx-wide followers (`0x04`), dated recovery, and an experimental Bitcoin Core branch |
 | **Ours: `XMSS-WOTS+C` (`q = 256`)** | `SHA-256` only | 32 | **325** | **229** (`4,366`) | Stateful 256-leaf tree (`5,151` verify ops); pair with a stateless recovery leaf in `P2MR` for backup safety |
 | **`SHRINCS` (BIP-363 Current Spec)** | `SHA-256` only | 48 | `548`–`4,615` (sf) / `5,777` (sl) | `289` (`3,463`) / `1,596` (`626`) | Revised from earlier Aug 2026 `324 B` draft to `48 B` PK and `548 B` min (`w = 16`, 32 chains) for lower verify ops/byte; built-in `5,777 B` stateless fallback protects against lost state |

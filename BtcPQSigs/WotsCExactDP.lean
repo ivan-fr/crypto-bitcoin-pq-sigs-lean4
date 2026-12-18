@@ -482,11 +482,15 @@ def WotsCRecord.certStrictAntichain (r : WotsCRecord) : Bool :=
 
 def rec_128_196B_g20 : WotsCRecord := ⟨16, 128, 1024, 12, 1024, 0, 8, 7135, 4, 20⟩
 def rec_128_196B_g24 : WotsCRecord := ⟨16, 128, 1024, 12, 1024, 0, 8, 8733, 4, 24⟩
+def rec_128_opt_196B_g20 : WotsCRecord := ⟨16, 128, 1626, 6, 1625, 6, 0, 15033, 4, 21⟩
 def rec_128_211B_g12 : WotsCRecord := ⟨16, 128, 1024, 11, 512, 2, 0, 7136, 3, 12⟩
 def rec_128_211B_g16 : WotsCRecord := ⟨16, 128, 1024, 11, 512, 2, 0, 8686, 3, 16⟩
 def rec_128_strict_243B_g12 : WotsCRecord := ⟨16, 128, 1024, 5, 512, 10, 0, 6084, 3, 12⟩
 def rec_128_strict_243B_g16 : WotsCRecord := ⟨16, 128, 1024, 6, 512, 9, 0, 6778, 3, 16⟩
+def rec_128_fast_243B_g16 : WotsCRecord := ⟨16, 128, 371, 8, 370, 7, 0, 3953, 3, 17⟩
 def rec_128_258B_g12 : WotsCRecord := ⟨16, 128, 256, 16, 256, 0, 0, 2040, 2, 12⟩
+def rec_128_fast_258B_g10 : WotsCRecord := ⟨16, 128, 256, 16, 256, 0, 0, 2278, 2, 10⟩
+def rec_128_fast_259B_g12 : WotsCRecord := ⟨16, 128, 256, 16, 256, 0, 0, 2589, 3, 12⟩
 def rec_128_338B_g8  : WotsCRecord := ⟨16, 128, 128, 2, 64, 19, 0, 756, 2, 8⟩
 def rec_128_strict_370B_g8 : WotsCRecord := ⟨16, 128, 64, 18, 48, 5, 0, 728, 2, 8⟩
 def rec_128_275B_ht  : WotsCRecord := ⟨16, 128, 256, 9, 128, 8, 0, 2135, 3, 12⟩
@@ -503,6 +507,66 @@ theorem cert_wots_128_196B_g24 :
     rec_128_196B_g24.certValid = true ∧
     rec_128_196B_g24.sigBytesNoR = 196 ∧
     rec_128_196B_g24.verifOps = 3545 := by decide +kernel
+
+/-- **Profile `0x05` (`wots_128_opt_g20_196B`)**: Consecutive near-optimal hybrid `1626^6 * 1625^6`
+    (`b_z = 0`, `S = 15,033`, `maxS = 19,494`, `ctr = 4 B`, `196 B`, `4,461` chain hashes / `4,463` SHA-256).
+    Achieves domain-uniform grinding `W / N <= 2^20` (and exact single-draw `2^129` XOF rejection
+    sampling `<= 2^21`), saving `680` verify hashes (`-13.2%`) over `1024^12` at identical `196 B`
+    and landing within `0.79%` of the universal stars-and-bars limit `V_min = 4,426`! -/
+theorem cert_wots_128_opt_196B_g20 :
+    rec_128_opt_196B_g20.certValid = true ∧
+    rec_128_opt_196B_g20.mFull ≤ 2 ^ 20 * rec_128_opt_196B_g20.nValid ∧
+    rec_128_opt_196B_g20.xofBits = 129 ∧
+    rec_128_opt_196B_g20.maxS = 19494 ∧
+    rec_128_opt_196B_g20.sigBytesNoR = 196 ∧
+    rec_128_opt_196B_g20.verifOps = 4463 ∧
+    rec_128_opt_196B_g20.verifOps + 680 = rec_128_196B_g20.verifOps ∧
+    (rec_128_opt_196B_g20.maxS - rec_128_opt_196B_g20.targetSum) * 10000 < 10080 * 4426 := by
+  decide +kernel
+
+/-- **Profile `0x06` (`wots_128_fast_g16_243B`)**: Consecutive fast-verify hybrid `371^8 * 370^7`
+    (`b_z = 0`, `S = 3,953`, `maxS = 5,543`, `ctr = 3 B`, `243 B`, `1,590` chain hashes / `1,592` SHA-256).
+    Achieves domain-uniform grinding `W / N <= 2^16` (and exact single-draw `2^129` XOF rejection
+    sampling `<= 2^17`), strictly dominating AvilaLabs `266 B / 2,060` on BOTH size (`-8.6%`)
+    and verification (`-22.7%`)! -/
+theorem cert_wots_128_fast_243B_g16 :
+    rec_128_fast_243B_g16.certValid = true ∧
+    rec_128_fast_243B_g16.mFull ≤ 2 ^ 16 * rec_128_fast_243B_g16.nValid ∧
+    rec_128_fast_243B_g16.xofBits = 129 ∧
+    rec_128_fast_243B_g16.maxS = 5543 ∧
+    rec_128_fast_243B_g16.sigBytesNoR = 243 ∧
+    rec_128_fast_243B_g16.verifOps = 1592 ∧
+    rec_128_fast_243B_g16.sigBytesNoR < 266 ∧
+    rec_128_fast_243B_g16.verifOps < 2060 := by
+  decide +kernel
+
+/-- **Profile `0x07` (`wots_128_fast_g10_258B`)**: Low-grinding fast-verify `256^16`
+    (`b_z = 0`, `S = 2,278`, `maxS = 4,080`, `ctr = 2 B`, `258 B`, `1,802` chain hashes / `1,804` SHA-256)
+    at exact power-of-two XOF grinding `G <= 2^10 = 1,024`, strictly dominating AvilaLabs `266 B / 2,060`
+    on BOTH size (`-3.0%`) and verification (`-12.4%`)! -/
+theorem cert_wots_128_fast_258B_g10 :
+    rec_128_fast_258B_g10.certValid = true ∧
+    rec_128_fast_258B_g10.xofBits = 128 ∧
+    rec_128_fast_258B_g10.maxS = 4080 ∧
+    rec_128_fast_258B_g10.sigBytesNoR = 258 ∧
+    rec_128_fast_258B_g10.verifOps = 1804 ∧
+    rec_128_fast_258B_g10.sigBytesNoR < 266 ∧
+    rec_128_fast_258B_g10.verifOps < 2060 := by
+  decide +kernel
+
+/-- **Fast-Verify Consensus Profile (`wots_128_fast_259B_g12`)**: Power-of-two `256^16`
+    (`b_z = 0`, `S = 2,589`, `maxS = 4,080`, `ctr = 3 B`, `259 B`, `1,491` chain hashes / `1,493` SHA-256)
+    at `G <= 2^12 = 4,096`, strictly dominating AvilaLabs `266 B / 2,060` on BOTH size (`-2.6%`)
+    and verification (`-27.5%`)! -/
+theorem cert_wots_128_fast_259B_g12 :
+    rec_128_fast_259B_g12.certValid = true ∧
+    rec_128_fast_259B_g12.xofBits = 128 ∧
+    rec_128_fast_259B_g12.maxS = 4080 ∧
+    rec_128_fast_259B_g12.sigBytesNoR = 259 ∧
+    rec_128_fast_259B_g12.verifOps = 1493 ∧
+    rec_128_fast_259B_g12.sigBytesNoR < 266 ∧
+    rec_128_fast_259B_g12.verifOps < 2060 := by
+  decide +kernel
 
 theorem cert_wots_128_211B_g12 :
     rec_128_211B_g12.certValid = true ∧

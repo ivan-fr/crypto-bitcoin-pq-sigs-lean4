@@ -1,6 +1,7 @@
 import BtcPQSigs.Sha256
 import BtcPQSigs.WotsCAntichain
 import BtcPQSigs.WotsCExactDP
+import BtcPQSigs.StarsAndBarsBound
 import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.Bip360Economics
 import BtcPQSigs.P2MRVerifier

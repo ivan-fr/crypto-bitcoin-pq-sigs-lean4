@@ -753,6 +753,14 @@ const RADICES_211B: [u32; 13] = [
 const RADICES_243B: [u32; 15] = [
     1024, 1024, 1024, 1024, 1024, 512, 512, 512, 512, 512, 512, 512, 512, 512, 512,
 ];
+const RADICES_259B_FAST: [u32; 16] = [256; 16];
+const RADICES_196B_OPT: [u32; 12] = [
+    1626, 1626, 1626, 1626, 1626, 1626, 1625, 1625, 1625, 1625, 1625, 1625,
+];
+const RADICES_243B_FAST: [u32; 15] = [
+    371, 371, 371, 371, 371, 371, 371, 371, 370, 370, 370, 370, 370, 370, 370,
+];
+const RADICES_258B_G10: [u32; 16] = [256; 16];
 
 /// Flagship 128/64-bit 1-time UTXO-bound `WOTS+C` (`196 B`, `G <= 2^20`, `5,143` verify ops).
 pub const PROFILE_WOTSC_196B: WotsCProfile = WotsCProfile {
@@ -782,6 +790,53 @@ pub const PROFILE_WOTSC_243B: WotsCProfile = WotsCProfile {
     b_z: 0,
     target_sum: 6084,
     ctr_bytes: 3,
+};
+
+/// Fast-verify 128/64-bit consensus `WOTS+C` (`259 B`, `256x16`, `G <= 2^12`, `1,493` verify ops).
+/// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_259B_FAST` bit-for-bit.
+pub const PROFILE_WOTSC_259B_FAST: WotsCProfile = WotsCProfile {
+    id: "wotsc_128_fast_259B_g12",
+    n_bytes: 16,
+    radices: &RADICES_259B_FAST,
+    b_z: 0,
+    target_sum: 2589,
+    ctr_bytes: 3,
+};
+
+/// Profile `0x05`: Near-optimal 128/64-bit `196 B` hybrid (`1626x6 + 1625x6`, `b_z = 0`, `S = 15,033`,
+/// `4,461` chain hashes / `4,463` SHA-256, within `0.79%` of the universal stars-and-bars bound `4,426`).
+/// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_196B_OPT` bit-for-bit.
+pub const PROFILE_WOTSC_196B_OPT: WotsCProfile = WotsCProfile {
+    id: "wotsc_128_opt_196B_g20",
+    n_bytes: 16,
+    radices: &RADICES_196B_OPT,
+    b_z: 0,
+    target_sum: 15033,
+    ctr_bytes: 4,
+};
+
+/// Profile `0x06`: Fast-verify 128/64-bit `243 B` hybrid (`371x8 + 370x7`, `b_z = 0`, `S = 3,953`,
+/// `1,590` chain hashes / `1,592` SHA-256). Strictly dominates AvilaLabs `266 B / 2,060` on both metrics.
+/// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_243B_FAST` bit-for-bit.
+pub const PROFILE_WOTSC_243B_FAST: WotsCProfile = WotsCProfile {
+    id: "wotsc_128_fast_243B_g16",
+    n_bytes: 16,
+    radices: &RADICES_243B_FAST,
+    b_z: 0,
+    target_sum: 3953,
+    ctr_bytes: 3,
+};
+
+/// Profile `0x07`: Low-grinding fast-verify 128/64-bit `258 B` (`256x16`, `b_z = 0`, `S = 2,278`,
+/// `ctr = 2 B`, `G <= 2^10 = 1,024`, `1,802` chain hashes / `1,804` SHA-256).
+/// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_258B_G10` bit-for-bit.
+pub const PROFILE_WOTSC_258B_G10: WotsCProfile = WotsCProfile {
+    id: "wotsc_128_fast_258B_g10",
+    n_bytes: 16,
+    radices: &RADICES_258B_G10,
+    b_z: 0,
+    target_sum: 2278,
+    ctr_bytes: 2,
 };
 
 /// Stateful `XMSS-WOTS+C` (`q = 256`, `h = 8`) over `PROFILE_WOTSC_196B`: `1 + 196 + 8*16 = 325 B`.
@@ -1350,7 +1405,8 @@ pub fn tx_weight_and_vbytes(non_witness_bytes: usize, witness_bytes: usize) -> (
 }
 
 /// End-to-end BIP-360 P2MR + `OP_CHECKSIG_WOTSC` witness validation.
-/// Dispatches cleanly across `196 B`, `211 B`, `243 B` `WOTS+C` and `325 B` `XMSS-WOTS+C` by exact length.
+/// Dispatches cleanly across `196 B`, `211 B`, `243 B`, `259 B` `WOTS+C` and `325 B` `XMSS-WOTS+C`
+/// by exact length (matching `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` `VerifyRawSignature`).
 pub fn verify_p2mr_wotsc_witness(
     script_pubkey: &[u8],
     witness_stack: &[Vec<u8>],
@@ -1392,6 +1448,10 @@ pub fn verify_p2mr_wotsc_witness(
             wotsc_verify_wire(&PROFILE_WOTSC_243B, &pk_seed, &pk_root, sighash, sig)?;
             Ok(PROFILE_WOTSC_243B.id)
         }
+        259 => {
+            wotsc_verify_wire(&PROFILE_WOTSC_259B_FAST, &pk_seed, &pk_root, sighash, sig)?;
+            Ok(PROFILE_WOTSC_259B_FAST.id)
+        }
         325 => {
             xmss_verify_q256(&pk_seed, &pk_root, sighash, sig)?;
             Ok("xmss_wotsc_128_q256_325B")
@@ -1401,6 +1461,41 @@ pub fn verify_p2mr_wotsc_witness(
             got: other,
         }),
     }
+}
+
+/// Explicit-profile BIP-360 P2MR witness verification (for profiles `0x05`, `0x06`, `0x07`,
+/// matching `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` `VerifyProfile`).
+pub fn verify_p2mr_wotsc_witness_profile(
+    profile: &WotsCProfile,
+    script_pubkey: &[u8],
+    witness_stack: &[Vec<u8>],
+    sighash: &[u8; 32],
+) -> Result<&'static str, VerifyError> {
+    if script_pubkey.len() != 34 || script_pubkey[0] != 0x52 || script_pubkey[1] != 0x20 {
+        return Err(VerifyError::InvalidScriptPubKey);
+    }
+    if witness_stack.len() != 3 {
+        return Err(VerifyError::InvalidWitnessStack);
+    }
+    let mut expected_root = [0u8; 32];
+    expected_root.copy_from_slice(&script_pubkey[2..34]);
+
+    let sig = &witness_stack[0];
+    let leaf_script = &witness_stack[1];
+    let control_block = &witness_stack[2];
+
+    let _leaf_hash = verify_p2mr_control_block(&expected_root, leaf_script, control_block)?;
+
+    if leaf_script.len() != 34 || leaf_script[0] != 0x20 || leaf_script[33] != OP_CHECKSIG_WOTSC {
+        return Err(VerifyError::InvalidLeafScript);
+    }
+    let mut pk_seed = [0u8; 16];
+    let mut pk_root = [0u8; 16];
+    pk_seed.copy_from_slice(&leaf_script[1..17]);
+    pk_root.copy_from_slice(&leaf_script[17..33]);
+
+    wotsc_verify_wire(profile, &pk_seed, &pk_root, sighash, sig)?;
+    Ok(profile.id)
 }
 
 /// Exact BIP-360 P2MR 1-in, 2-out weight calculation matching Lean `Bip360Economics.p2mrWeight`.
@@ -2263,5 +2358,89 @@ mod tests {
         l0_wr.copy_from_slice(&l0_wots);
         let n1_right = xmss_node_hash(&pk_seed, 1, 1, &leaves_h2[2], &leaves_h2[3]);
         assert_eq!(xmss_fold_auth_path(&pk_seed, 0, &l0_wr, &[leaves_h2[1], n1_right]), root_h2);
+    }
+
+    #[test]
+    fn test_v150_fast_verify_and_stars_and_bars_profiles() {
+        // Exact metadata parity with bitcoin-p2mr-wotsc/src/script/wotsc.cpp
+        assert_eq!(PROFILE_WOTSC_259B_FAST.xof_bits(), 128);
+        assert_eq!(PROFILE_WOTSC_259B_FAST.sig_bytes(), 259);
+        assert_eq!(PROFILE_WOTSC_259B_FAST.max_sum(), 4080);
+        assert_eq!(PROFILE_WOTSC_259B_FAST.verif_sha256_ops(), 1493);
+
+        assert_eq!(PROFILE_WOTSC_196B_OPT.xof_bits(), 129);
+        assert_eq!(PROFILE_WOTSC_196B_OPT.sig_bytes(), 196);
+        assert_eq!(PROFILE_WOTSC_196B_OPT.max_sum(), 19494);
+        assert_eq!(PROFILE_WOTSC_196B_OPT.verif_sha256_ops(), 4463);
+
+        assert_eq!(PROFILE_WOTSC_243B_FAST.xof_bits(), 129);
+        assert_eq!(PROFILE_WOTSC_243B_FAST.sig_bytes(), 243);
+        assert_eq!(PROFILE_WOTSC_243B_FAST.max_sum(), 5543);
+        assert_eq!(PROFILE_WOTSC_243B_FAST.verif_sha256_ops(), 1592);
+
+        assert_eq!(PROFILE_WOTSC_258B_G10.xof_bits(), 128);
+        assert_eq!(PROFILE_WOTSC_258B_G10.sig_bytes(), 258);
+        assert_eq!(PROFILE_WOTSC_258B_G10.max_sum(), 4080);
+        assert_eq!(PROFILE_WOTSC_258B_G10.verif_sha256_ops(), 1804);
+
+        let sk_seed = [0x77u8; 16];
+        let pk_seed = [0x88u8; 16];
+        let msg = sha256(b"Bitcoin BIP-360 v1.5.0 Fast-Verify & Near-Optimal Profiles");
+
+        for profile in [
+            &PROFILE_WOTSC_259B_FAST,
+            &PROFILE_WOTSC_258B_G10,
+            &PROFILE_WOTSC_243B_FAST,
+            &PROFILE_WOTSC_196B_OPT,
+        ] {
+            let pk_root_vec = wotsc_keygen(profile.radices, 16, &sk_seed, &pk_seed);
+            let mut pk_root = [0u8; 16];
+            pk_root.copy_from_slice(&pk_root_vec);
+
+            let (sig, ctr, digits) = wotsc_sign_wire(profile, &sk_seed, &pk_seed, &msg).unwrap();
+            assert_eq!(sig.len(), profile.sig_bytes());
+            assert_eq!(digits.iter().sum::<u32>(), profile.target_sum);
+
+            // Wrap in single-leaf P2MR witness and verify
+            let leaf_script = build_wotsc_leaf_script(&pk_seed, &pk_root);
+            let leaf_hash = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &leaf_script);
+            let spk = p2mr_script_pubkey(&leaf_hash);
+            let cb = vec![TAPSCRIPT_LEAF_VERSION];
+            let witness = vec![sig.clone(), leaf_script.to_vec(), cb.clone()];
+
+            if profile.sig_bytes() == 259 {
+                assert_eq!(
+                    verify_p2mr_wotsc_witness(&spk, &witness, &msg).unwrap(),
+                    PROFILE_WOTSC_259B_FAST.id
+                );
+                assert_eq!(tx_weight_and_vbytes(137, serialized_witness_bytes(&witness)), (850, 213));
+            }
+            assert_eq!(
+                verify_p2mr_wotsc_witness_profile(profile, &spk, &witness, &msg).unwrap(),
+                profile.id
+            );
+
+            // Negative tamper: mutated chain byte and mutated counter must both fail
+            let mut bad_sig = sig.clone();
+            bad_sig[profile.ctr_bytes] ^= 0x01;
+            assert!(verify_p2mr_wotsc_witness_profile(
+                profile,
+                &spk,
+                &[bad_sig, leaf_script.to_vec(), cb.clone()],
+                &msg
+            )
+            .is_err());
+
+            let mut bad_ctr = sig;
+            let next_ctr = (ctr + 1).to_be_bytes();
+            bad_ctr[..profile.ctr_bytes].copy_from_slice(&next_ctr[4 - profile.ctr_bytes..4]);
+            assert!(verify_p2mr_wotsc_witness_profile(
+                profile,
+                &spk,
+                &[bad_ctr, leaf_script.to_vec(), cb],
+                &msg
+            )
+            .is_err());
+        }
     }
 }

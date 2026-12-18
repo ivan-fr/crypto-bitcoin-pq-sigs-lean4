@@ -119,6 +119,9 @@ def wu_ours_q32_comp  : Nat := p2mrWeight 3352 32 0
 def wu_ours_q20_comp  : Nat := p2mrWeight 2822 32 0
 def wu_ours_q20_ultra : Nat := p2mrWeight 2568 32 0
 def wu_ours_xmss_q256 : Nat := p2mrWeight 325 32 0
+def wu_ours_wots_fast_259B : Nat := p2mrWeight 259 32 0
+def wu_ours_wots_fast_258B : Nat := p2mrWeight 258 32 0
+def wu_ours_wots_fast_243B : Nat := p2mrWeight 243 32 0
 def wu_ours_wots_r    : Nat := p2mrWeight 212 32 0
 def wu_ours_wots_utxo : Nat := p2mrWeight 196 32 0
 
@@ -210,5 +213,16 @@ theorem bip360_m1_flagship_exact :
     p2mrVBytes 2568 32 1 = 798 ∧ p2mrTxPerBlock 2568 32 1 = 1253 ∧
     p2mrVBytes 325  32 1 = 237 ∧ p2mrTxPerBlock 325  32 1 = 4219 ∧
     p2mrVBytes 196  32 1 = 205 ∧ p2mrTxPerBlock 196  32 1 = 4895 := by decide +kernel
+
+/-- **Fast-Verify Breakthrough Profiles (`243 B`, `258 B`, `259 B`) Exact P2MR Weight & Throughput**:
+All three fast-verify profiles strictly beat AvilaLabs `P2QOP` (`266 B`, `857 WU`, `215 vB`, `4,667 tx/blk`)
+on BOTH on-chain size/throughput AND deterministic verification hashing (`1,493`–`1,804 < 2,060` ops). -/
+theorem fast_verify_p2mr_weights_exact :
+    wu_ours_wots_fast_243B = 832 ∧ txVBytes wu_ours_wots_fast_243B = 208 ∧ txPerBlock wu_ours_wots_fast_243B = 4807 ∧
+    wu_ours_wots_fast_258B = 849 ∧ txVBytes wu_ours_wots_fast_258B = 213 ∧ txPerBlock wu_ours_wots_fast_258B = 4711 ∧
+    wu_ours_wots_fast_259B = 850 ∧ txVBytes wu_ours_wots_fast_259B = 213 ∧ txPerBlock wu_ours_wots_fast_259B = 4705 ∧
+    txPerBlock wu_ours_wots_fast_243B > txPerBlock wu_avilalabs_p2qop ∧
+    txPerBlock wu_ours_wots_fast_258B > txPerBlock wu_avilalabs_p2qop ∧
+    txPerBlock wu_ours_wots_fast_259B > txPerBlock wu_avilalabs_p2qop := by decide +kernel
 
 end BtcPQSigs.Bip360Economics

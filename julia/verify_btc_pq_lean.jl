@@ -1,12 +1,13 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.4.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.5.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
-     - BtcPQSigs/WotsCExactDP.lean (29 WotsCRecord defs under exact XOF domain)
+     - BtcPQSigs/WotsCExactDP.lean (33 WotsCRecord defs under exact XOF domain)
+     - BtcPQSigs/StarsAndBarsBound.lean (universal stars-and-bars impossibility thresholds)
      - BtcPQSigs/ForsCRationalBound.lean (4 FIPS 205 + 22 BTC-SLH-DSA-C theorems)
-     - BtcPQSigs/Bip360Economics.lean (14 p2mrWeight defs incl. SHRINCS BIP-363)
+     - BtcPQSigs/Bip360Economics.lean (18 p2mrWeight defs incl. SHRINCS BIP-363 & fast-verify profiles)
      - BtcPQSigs/QuantumEUFCMA.lean (42 SecurityProfile defs & 42 exact centibit accounting theorems)
 2. Cross-checks EVERY parsed Lean record, ALL 42 Quantum EUF-CMA / Classical ROM security
    accounting profiles against data/quantum_euf_cma_accounting.json, AND EVERY SINGLE ONE of
@@ -175,7 +176,7 @@ function verify_lean_wotsc_and_pareto()
     src = read("BtcPQSigs/WotsCExactDP.lean", String)
     pat = r"def\s+(rec_\w+|dom_\w+)\s*:\s*WotsCRecord\s*:=\s*⟨(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)⟩"
     records = collect(eachmatch(pat, src))
-    @assert length(records) == 29 "Expected 29 WotsCRecord defs in Lean, got $(length(records))"
+    @assert length(records) == 33 "Expected 33 WotsCRecord defs in Lean, got $(length(records))"
 
     for m in records
         name = m.captures[1]
@@ -268,7 +269,7 @@ function verify_lean_bip360_and_tapleaf()
     src = read("BtcPQSigs/Bip360Economics.lean", String)
     pat = r"def\s+(wu_\w+)\s*:\s*Nat\s*:=\s*p2mrWeight\s+(\d+)\s+(\d+)\s+(\d+)"
     ms = collect(eachmatch(pat, src))
-    @assert length(ms) == 15 "Expected 15 p2mrWeight defs in Lean, got $(length(ms))"
+    @assert length(ms) == 18 "Expected 18 p2mrWeight defs in Lean, got $(length(ms))"
 
     weights = Dict{String, Int}()
     for m in ms
@@ -288,6 +289,9 @@ function verify_lean_bip360_and_tapleaf()
     @assert vb(weights["wu_ours_q20_comp"]) == 854 && tx_blk(weights["wu_ours_q20_comp"]) == 1171
     @assert vb(weights["wu_ours_q20_ultra"]) == 790 && tx_blk(weights["wu_ours_q20_ultra"]) == 1266
     @assert vb(weights["wu_ours_xmss_q256"]) == 229 && tx_blk(weights["wu_ours_xmss_q256"]) == 4366
+    @assert vb(weights["wu_ours_wots_fast_259B"]) == 213 && tx_blk(weights["wu_ours_wots_fast_259B"]) == 4705
+    @assert vb(weights["wu_ours_wots_fast_258B"]) == 213 && tx_blk(weights["wu_ours_wots_fast_258B"]) == 4711
+    @assert vb(weights["wu_ours_wots_fast_243B"]) == 208 && tx_blk(weights["wu_ours_wots_fast_243B"]) == 4807
     @assert vb(weights["wu_ours_wots_utxo"]) == 197 && tx_blk(weights["wu_ours_wots_utxo"]) == 5095
 
     # Official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch cross-check
@@ -301,7 +305,34 @@ function verify_lean_bip360_and_tapleaf()
     core_l0 = hex2bytes("20e8653f0ed2dd9c1df688de9555ec254c90f1fb3faad794844aa1a29c18d241ffbc")
     @assert bytes2hex(tap_leaf_hash(0xc0, core_l0)) == "490d8230a059ff7217a369cb32753c6e4b0e23ba1f4bc4cb356ba200e0a73ed2"
 
-    println("[PASS] Chain 3C: Verified all 15 BIP-360 Lean weight defs (incl. current SHRINCS 548B & AvilaLabs P2QOP 266B) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
+    println("[PASS] Chain 3C: Verified all 18 BIP-360 Lean weight defs (incl. current SHRINCS 548B, AvilaLabs P2QOP 266B & 243B/258B/259B fast-verify) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
+end
+
+function verify_stars_and_bars_and_fast_verify()
+    two128 = big(1) << 128
+    # Universal stars-and-bars thresholds for l = 12 (196 B)
+    @assert (binomial(big(4425 + 11), 11) << 20) < two128 <= (binomial(big(4426 + 11), 11) << 20)
+    @assert (binomial(big(3438 + 11), 11) << 24) < two128 <= (binomial(big(3439 + 11), 11) << 24)
+    @assert (binomial(big(2060 + 11), 11) << 32) < two128
+
+    # Exact DP + domain-uniform + XOF checks for 0x05, 0x06, 0x07, and 259 B fast-verify
+    n05 = dp_count_hybrid(1626, 6, 1625, 6, 15033)
+    w05 = (big(1626)^6) * (big(1625)^6)
+    @assert w05 >= two128 && w05 <= (big(1) << 20) * n05 && (big(1) << 129) <= (big(1) << 21) * n05
+    @assert 19494 - 15033 == 4461 && 4461 * 10000 < 10080 * 4426
+
+    n06 = dp_count_hybrid(371, 8, 370, 7, 3953)
+    w06 = (big(371)^8) * (big(370)^7)
+    @assert w06 >= two128 && w06 <= (big(1) << 16) * n06 && (big(1) << 129) <= (big(1) << 17) * n06
+    @assert 5543 - 3953 == 1590
+
+    n07 = dp_count_hybrid(256, 16, 256, 0, 2278)
+    @assert two128 <= (big(1) << 10) * n07 && 4080 - 2278 == 1802
+
+    n259 = dp_count_hybrid(256, 16, 256, 0, 2589)
+    @assert two128 <= (big(1) << 12) * n259 && 4080 - 2589 == 1491
+
+    println("[PASS] Chain 3E: Verified all 3 exact Stars-and-Bars impossibility thresholds (V_min=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B in exact BigInt!")
 end
 
 function fors_upper_scaled_big(q_log2::Int, h::Int, k::Int, a::Int,
@@ -407,5 +438,6 @@ verify_lean_wotsc_and_pareto()
 verify_lean_fors_c()
 verify_lean_bip360_and_tapleaf()
 verify_lean_quantum_euf_cma()
-println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean, Quantum EUF-CMA & 1,439-point Pareto audit succeeded.")
+verify_stars_and_bars_and_fast_verify()
+println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean, Stars-and-Bars, Quantum EUF-CMA & 1,439-point Pareto audit succeeded.")
 flush(stdout)

@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 196 Core, Reduction, Accounting & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 214 Core, Stars-and-Bars, Reduction, Accounting & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -38,7 +38,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCAntichain.verifySteps_valid
 #print axioms BtcPQSigs.WotsCAntichain.prodList_replicate
 
--- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (27 theorems)
+-- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (31 theorems)
 #print axioms BtcPQSigs.WotsCExactDP.dpCount_eq_countValidSum
 #print axioms BtcPQSigs.WotsCExactDP.length_enumValid
 #print axioms BtcPQSigs.WotsCExactDP.sumList_dpPoly_eq_prodList
@@ -47,11 +47,15 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCExactDP.ieCount_matches_dpCount_small3
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_196B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_196B_g24
+#print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_opt_196B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_211B_g12
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_211B_g16
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_strict_243B_g12
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_strict_243B_g16
+#print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_fast_243B_g16
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_258B_g12
+#print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_fast_258B_g10
+#print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_fast_259B_g12
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_338B_g8
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_strict_370B_g8
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_128_275B_ht
@@ -66,6 +70,20 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_354B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_323B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_466B
+
+-- 3b. Universal Stars-and-Bars Information-Theoretic Lower Bounds & Impossibility (12 theorems)
+#print axioms BtcPQSigs.StarsAndBarsBound.binom_mono_left
+#print axioms BtcPQSigs.StarsAndBarsBound.binom_absorption
+#print axioms BtcPQSigs.StarsAndBarsBound.binom_symm
+#print axioms BtcPQSigs.StarsAndBarsBound.choose_eq_binom
+#print axioms BtcPQSigs.StarsAndBarsBound.binom_hockey_stick
+#print axioms BtcPQSigs.StarsAndBarsBound.dpCount_symm
+#print axioms BtcPQSigs.StarsAndBarsBound.dpCount_le_starsBars
+#print axioms BtcPQSigs.StarsAndBarsBound.stars_and_bars_cardinality_bound
+#print axioms BtcPQSigs.StarsAndBarsBound.stars_and_bars_verify_budget_lower_bound
+#print axioms BtcPQSigs.StarsAndBarsBound.impossibility_128bit_l12_g20
+#print axioms BtcPQSigs.StarsAndBarsBound.impossibility_128bit_l12_g24
+#print axioms BtcPQSigs.StarsAndBarsBound.impossibility_128bit_l12_avilalabs_2060_g32
 
 -- 4. Exact Rational FORS+C Bounds & Stateless BTC-SLH-DSA-C (35 theorems)
 #print axioms BtcPQSigs.ForsCRationalBound.RatQ.le_trans
@@ -121,6 +139,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.Bip360Economics.wotsc_onetime_reaches_78pct_p2tr_and_beats_falcon512
 #print axioms BtcPQSigs.Bip360Economics.slhdsa_c_q64_throughput_gain_over_fips205
 #print axioms BtcPQSigs.Bip360Economics.bip360_m1_flagship_exact
+#print axioms BtcPQSigs.Bip360Economics.fast_verify_p2mr_weights_exact
 
 -- 6. Exact-XOF Bijection, P2MR Completeness & Live Kernel Verification (18 theorems)
 #print axioms BtcPQSigs.P2MRVerifier.reconstructNat_lt_prodList
@@ -214,10 +233,11 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_192s
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_fips205_256s
 
--- 9. Master Synthesis Theorems (6 theorems)
+-- 9. Master Synthesis Theorems (7 theorems)
 #print axioms BtcPQSigs.Main.master_wotsc_universal_foundations
 #print axioms BtcPQSigs.Main.master_wotsc_flagship_and_dominance
 #print axioms BtcPQSigs.Main.master_slhdsa_c_certified_records
 #print axioms BtcPQSigs.Main.master_bip360_witness_inversion
 #print axioms BtcPQSigs.Main.master_sha256_and_p2mr_e2e
 #print axioms BtcPQSigs.Main.master_quantum_euf_cma_and_accounting
+#print axioms BtcPQSigs.Main.master_stars_and_bars_and_fast_verify
