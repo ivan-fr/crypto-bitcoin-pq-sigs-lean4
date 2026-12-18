@@ -1,18 +1,19 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 193 Core, Reduction, Accounting & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 196 Core, Reduction, Accounting & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
 NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 -/
 
--- 1. FIPS 180-4 SHA-256, CompactSize, BIP-341/BIP-360 TapLeaf/TapBranch & BIP-350 Bech32m (16 theorems)
+-- 1. FIPS 180-4 SHA-256, CompactSize, BIP-341/BIP-360 TapLeaf/TapBranch & BIP-350 Bech32m (17 theorems)
 #print axioms BtcPQSigs.Sha256.encodeCompactSize_length
 #print axioms BtcPQSigs.Sha256.decodeCompactSize_encodeCompactSize_lt253
 #print axioms BtcPQSigs.Sha256.decodeCompactSize_encodeCompactSize_u16
 #print axioms BtcPQSigs.Sha256.compactSize_boundaries
+#print axioms BtcPQSigs.Sha256.compactSize_nonminimal_rejected
 #print axioms BtcPQSigs.Sha256.tapBranchHash_comm
 #print axioms BtcPQSigs.Sha256.sha256_length
 #print axioms BtcPQSigs.Sha256.taggedHash_length
@@ -103,13 +104,14 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_compact_12105B
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_ultra_11046B
 
--- 5. BIP-360 Witness Economics, SHRINCS BIP-363 & Inversion Theorems (15 theorems)
+-- 5. BIP-360 Witness Economics, SHRINCS BIP-363, AvilaLabs P2QOP & Inversion Theorems (16 theorems)
 #print axioms BtcPQSigs.Bip360Economics.txVBytes_mono
 #print axioms BtcPQSigs.Bip360Economics.txPerBlock_anti_mono
 #print axioms BtcPQSigs.Bip360Economics.p2mrWeight_depth_step
 #print axioms BtcPQSigs.Bip360Economics.baseline_p2tr_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_fips205_128s_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_shrincs_bip363_exact
+#print axioms BtcPQSigs.Bip360Economics.baseline_avilalabs_p2qop_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_mldsa44_exact
 #print axioms BtcPQSigs.Bip360Economics.baseline_falcon512_exact
 #print axioms BtcPQSigs.Bip360Economics.btc_slhdsa_c_q32_beats_mldsa44
@@ -120,7 +122,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.Bip360Economics.slhdsa_c_q64_throughput_gain_over_fips205
 #print axioms BtcPQSigs.Bip360Economics.bip360_m1_flagship_exact
 
--- 6. Exact-XOF Bijection, P2MR Completeness & Live Kernel Verification (17 theorems)
+-- 6. Exact-XOF Bijection, P2MR Completeness & Live Kernel Verification (18 theorems)
 #print axioms BtcPQSigs.P2MRVerifier.reconstructNat_lt_prodList
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_reconstructNat
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_valid
@@ -138,6 +140,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.P2MRVerifier.tamper_counter_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_merkle_sibling_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_legacy_tag_rejected
+#print axioms BtcPQSigs.P2MRVerifier.live_bitcoin_core_p2mr_196B_witness_verifies
 
 -- 7. Quantum EUF-CMA Structural Reductions & Game-Hopping Bounds (26 universal theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.antichain_exists_strict_backward_chain

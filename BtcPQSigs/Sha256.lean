@@ -245,6 +245,14 @@ theorem compactSize_boundaries :
     decodeCompactSize (encodeCompactSize 4294967296) = some (4294967296, []) := by
   decide +kernel
 
+/-- Canonical `CompactSize` strictly rejects non-minimal 3-, 5-, and 9-byte encodings. -/
+theorem compactSize_nonminimal_rejected :
+    decodeCompactSize [0xfd, 0xfc, 0x00] = none ∧
+    decodeCompactSize [0xfe, 0xff, 0xff, 0x00, 0x00] = none ∧
+    decodeCompactSize [0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00] = none ∧
+    decodeCompactSize [0xfd, 0x00] = none := by
+  decide +kernel
+
 /-- BIP-340 / BIP-341 / BIP-360 tagged hash: `SHA256(SHA256(tag) || SHA256(tag) || msg)`. -/
 def taggedHash (tag : String) (msg : List Nat) : List Nat :=
   let th := sha256 (asciiBytes tag)

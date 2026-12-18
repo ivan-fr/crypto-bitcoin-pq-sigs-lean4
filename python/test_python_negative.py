@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""11-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.3.0).
+"""12-Case Automated Adversarial Negative Tamper Suite for Chain 4 (Python Verifier, v1.4.0).
 
 Mutates temporary copies of data/*.json, data/SHA256SUMS, Lean sources, and
 paper/Bitcoin_PQ_Sigs_Lean4.tex and asserts that verify_btc_pq_json.py REJECTS
@@ -36,6 +36,7 @@ def update_sha256sums(dst: Path) -> None:
     data_dir = dst / "data"
     files = [
         "bip360_economics.json",
+        "bitcoin_core_p2mr_vectors.json",
         "p2mr_test_vectors.json",
         "quantum_euf_cma_accounting.json",
         "slhdsa_c_stateless_records.json",
@@ -209,7 +210,16 @@ def main() -> int:
         update_sha256sums(d11)
         assert_rejected("11. Inflated Quantum QROM EUF-CMA bit bound (+1 bit / +100 cb)", run_verifier(d11))
 
-    print("[PASS] Chain 4-Negative: All 11/11 Python adversarial tamper tests passed!")
+        # Case 12: Flip 1 hex nibble in a Bitcoin Core P2MR vector signature (196 B)
+        d12 = clone_repo_to_temp(tmp / "c12")
+        c12 = json.loads((d12 / "data" / "bitcoin_core_p2mr_vectors.json").read_text(encoding="utf-8"))
+        old_sig = c12["positive_vectors"][0]["signature_hex"]
+        c12["positive_vectors"][0]["signature_hex"] = old_sig[:10] + ("0" if old_sig[10] != "0" else "1") + old_sig[11:]
+        (d12 / "data" / "bitcoin_core_p2mr_vectors.json").write_text(json.dumps(c12, indent=2) + "\n", encoding="utf-8")
+        update_sha256sums(d12)
+        assert_rejected("12. Mutated 196B WOTS+C signature in data/bitcoin_core_p2mr_vectors.json", run_verifier(d12))
+
+    print("[PASS] Chain 4-Negative: All 12/12 Python adversarial tamper tests passed!")
     return 0
 
 

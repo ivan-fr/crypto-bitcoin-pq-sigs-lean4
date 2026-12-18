@@ -108,8 +108,9 @@ theorem p2mrWeight_depth_step (sigBytes pkBytes : Nat) :
 def wu_p2tr           : Nat := txWeight baseNonWitnessBytes p2trKeypathWitnessBytes
 def wu_fips205_128s   : Nat := p2mrWeight 7856 32 0
 def wu_sphincs_c_128s : Nat := p2mrWeight 6304 32 0
-def wu_shrincs_stateless : Nat := p2mrWeight 5777 32 0
-def wu_shrincs_stateful  : Nat := p2mrWeight 324 32 0
+def wu_shrincs_stateless : Nat := p2mrWeight 5777 48 0
+def wu_shrincs_stateful  : Nat := p2mrWeight 548 48 0
+def wu_avilalabs_p2qop   : Nat := p2mrWeight 266 32 0
 def wu_mldsa44        : Nat := p2mrWeight 2420 1312 0
 def wu_falcon512      : Nat := p2mrWeight 666 897 0
 def wu_ours_q64_comp  : Nat := p2mrWeight 4912 32 0
@@ -128,9 +129,18 @@ theorem baseline_fips205_128s_exact :
     wu_fips205_128s = 8447 ∧ txVBytes wu_fips205_128s = 2112 ∧ txPerBlock wu_fips205_128s = 473 := by
   decide +kernel
 
+/-- Current BIP-363 `SHRINCS` specification (`SHRINCS/shrincs-bip`, `48 B` PK,
+    `548-4,615 B` stateful min superseding the Aug 2026 `324 B` draft, `5,777 B` stateless fallback). -/
 theorem baseline_shrincs_bip363_exact :
-    wu_shrincs_stateless = 6368 ∧ txVBytes wu_shrincs_stateless = 1592 ∧ txPerBlock wu_shrincs_stateless = 628 ∧
-    wu_shrincs_stateful = 915 ∧ txVBytes wu_shrincs_stateful = 229 ∧ txPerBlock wu_shrincs_stateful = 4371 := by
+    wu_shrincs_stateless = 6384 ∧ txVBytes wu_shrincs_stateless = 1596 ∧ txPerBlock wu_shrincs_stateless = 626 ∧
+    wu_shrincs_stateful = 1155 ∧ txVBytes wu_shrincs_stateful = 289 ∧ txPerBlock wu_shrincs_stateful = 3463 := by
+  decide +kernel
+
+/-- AvilaLabs `P2QOP` W-leaf one-time `WOTS+C` (`266 B` sig, `32 B` commitment) evaluated under the
+    unified 1-in, 2-out BIP-360 `P2MR` (`m = 0`) weight baseline (`857 WU`, `215 vB`, `4,667 tx/block`). -/
+theorem baseline_avilalabs_p2qop_exact :
+    wu_avilalabs_p2qop = 857 ∧ txVBytes wu_avilalabs_p2qop = 215 ∧ txPerBlock wu_avilalabs_p2qop = 4667 ∧
+    txPerBlock wu_ours_wots_utxo > txPerBlock wu_avilalabs_p2qop := by
   decide +kernel
 
 theorem baseline_mldsa44_exact :

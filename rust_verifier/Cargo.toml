@@ -1,0 +1,9 @@
+[package]
+name = "btc-pq-sigs-verifier"
+version = "1.4.0"
+edition = "2021"
+authors = ["Ivan Bešević <b.ivan.fr@gmail.com>"]
+license = "MIT"
+description = "Zero-dependency Rust reference verifier for hybrid-radix WOTS+C, XMSS-WOTS+C, and Bitcoin BIP-360 P2MR witnesses"
+
+[dependencies]

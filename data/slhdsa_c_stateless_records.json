@@ -1220,21 +1220,21 @@
     },
     {
       "name": "SHRINCS_BIP363_stateful_initial",
-      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 draft, Aug 2026)",
+      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 current spec, SHRINCS/shrincs-bip)",
       "q_max_log2": 8,
-      "sig_bytes": 324,
-      "pk_bytes": 32,
-      "pk_plus_sig_bytes": 356,
-      "note": "Stateful primary path initial signature size in BIP-363 draft (unbalanced XMSS); pairs with 5,777 B stateless fallback."
+      "sig_bytes": 548,
+      "pk_bytes": 48,
+      "pk_plus_sig_bytes": 596,
+      "note": "Current SHRINCS/shrincs-bip stateful minimum (548-4,615 B, w=16, 32 chains, 48 B PK), superseding the August 2026 324 B draft; pairs with 5,777 B stateless fallback."
     },
     {
       "name": "SHRINCS_BIP363_stateless_fallback",
-      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 draft, Aug 2026)",
-      "q_max_log2": 32,
+      "reference": "Nick, Kudinov, Heilman, conduition \u2014 SHRINCS (BIP-363 current spec, SHRINCS/shrincs-bip)",
+      "q_max_log2": 40,
       "sig_bytes": 5777,
-      "pk_bytes": 32,
-      "pk_plus_sig_bytes": 5809,
-      "note": "Stateless fallback path in BIP-363 draft for safe wallet recovery when stateful counter is lost."
+      "pk_bytes": 48,
+      "pk_plus_sig_bytes": 5825,
+      "note": "Stateless fallback path (2^40 budget, 48 B PK) in current SHRINCS/shrincs-bip specification."
     }
   ]
 }

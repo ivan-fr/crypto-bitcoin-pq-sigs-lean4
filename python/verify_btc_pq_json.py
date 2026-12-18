@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.3.0).
+Exact int/Fraction Cryptographic, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.4.0).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -52,8 +52,8 @@ def verify_sha256_manifest(repo_dir: Path) -> int:
     if not manifest.exists():
         raise AssertionError("Missing data/SHA256SUMS")
     lines = [ln.strip() for ln in manifest.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    if len(lines) != 6:
-        raise AssertionError(f"Expected 6 entries in data/SHA256SUMS, got {len(lines)}")
+    if len(lines) != 7:
+        raise AssertionError(f"Expected 7 entries in data/SHA256SUMS, got {len(lines)}")
     for ln in lines:
         parts = ln.split()
         if len(parts) != 2:
@@ -504,6 +504,267 @@ def verify_p2mr_vectors(repo_dir: Path) -> tuple[int, int, int]:
     return len(vdata["bip350_bech32m_vectors"]), len(vdata["bip341_bip360_interop_vectors"]), len(vdata["p2mr_signed_vectors"])
 
 
+def decode_compact_size_canonical(data: bytes) -> tuple[int, int]:
+    if not data:
+        raise ValueError("CompactSize truncated")
+    b0 = data[0]
+    if b0 < 253:
+        return b0, 1
+    if b0 == 0xFD:
+        if len(data) < 3:
+            raise ValueError("CompactSize u16 truncated")
+        v = int.from_bytes(data[1:3], "little")
+        if v < 253:
+            raise ValueError("CompactSize non-minimal u16")
+        return v, 3
+    if b0 == 0xFE:
+        if len(data) < 5:
+            raise ValueError("CompactSize u32 truncated")
+        v = int.from_bytes(data[1:5], "little")
+        if v <= 0xFFFF:
+            raise ValueError("CompactSize non-minimal u32")
+        return v, 5
+    if len(data) < 9:
+        raise ValueError("CompactSize u64 truncated")
+    v = int.from_bytes(data[1:9], "little")
+    if v <= 0xFFFFFFFF:
+        raise ValueError("CompactSize non-minimal u64")
+    return v, 9
+
+
+def decode_bech32m_strict(addr: str) -> tuple[str, int, bytes]:
+    if len(addr) < 8 or len(addr) > 90:
+        raise ValueError("bad length")
+    if addr != addr.lower() and addr != addr.upper():
+        raise ValueError("mixed case")
+    low = addr.lower()
+    pos = low.rfind("1")
+    if pos < 1 or pos + 7 > len(low):
+        raise ValueError("bad separator")
+    hrp = low[:pos]
+    data_part = low[pos + 1:]
+    vals = []
+    for ch in data_part:
+        idx = BECH32_CHARSET.find(ch)
+        if idx < 0:
+            raise ValueError("bad charset")
+        vals.append(idx)
+    hrp_exp = [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
+    if bech32_polymod(hrp_exp + vals) != BECH32M_CONST:
+        raise ValueError("bad checksum")
+    payload = vals[:-6]
+    witver = payload[0]
+    if witver < 1 or witver > 16:
+        raise ValueError("bad witver")
+    acc = 0
+    bits = 0
+    out = []
+    for v in payload[1:]:
+        acc = (acc << 5) | v
+        bits += 5
+        while bits >= 8:
+            bits -= 8
+            out.append((acc >> bits) & 0xFF)
+    if bits >= 5 or ((acc << (8 - bits)) & 0xFF) != 0:
+        raise ValueError("bad padding")
+    return hrp, witver, bytes(out)
+
+
+def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
+    cdata = json.loads(repo_dir.joinpath("data", "bitcoin_core_p2mr_vectors.json").read_text(encoding="utf-8"))
+
+    def tagged_hash(tag: bytes, msg: bytes) -> bytes:
+        th = hashlib.sha256(tag).digest()
+        return hashlib.sha256(th + th + msg).digest()
+
+    def tap_leaf_hash(lv: int, script: bytes) -> bytes:
+        return tagged_hash(b"TapLeaf", bytes([lv]) + encode_compact_size(len(script)) + script)
+
+    def tap_branch_hash(a: bytes, b: bytes) -> bytes:
+        return tagged_hash(b"TapBranch", (a + b) if a <= b else (b + a))
+
+    def verify_wotsc_root_wire(radices: list[int], bz: int, target_sum: int, ctr_bytes: int,
+                               pk_seed: bytes, sighash: bytes, raw_sig: bytes) -> bytes:
+        if len(raw_sig) != ctr_bytes + 16 * len(radices):
+            raise ValueError("sig length mismatch")
+        ctr = int.from_bytes(raw_sig[:ctr_bytes], "big")
+        w_prod = 1
+        for w in radices:
+            w_prod *= w
+        xof_b = xof_bit_width(w_prod)
+        total_bits = xof_b + bz
+        num_blocks = (total_bits + 255) // 256
+        xof_bytes = b"".join(
+            hashlib.sha256(b"WOTSC_MSG" + pk_seed + sighash + ctr.to_bytes(4, "big") + bytes([j])).digest()
+            for j in range(num_blocks)
+        )
+        raw = int.from_bytes(xof_bytes, "big") & ((1 << total_bits) - 1)
+        if (raw >> xof_b) != 0 or raw >= w_prod:
+            raise ValueError("XOF domain rejected")
+        val = raw
+        digits = []
+        for w in radices:
+            digits.append(val % w)
+            val //= w
+        if val != 0 or sum(digits) != target_sum:
+            raise ValueError("XOF sum rejected")
+        tips = []
+        off = ctr_bytes
+        for i, (w, d) in enumerate(zip(radices, digits)):
+            x = raw_sig[off:off + 16]
+            off += 16
+            for step in range(d, w - 1):
+                x = hashlib.sha256(b"WOTSC_F" + pk_seed + i.to_bytes(2, "big") + step.to_bytes(2, "big") + x).digest()[:16]
+            tips.append(x)
+        return hashlib.sha256(b"WOTSC_PK" + pk_seed + b"".join(tips)).digest()[:16]
+
+    def verify_witness(spk: bytes, sig: bytes, leaf: bytes, cb: bytes, sighash: bytes,
+                       radices: list[int], bz: int, target_sum: int, ctr_bytes: int) -> None:
+        if len(spk) != 34 or spk[:2] != b"\x52\x20":
+            raise ValueError("bad spk")
+        if len(cb) < 1 or (len(cb) - 1) % 32 != 0:
+            raise ValueError("bad cb")
+        cur = tap_leaf_hash(cb[0] & 0xFE, leaf)
+        for i in range((len(cb) - 1) // 32):
+            cur = tap_branch_hash(cur, cb[1 + 32 * i:1 + 32 * (i + 1)])
+        if cur != spk[2:]:
+            raise ValueError("P2MR root mismatch")
+        if len(leaf) != 34 or leaf[0] != 0x20 or leaf[33] != 0xBC:
+            raise ValueError("bad leaf script")
+        pk_seed = leaf[1:17]
+        pk_root = leaf[17:33]
+        if len(sig) == 325:
+            leaf_idx = sig[0]
+            wr = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, sig[1:197])
+            node = hashlib.sha256(b"XMSS_LEAF" + pk_seed + leaf_idx.to_bytes(4, "big") + wr).digest()[:16]
+            idx = leaf_idx
+            for lvl in range(1, 9):
+                sib = sig[197 + 16 * (lvl - 1):197 + 16 * lvl]
+                ppos = idx >> 1
+                left, right = (node, sib) if (idx & 1) == 0 else (sib, node)
+                node = hashlib.sha256(b"XMSS_NODE" + pk_seed + bytes([lvl]) + ppos.to_bytes(4, "big") + left + right).digest()[:16]
+                idx = ppos
+            if node != pk_root:
+                raise ValueError("XMSS root mismatch")
+        else:
+            comp = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, sig)
+            if comp != pk_root:
+                raise ValueError("WOTS+C root mismatch")
+
+    pos_by_name = {}
+    for v in cdata["positive_vectors"]:
+        name = v["name"]
+        pos_by_name[name] = v
+        root = bytes.fromhex(v["p2mr_root_hex"])
+        spk = bytes.fromhex(v["p2mr_script_pubkey_hex"])
+        if spk != b"\x52\x20" + root:
+            raise AssertionError(f"Core vector spk mismatch: {name}")
+        if encode_segwit_bech32m("bc", 2, root) != v["p2mr_bech32m_address"]:
+            raise AssertionError(f"Core vector bc1z mismatch: {name}")
+        hrp, wver, wprog = decode_bech32m_strict(v["p2mr_bech32m_address"])
+        if (hrp, wver, wprog) != ("bc", 2, root):
+            raise AssertionError(f"Core vector bc1z decode mismatch: {name}")
+
+        leaf = bytes.fromhex(v["leaf_script_hex"])
+        cb = bytes.fromhex(v["control_block_hex"])
+        sig = bytes.fromhex(v["signature_hex"])
+        lh = tap_leaf_hash(v["leaf_version"], leaf)
+        if lh.hex() != v["tapleaf_hash_hex"]:
+            raise AssertionError(f"Core vector tapleaf mismatch: {name}")
+
+        tx = v["tx"]
+        prev_txid = bytes.fromhex(tx["prev_txid_le_hex"])
+        out_bytes = b"".join(
+            o["value_sats"].to_bytes(8, "little")
+            + encode_compact_size(len(bytes.fromhex(o["script_pubkey_hex"])))
+            + bytes.fromhex(o["script_pubkey_hex"])
+            for o in tx["outputs"]
+        )
+        nw = (
+            tx["version"].to_bytes(4, "little", signed=True)
+            + b"\x01" + prev_txid + tx["prev_vout"].to_bytes(4, "little") + b"\x00" + tx["sequence"].to_bytes(4, "little")
+            + encode_compact_size(len(tx["outputs"])) + out_bytes + tx["locktime"].to_bytes(4, "little")
+        )
+        if nw.hex() != tx["non_witness_tx_hex"] or len(nw) != v["non_witness_bytes"]:
+            raise AssertionError(f"Core vector non-witness tx mismatch: {name}")
+
+        sh_pre = (
+            b"\x00\x00"
+            + tx["version"].to_bytes(4, "little", signed=True)
+            + tx["locktime"].to_bytes(4, "little")
+            + hashlib.sha256(prev_txid + tx["prev_vout"].to_bytes(4, "little")).digest()
+            + hashlib.sha256(tx["spent_value_sats"].to_bytes(8, "little")).digest()
+            + hashlib.sha256(encode_compact_size(len(spk)) + spk).digest()
+            + hashlib.sha256(tx["sequence"].to_bytes(4, "little")).digest()
+            + hashlib.sha256(out_bytes).digest()
+            + b"\x02" + (0).to_bytes(4, "little") + lh + b"\x00" + (0xFFFFFFFF).to_bytes(4, "little")
+        )
+        sighash = tagged_hash(b"TapSighash", sh_pre)
+        if sighash.hex() != v["tap_sighash_hex"]:
+            raise AssertionError(f"Core vector TapSighash mismatch: {name}")
+
+        verify_witness(spk, sig, leaf, cb, sighash, v["radices"], v["b_z"], v["target_sum"], v["ctr_bytes"])
+        wit = 2 + 1 + compact_size_len(len(sig)) + len(sig) + compact_size_len(len(leaf)) + len(leaf) + compact_size_len(len(cb)) + len(cb)
+        wu = 4 * len(nw) + wit
+        vb = (wu + 3) // 4
+        if (len(sig), wit, wu, vb) != (v["sig_bytes"], v["witness_bytes"], v["weight_wu"], v["vbytes"]):
+            raise AssertionError(f"Core vector weight/vB mismatch: {name}")
+
+    for nv in cdata["negative_vectors"]:
+        kind = nv["kind"]
+        if kind == "non_minimal_compact_size":
+            rejected = False
+            try:
+                decode_compact_size_canonical(bytes.fromhex(nv["bytes_hex"]))
+            except ValueError:
+                rejected = True
+            if not rejected:
+                raise AssertionError(f"Negative vector accepted: {nv['name']}")
+        elif kind == "invalid_bech32m":
+            rejected = False
+            try:
+                decode_bech32m_strict(nv["address"])
+            except ValueError:
+                rejected = True
+            if not rejected:
+                raise AssertionError(f"Negative vector accepted: {nv['name']}")
+        elif kind == "wrong_tagged_hash":
+            leaf = bytes.fromhex(nv["leaf_script_hex"])
+            bad = tagged_hash(nv["wrong_tag"].encode("ascii"), b"\xc0" + encode_compact_size(len(leaf)) + leaf)
+            if bad.hex() == nv["expected_tapleaf_hash_hex"]:
+                raise AssertionError(f"Negative vector accepted: {nv['name']}")
+        elif kind == "mutated_witness":
+            base = pos_by_name[nv["base_vector"]]
+            spk = bytes.fromhex(base["p2mr_script_pubkey_hex"])
+            sig = bytearray(bytes.fromhex(base["signature_hex"]))
+            leaf = bytearray(bytes.fromhex(base["leaf_script_hex"]))
+            cb = bytearray(bytes.fromhex(base["control_block_hex"]))
+            sh = bytearray(bytes.fromhex(base["tap_sighash_hex"]))
+            tgt = nv["mutate_target"]
+            idx = nv["byte_index"]
+            mask = nv["xor_mask"]
+            if tgt == "signature":
+                sig[idx] ^= mask
+            elif tgt == "leaf_script":
+                leaf[idx] ^= mask
+            elif tgt == "control_block":
+                cb[idx] ^= mask
+            elif tgt == "sighash":
+                sh[idx] ^= mask
+            rejected = False
+            try:
+                verify_witness(spk, bytes(sig), bytes(leaf), bytes(cb), bytes(sh),
+                               base["radices"], base["b_z"], base["target_sum"], base["ctr_bytes"])
+            except ValueError:
+                rejected = True
+            if not rejected:
+                raise AssertionError(f"Negative witness tamper accepted: {nv['name']}")
+        else:
+            raise AssertionError(f"Unknown negative vector kind: {kind}")
+
+    return len(cdata["positive_vectors"]), len(cdata["negative_vectors"])
+
+
 def fors_upper_scaled_int(q_log2: int, h: int, k: int, a: int, b_fc: int,
                           target_bits: int, r_cut: int, prec: int) -> int:
     unit = 1 << prec
@@ -660,7 +921,7 @@ def check_paper_sync(repo_dir: Path) -> int:
             raise AssertionError(f"Paper missing SLH-DSA-C table row ({comp_b} B / {ult_b} B)")
         checks += 1
 
-    key_econ_sigs = {64, 7856, 6304, 5777, 4912, 4204, 2420, 3352, 2822, 2568, 666, 324, 325, 212, 196}
+    key_econ_sigs = {64, 7856, 6304, 5777, 4912, 4204, 2420, 3352, 2822, 2568, 666, 548, 325, 266, 212, 196}
     for r in edata["schemes"]:
         if r["sig_bytes"] in key_econ_sigs:
             sb = str(r["sig_bytes"])
@@ -670,6 +931,19 @@ def check_paper_sync(repo_dir: Path) -> int:
             if not pat.search(tex_nocomma):
                 raise AssertionError(f"Paper missing BIP-360 table row (sig={sb}, vB={vb}, tx/blk={tx})")
             checks += 1
+
+    # Verify Bitcoin Core P2MR end-to-end vectors (bitcoin_core_p2mr_vectors.json) are referenced in paper
+    cdata = json.loads(repo_dir.joinpath("data", "bitcoin_core_p2mr_vectors.json").read_text(encoding="utf-8"))
+    if "bitcoin" not in tex_nocomma.lower() or "p2mr" not in tex_nocomma.lower():
+        raise AssertionError("Paper missing Bitcoin Core P2MR vector section")
+    for v in cdata["positive_vectors"]:
+        sb = str(v["sig_bytes"])
+        wu = str(v["weight_wu"])
+        vb = str(v["vbytes"])
+        pat = re.compile(rf"\b{sb}\b[^\n]*\b{wu}\b[^\n]*\b{vb}\b")
+        if not pat.search(tex_nocomma):
+            raise AssertionError(f"Paper missing Bitcoin Core P2MR vector stats ({v['name']}: sig={sb}, wu={wu}, vb={vb})")
+        checks += 1
 
     # Verify Table 5 (Quantum EUF-CMA & Classical ROM centibit accounting rows) in paper against JSON
     adata = json.loads(repo_dir.joinpath("data", "quantum_euf_cma_accounting.json").read_text(encoding="utf-8"))
@@ -702,7 +976,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.3.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.4.0)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
@@ -722,10 +996,13 @@ def main() -> int:
     print(f"[PASS] Chain 4C: Verified {n_slh} stateless BTC-SLH-DSA-C + {n_fips} FIPS 205 bounds in exact Fraction.")
 
     n_econ = verify_bip360_json(args.repo_dir)
-    print(f"[PASS] Chain 4D: Verified all {n_econ}/{n_econ} BIP-141/BIP-360 economics rows (incl. SHRINCS BIP-363).")
+    print(f"[PASS] Chain 4D: Verified all {n_econ}/{n_econ} BIP-141/BIP-360 economics rows (incl. current SHRINCS 548B & AvilaLabs P2QOP 266B).")
 
     n_b350, n_iop, n_vec = verify_p2mr_vectors(args.repo_dir)
     print(f"[PASS] Chain 4E: Verified 5/5 CAVP SHA-256 + {n_b350}/2 BIP-350 + {n_iop}/3 BIP-341/360 interop + {n_vec}/5 live exact-XOF P2MR vectors.")
+
+    n_cpos, n_cneg = verify_bitcoin_core_p2mr_vectors(args.repo_dir)
+    print(f"[PASS] Chain 4E2: Verified ALL {n_cpos}/{n_cpos} end-to-end Bitcoin Core P2MR vectors + {n_cneg}/{n_cneg} negative tamper vectors.")
 
     n_acct = verify_quantum_euf_cma_json_and_lean(args.repo_dir)
     print(f"[PASS] Chain 4F: Verified ALL {n_acct}/42 Quantum EUF-CMA & Classical ROM centibit accounting rows + Lean QuantumEUFCMA.lean sync.")

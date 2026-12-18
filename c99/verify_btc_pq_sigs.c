@@ -456,11 +456,12 @@ static int xof_top_zero_ok(const uint8_t *bytes, size_t total_bytes, size_t xof_
     return 1;
 }
 
-static int verify_wotsc(size_t n, const uint16_t *radices, size_t l_total,
-                        size_t b_z, size_t target_sum,
-                        const uint8_t *pk_seed, const uint8_t *pk_root,
-                        const uint8_t *msg, size_t msg_len,
-                        uint32_t ctr, const uint8_t chains[][32], size_t chains_len) {
+static int compute_wotsc_root(size_t n, const uint16_t *radices, size_t l_total,
+                              size_t b_z, size_t target_sum,
+                              const uint8_t *pk_seed,
+                              const uint8_t *msg, size_t msg_len,
+                              uint32_t ctr, const uint8_t chains[][32], size_t chains_len,
+                              uint8_t out_root[32]) {
     if (chains_len != l_total || n == 0 || n > 32 || l_total > 64) return 0;
     size_t xof_b = compute_xof_bits(radices, l_total);
     size_t total_bits = xof_b + b_z;
@@ -490,9 +491,71 @@ static int verify_wotsc(size_t n, const uint16_t *radices, size_t l_total,
             memcpy(tips[i], next, n);
         }
     }
+    compress_pk(pk_seed, n, tips, l_total, out_root);
+    return 1;
+}
+
+static int verify_wotsc(size_t n, const uint16_t *radices, size_t l_total,
+                        size_t b_z, size_t target_sum,
+                        const uint8_t *pk_seed, const uint8_t *pk_root,
+                        const uint8_t *msg, size_t msg_len,
+                        uint32_t ctr, const uint8_t chains[][32], size_t chains_len) {
     uint8_t computed_root[32];
-    compress_pk(pk_seed, n, tips, l_total, computed_root);
+    if (!compute_wotsc_root(n, radices, l_total, b_z, target_sum, pk_seed, msg, msg_len, ctr, chains, chains_len, computed_root)) {
+        return 0;
+    }
     return memcmp(computed_root, pk_root, n) == 0;
+}
+
+static int verify_xmss_wotsc_q256_wire(const uint8_t pk_seed[16], const uint8_t pk_root[16],
+                                       const uint8_t msg[32], const uint8_t *sig, size_t sig_len) {
+    if (sig_len != 325U) return 0;
+    static const uint16_t r196[12] = {1024,1024,1024,1024,1024,1024,1024,1024,1024,1024,1024,1024};
+    uint32_t leaf_idx = (uint32_t)sig[0];
+    uint32_t ctr = ((uint32_t)sig[1] << 24) | ((uint32_t)sig[2] << 16) |
+                   ((uint32_t)sig[3] << 8)  | (uint32_t)sig[4];
+    uint8_t chains[12][32];
+    for (size_t i = 0; i < 12; ++i) {
+        memcpy(chains[i], sig + 5 + 16 * i, 16);
+    }
+    uint8_t wots_root[32];
+    if (!compute_wotsc_root(16, r196, 12, 8, 7135, pk_seed, msg, 32, ctr, chains, 12, wots_root)) {
+        return 0;
+    }
+    uint8_t buf[64], dig[32], cur[16];
+    memcpy(buf, "XMSS_LEAF", 9);
+    memcpy(buf + 9, pk_seed, 16);
+    buf[25] = (uint8_t)(leaf_idx >> 24);
+    buf[26] = (uint8_t)(leaf_idx >> 16);
+    buf[27] = (uint8_t)(leaf_idx >> 8);
+    buf[28] = (uint8_t)(leaf_idx & 0xffU);
+    memcpy(buf + 29, wots_root, 16);
+    sha256_oneshot(buf, 45, dig);
+    memcpy(cur, dig, 16);
+
+    uint32_t idx = leaf_idx;
+    for (size_t lvl = 1; lvl <= 8; ++lvl) {
+        const uint8_t *sib = sig + 197 + 16 * (lvl - 1);
+        uint32_t ppos = idx >> 1;
+        memcpy(buf, "XMSS_NODE", 9);
+        memcpy(buf + 9, pk_seed, 16);
+        buf[25] = (uint8_t)lvl;
+        buf[26] = (uint8_t)(ppos >> 24);
+        buf[27] = (uint8_t)(ppos >> 16);
+        buf[28] = (uint8_t)(ppos >> 8);
+        buf[29] = (uint8_t)(ppos & 0xffU);
+        if ((idx & 1U) == 0U) {
+            memcpy(buf + 30, cur, 16);
+            memcpy(buf + 46, sib, 16);
+        } else {
+            memcpy(buf + 30, sib, 16);
+            memcpy(buf + 46, cur, 16);
+        }
+        sha256_oneshot(buf, 62, dig);
+        memcpy(cur, dig, 16);
+        idx = ppos;
+    }
+    return memcmp(cur, pk_root, 16) == 0;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1096,8 +1159,8 @@ int main(void) {
         cur = oe + 1;
     }
     free(econ_json);
-    if (econ_count != 20) {
-        fprintf(stderr, "FAIL: expected 20 BIP-360 economics rows, got %d\n", econ_count);
+    if (econ_count != 21) {
+        fprintf(stderr, "FAIL: expected 21 BIP-360 economics rows, got %d\n", econ_count);
         return 1;
     }
     /* Tamper 8: Mutated BIP-360 witness weight (+1 WU) MUST fail exact check */
@@ -1106,7 +1169,7 @@ int main(void) {
         fprintf(stderr, "FAIL Tamper 8\n");
         return 1;
     }
-    printf("[PASS] Chain 2C: All 20/20 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. SHRINCS BIP-363).\n");
+    printf("[PASS] Chain 2C: All 21/21 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. current SHRINCS 548B & AvilaLabs P2QOP 266B).\n");
 
     /* Part D: Exact 3,328-Bit Quantum EUF-CMA & Classical ROM Security Accounting (42 Profiles) + Tamper 11 */
     char *acct_json = read_entire_file("data/quantum_euf_cma_accounting.json");
@@ -1216,6 +1279,121 @@ int main(void) {
         return 1;
     }
     printf("[PASS] Chain 2D: All 42/42 Quantum EUF-CMA & Classical ROM centibit accounting rows verified in exact 3,328-bit integer arithmetic.\n");
-    printf("[PASS] Chain 2E: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
+
+    /* Part E: End-to-End Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC Vectors (data/bitcoin_core_p2mr_vectors.json) */
+    char *core_json = read_entire_file("data/bitcoin_core_p2mr_vectors.json");
+    if (!core_json) {
+        fprintf(stderr, "FAIL: could not open data/bitcoin_core_p2mr_vectors.json\n");
+        return 1;
+    }
+    const char *pvecs = strstr(core_json, "\"positive_vectors\"");
+    if (!pvecs) { free(core_json); return 1; }
+    cur = strchr(pvecs, '[');
+    if (!cur) { free(core_json); return 1; }
+    ++cur;
+    int core_count = 0;
+    while (1) {
+        while (*cur && (*cur == ' ' || *cur == '\t' || *cur == '\n' || *cur == '\r' || *cur == ',')) ++cur;
+        if (*cur != '{') break;
+        const char *os = cur;
+        const char *oe = find_matching_brace(os);
+        if (!oe) { free(core_json); return 1; }
+
+        char name[128], leaf_hex[128], cb_hex[128], root_hex[96], spk_hex[96], bc1z_exp[128], sh_hex[96], sig_hex[1024];
+        uint64_t b_z = 0, target_sum = 0, ctr_bytes = 0, sig_b = 0, nw_b = 0, wit_b = 0, wu = 0, vb = 0;
+        uint16_t radices[64];
+        size_t l_total = 0;
+        if (!parse_str_field(os, oe, "name", name, sizeof(name)) ||
+            !parse_u16_array(os, oe, "radices", radices, 64, &l_total) ||
+            !parse_u64_field(os, oe, "b_z", &b_z) ||
+            !parse_u64_field(os, oe, "target_sum", &target_sum) ||
+            !parse_u64_field(os, oe, "ctr_bytes", &ctr_bytes) ||
+            !parse_u64_field(os, oe, "sig_bytes", &sig_b) ||
+            !parse_u64_field(os, oe, "non_witness_bytes", &nw_b) ||
+            !parse_u64_field(os, oe, "witness_bytes", &wit_b) ||
+            !parse_u64_field(os, oe, "weight_wu", &wu) ||
+            !parse_u64_field(os, oe, "vbytes", &vb) ||
+            !parse_str_field(os, oe, "leaf_script_hex", leaf_hex, sizeof(leaf_hex)) ||
+            !parse_str_field(os, oe, "control_block_hex", cb_hex, sizeof(cb_hex)) ||
+            !parse_str_field(os, oe, "p2mr_root_hex", root_hex, sizeof(root_hex)) ||
+            !parse_str_field(os, oe, "p2mr_script_pubkey_hex", spk_hex, sizeof(spk_hex)) ||
+            !parse_str_field(os, oe, "p2mr_bech32m_address", bc1z_exp, sizeof(bc1z_exp)) ||
+            !parse_str_field(os, oe, "tap_sighash_hex", sh_hex, sizeof(sh_hex)) ||
+            !parse_str_field(os, oe, "signature_hex", sig_hex, sizeof(sig_hex))) {
+            fprintf(stderr, "FAIL: malformed Bitcoin Core P2MR vector %d\n", core_count);
+            free(core_json);
+            return 1;
+        }
+        uint8_t leaf[64], cb[64], root[32], spk[64], sighash[32], sig[512];
+        size_t l_len = 0, cb_len = 0, r_len = 0, spk_len = 0, sh_len = 0, s_len = 0;
+        if (!hex_to_bytes(leaf_hex, leaf, sizeof(leaf), &l_len) ||
+            !hex_to_bytes(cb_hex, cb, sizeof(cb), &cb_len) ||
+            !hex_to_bytes(root_hex, root, sizeof(root), &r_len) ||
+            !hex_to_bytes(spk_hex, spk, sizeof(spk), &spk_len) ||
+            !hex_to_bytes(sh_hex, sighash, sizeof(sighash), &sh_len) ||
+            !hex_to_bytes(sig_hex, sig, sizeof(sig), &s_len) ||
+            l_len != 34U || leaf[0] != 0x20U || leaf[33] != 0xbcU ||
+            r_len != 32U || spk_len != 34U || spk[0] != 0x52U || spk[1] != 0x20U ||
+            memcmp(spk + 2, root, 32) != 0 || sh_len != 32U || s_len != (size_t)sig_b) {
+            fprintf(stderr, "FAIL: malformed hex/framing in Bitcoin Core vector %s\n", name);
+            free(core_json);
+            return 1;
+        }
+        if (!p2mr_verify_control_block(root, leaf, l_len, cb, cb_len)) {
+            fprintf(stderr, "FAIL: P2MR control block failed on %s\n", name);
+            free(core_json);
+            return 1;
+        }
+        char bc1z_got[128];
+        if (!bech32m_encode_segwit("bc", 2, root, 32, bc1z_got, sizeof(bc1z_got)) ||
+            strcmp(bc1z_got, bc1z_exp) != 0) {
+            fprintf(stderr, "FAIL: bc1z mismatch on %s\n", name);
+            free(core_json);
+            return 1;
+        }
+        const uint8_t *pk_seed = leaf + 1;
+        const uint8_t *pk_root = leaf + 17;
+        int ok = 0;
+        if (s_len == 325U) {
+            ok = verify_xmss_wotsc_q256_wire(pk_seed, pk_root, sighash, sig, s_len);
+            uint8_t bad_sig[512];
+            memcpy(bad_sig, sig, s_len);
+            bad_sig[250] ^= 0x01U;
+            if (verify_xmss_wotsc_q256_wire(pk_seed, pk_root, sighash, bad_sig, s_len)) ok = 0;
+        } else {
+            uint32_t ctr = 0;
+            for (size_t b = 0; b < (size_t)ctr_bytes; ++b) {
+                ctr = (ctr << 8) | (uint32_t)sig[b];
+            }
+            uint8_t chains[64][32];
+            for (size_t i = 0; i < l_total; ++i) {
+                memcpy(chains[i], sig + ctr_bytes + 16 * i, 16);
+            }
+            ok = verify_wotsc(16, radices, l_total, (size_t)b_z, (size_t)target_sum,
+                              pk_seed, pk_root, sighash, 32, ctr, chains, l_total);
+            /* Negative tamper: 1-bit flip in chain 0 MUST fail */
+            chains[0][0] ^= 0x01U;
+            if (verify_wotsc(16, radices, l_total, (size_t)b_z, (size_t)target_sum,
+                             pk_seed, pk_root, sighash, 32, ctr, chains, l_total)) ok = 0;
+        }
+        uint64_t exp_wit = 2U + 1U + compact_size_len(s_len) + s_len +
+                           compact_size_len(l_len) + l_len + compact_size_len(cb_len) + cb_len;
+        uint64_t exp_wu = 4U * nw_b + exp_wit;
+        uint64_t exp_vb = (exp_wu + 3U) / 4U;
+        if (!ok || exp_wit != wit_b || exp_wu != wu || exp_vb != vb) {
+            fprintf(stderr, "FAIL: signature or weight check failed on %s\n", name);
+            free(core_json);
+            return 1;
+        }
+        core_count++;
+        cur = oe + 1;
+    }
+    free(core_json);
+    if (core_count != 5) {
+        fprintf(stderr, "FAIL: expected 5 Bitcoin Core P2MR vectors, got %d\n", core_count);
+        return 1;
+    }
+    printf("[PASS] Chain 2E: All 5/5 end-to-end Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC vectors verified (196B/211B/243B/325B + tamper).\n");
+    printf("[PASS] Chain 2F: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
     return 0;
 }

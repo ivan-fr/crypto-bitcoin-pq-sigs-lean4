@@ -41,10 +41,12 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 193 audited theorems),
-  standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
-  Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.3.0}).}
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 196 audited theorems),
+  Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), zero-dependency Rust reference verifier,
+  end-to-end Bitcoin Core BIP-360 P2MR vectors, standalone zero-pruning C99 Pareto frontier
+  reproducer, independent C99, Julia, and zero-float Python verifiers, and SHA-256 certificate
+  manifests are archived in the companion repository \texttt{crypto-bitcoin-pq-sigs-lean4}
+  (\texttt{v1.4.0}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -58,7 +60,7 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits an output solely to a 32-byte Merkle root, every spending
 transaction must reveal its public key inside the witness leaf script alongside the signature.
 We present a pure-kernel Lean 4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero
-\texttt{axiom}, zero \texttt{native\_decide}, \textbf{193 kernel-audited theorems}) and an exact
+\texttt{axiom}, zero \texttt{native\_decide}, \textbf{196 kernel-audited theorems}) and an exact
 zero-float combinatorial optimization of hash-based post-quantum signatures relying exclusively on
 FIPS~180-4 $\SHATWO$. Our Lean~4 proofs certify the combinatorial antichain, exact DP cardinality,
 exact deterministic counter-mode XOF bijection, zero-float rational $\FORSC$ bounds, official
@@ -89,8 +91,10 @@ $q_{\max} \in \{2^{64}, 2^{40}, 2^{32}, 2^{30}, 2^{20}, 256, 16, 4, 1\}$, reachi
 \textbf{4,912~B} ($\le 2^{24}$ ops) and \textbf{4,204~B} ($\le 2^{27}$ ops) at $q = 2^{64}$,
 \textbf{3,352~B} at $q = 2^{32}$, and \textbf{2,822~B} / \textbf{2,568~B} at $q = 2^{20}$
 ($128$-bit classical / $64$-bit quantum security), benchmarked transparently alongside NIST
-FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203 ($\mathrm{PORS{+}FP}$), and draft BIP-363
-$\mathrm{SHRINCS}$ ($324$~B stateful / $5{,}777$~B stateless fallback).
+FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203 ($\mathrm{PORS{+}FP}$), current BIP-363
+$\mathrm{SHRINCS}$ ($48$~B PK, $548$--$4{,}615$~B stateful superseding the August 2026 $324$~B
+draft, $5{,}777$~B stateless fallback at $q=2^{40}$), and AvilaLabs $\mathrm{P2QOP}$ ($266$~B
+one-time $\WOTSC$ W-leaf).
 
 Third, we formally prove the \textbf{BIP-360 Witness-Economics Inversion} under an
 \textbf{idealized homogeneous $4{,}000{,}000~\WU$ block-weight model} (1-in, 2-out \texttt{P2MR},
@@ -103,8 +107,10 @@ reaches $4{,}366$~tx/block ($229~\vB$, $2.32\times$ $\mathrm{FALCON\text{-}512}$
 UTXO $\WOTSC$ ($196$~B, $128/64$-bit nominal; $61.33$/$57.49$~bits tight/conservative QROM)
 reaches $5{,}095$~tx/block ($197~\vB$, $78.5\%$ of P2TR Schnorr). Across all 42 profiles, our
 pure-kernel QROM accounting certifies $61.00$--$61.50$~tight bits (matching FIPS~205's $61.20$~bits)
-and $57.49$--$61.50$~conservative chain-hybrid bits at $n=16$, cross-verified across four
-independent zero-float toolchains with 22/22 adversarial tamper rejections.
+and $57.49$--$61.50$~conservative chain-hybrid bits at $n=16$, accompanied by a Draft BIP
+(\texttt{OP\_CHECKSIG\_WOTSC}), a zero-dependency Rust reference verifier, and end-to-end
+Bitcoin Core \texttt{P2MR} vectors cross-verified across five independent toolchains with
+32/32 adversarial tamper rejections.
 \end{abstract}
 
 \maketitle
@@ -144,11 +150,23 @@ Recent Bitcoin-focused hash-based signature work---notably
 $\mathrm{SPHINCS{+}C}$ (H\"ulsing et al.~\cite{sphincsc}, compressing FIPS~205 $128\text{s}$
 from $7{,}856$~B to $6{,}304$~B via checksum-free $\WOTSC$ and forced-zero $\FORSC$),
 Bitcoin-tailored stateless designs by Kudinov and Nick~\cite{blockstream2025} using
-$\mathrm{PORS{+}FP}$ for reduced signing budgets ($q \in \{2^{40}, 2^{30}, 2^{20}\}$), and
+$\mathrm{PORS{+}FP}$ for reduced signing budgets ($q \in \{2^{40}, 2^{30}, 2^{20}\}$),
 draft BIP-363 $\mathrm{SHRINCS}$ by Nick, Kudinov, Heilman, and conduition~\cite{bip363}
-pairing a compact stateful unbalanced XMSS primary path ($324$~B initial signature) with a
-$5{,}777$~B stateless fallback---shows that hash-based signatures can become highly competitive
-for Bitcoin. Yet three foundational gaps remain:
+pairing a flexible stateful XMSS primary path (revised in the current \texttt{SHRINCS/shrincs-bip}
+specification to a $48$~B public key and $548$--$4{,}615$~B stateful signatures using $w=16$,
+$32$ chains, superseding the earlier August 2026 $324$~B draft) with a $5{,}777$~B stateless
+fallback ($q = 2^{40}$), and AvilaLabs' draft $\mathrm{P2QOP}$ (Pay-to-Quantum-Occluded-Pair,
+witness~v3)~\cite{p2qop} combining a key-recovered \texttt{secp256k1} Schnorr E-leaf
+($66.00~\vB$) with a $266$~B one-time $16{\times}256$ $\WOTSC$ W-leaf ($S=2{,}040$, ${\sim}748$
+average grinding trials, ${\sim}2{,}060$ compressions, $126.25~\vB$ default W input with
+$41.75~\vB$ same-address follower inputs, three draft BIPs, Python/Rust references, and an
+experimental Bitcoin Core branch)---shows that hash-based signatures can become highly
+competitive for Bitcoin. In complementary Lean~4 formal verification work,
+McClelland's \texttt{btc-verified}~\cite{btcverified} formalizes Bitcoin's core serialization
+(\texttt{CompactSize}), $\SHATWO$/Merkle trees, transactions, and mainnet block validation in
+Lean~4 with Mathlib, whereas our zero-Mathlib library targets post-quantum hash-based signature
+combinatorics, exact Pareto frontiers, BIP-360 \texttt{P2MR}, and Quantum EUF-CMA reductions.
+Yet three foundational gaps remain:
 \begin{enumerate}
   \item \emph{Exact verifier-domain alignment and zero-float mixed-radix optimality.}
     Prior parameter searches focused on uniform-radix $\WOTSC$ ($w_0 = \dots = w_{\ell-1} = w$),
@@ -209,13 +227,16 @@ We address these gaps with five verifiable contributions:
     $\mathrm{RatQ}$ parametrized over explicit query-bound structures, and certify exact $0.01$-bit
     tight and conservative chain-hybrid security levels across all 42 profiles
     (Theorem~\ref{thm:eufcma_accounting}).
-  \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance and 4-Chain Zero-Float Verification
-    (Section~\ref{sec:verification}).} All \textbf{193 theorems} in standalone Lean~4.37.0 (zero
-    Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero \texttt{native\_decide}) are audited
-    strictly within \texttt{[propext, Classical.choice, Quot.sound]}, include bit-exact
-    \texttt{TapLeaf}, \texttt{TapBranch}, \texttt{CompactSize} (1/3/5/9-byte), \texttt{OP\_2},
-    and \texttt{bc1z} Bech32m proofs, and are cross-checked by strict C99 (\texttt{-Werror}),
-    pure-stdlib Julia, and AST-audited zero-float Python with \textbf{22/22 negative tamper rejections}.
+  \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance, Draft BIP, Zero-Dependency Rust
+    Verifier, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{196 theorems}
+    in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
+    \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
+    paired with a Bitcoin-Core-ready Draft BIP (\texttt{bip/bip-p2mr-wotsc.md},
+    \texttt{OP\_CHECKSIG\_WOTSC} = \texttt{0xbc}), end-to-end Bitcoin Core \texttt{P2MR}
+    transaction and witness vectors (\texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json}), and
+    five independent verification chains (Lean~4.37.0, strict C99 \texttt{-Werror}, pure-stdlib
+    Julia, AST-audited zero-float Python, and a zero-dependency \texttt{\#![forbid(unsafe\_code)]}
+    Rust reference verifier) with \textbf{32/32 negative tamper rejections}.
 \end{enumerate}
 
 \begin{remark}[Formal Security Boundary and Classical vs.\ Quantum Security]
@@ -520,9 +541,12 @@ not NIST-approved FIPS~205 standards) against NIST FIPS~205~\cite{fips205},
 $\mathrm{SPHINCS{+}C}$~\cite{sphincsc}, Blockstream ePrint~2025/2203 ($\mathrm{PORS{+}FP}$)~\cite{blockstream2025},
 and draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363}. Note that signing budgets and security
 models are not identical across these schemes: $\mathrm{PORS{+}FP}$ targets faster
-$\sim 2^{18}$--$2^{20}$ signing budgets via octopus pruning, while $\mathrm{SHRINCS}$ (BIP-363)
-combines a $324$~B initial stateful unbalanced-XMSS path with a $5{,}777$~B stateless fallback
-to protect against catastrophic state loss on wallet restore.
+$\sim 2^{18}$--$2^{20}$ signing budgets via octopus pruning, while current $\mathrm{SHRINCS}$
+(BIP-363, \texttt{SHRINCS/shrincs-bip}) combines a $48$~B public key and a $548$--$4{,}615$~B
+stateful FXMSS primary path ($w=16$, $32$ chains; revised upward from the August 2026 $324$~B
+draft to keep worst-case verification cost per signature byte aligned with its stateless
+component) with a $5{,}777$~B stateless fallback ($q = 2^{40}$) to protect against catastrophic
+state loss on wallet restore.
 
 \begin{figure}[t]
   \centering
@@ -531,8 +555,8 @@ to protect against catastrophic state loss on wallet restore.
     across signing budgets $q_{\max} \in [1, 2^{64}]$ for our \texttt{balanced} ($\le 2^{20}$ ops),
     \texttt{compact} ($\le 2^{24}$ ops, $\sim 0.3$~s), and \texttt{ultra} ($\le 2^{27}$ ops, $\sim 2$~s)
     tiers, compared against NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($7{,}856$~B),
-    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, draft BIP-363
-    $\mathrm{SHRINCS}$ stateless fallback ($5{,}777$~B)~\cite{bip363}, and ePrint~2025/2203
+    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, current BIP-363
+    $\mathrm{SHRINCS}$ stateless fallback ($q=2^{40}$, $5{,}777$~B)~\cite{bip363}, and ePrint~2025/2203
     ($\mathrm{PORS{+}FP}$, $\sim 2^{18}$--$2^{20}$ ops)~\cite{blockstream2025}.}
   \label{fig:slhdsa_pareto}
 \end{figure}
@@ -550,8 +574,8 @@ to protect against catastrophic state loss on wallet restore.
     Regime ($q_{\max}$, Cl./Q.) & Baseline & \texttt{compact} ($\le 2^{24}$) & \texttt{ultra} ($\le 2^{27}$) & Compact Params ($h, d, k, a, b_{\mathrm{fc}}$; $\WOTSC$) & Sec (b) & Verify \\
     \midrule
     $128/64$-bit ($2^{64}$) & $7{,}856$ / $6{,}304$ B & \textbf{4,912 B} & \textbf{4,204 B} & $66,8,7,16,20$; $384{\times}15,\, b_z{=}0$ & $\ge 128.62$ & $23{,}187$ \\
-    $128/64$-bit ($2^{40}$) & $4{,}036$ B$^{\dagger}$ & \textbf{3,727 B} & \textbf{3,280 B} & $42,5,7,16,20$; $512{\times}14,\, b_z{=}2$ & $\ge 128.62$ & $11{,}903$ \\
-    $128/64$-bit ($2^{32}$) & $5{,}777$ B$^{\ddagger}$ & \textbf{3,352 B} & \textbf{3,036 B} & $36,4,7,15,22$; $384{\times}15,\, b_z{=}0$ & $\ge 128.36$ & $11{,}650$ \\
+    $128/64$-bit ($2^{40}$) & $4{,}036$ / $5{,}777$ B$^{\dagger,\ddagger}$ & \textbf{3,727 B} & \textbf{3,280 B} & $42,5,7,16,20$; $512{\times}14,\, b_z{=}2$ & $\ge 128.62$ & $11{,}903$ \\
+    $128/64$-bit ($2^{32}$) & --- & \textbf{3,352 B} & \textbf{3,036 B} & $36,4,7,15,22$; $384{\times}15,\, b_z{=}0$ & $\ge 128.36$ & $11{,}650$ \\
     $128/64$-bit ($2^{30}$) & $3{,}440$ B$^{\dagger}$ & \textbf{3,260 B} & \textbf{2,924 B} & $34,4,7,15,22$; $512{\times}14,\, b_z{=}2$ & $\ge 128.36$ & $9{,}540$ \\
     $128/64$-bit ($2^{20}$) & $3{,}128$ B$^{\dagger}$ & \textbf{2,822 B} & \textbf{2,568 B} & $22,2,7,16,20$; Hyb.\ $256{\times}9{+}128{\times}8$ & $\ge 128.62$ & \textbf{2,499} \\
     $128/64$-bit ($256$) & --- & \textbf{2,276 B} & \textbf{2,180 B} & $10,1,7,16,20$; $1024{\times}12,\, b_z{=}8$ & $\ge 128.63$ & $5{,}274$ \\
@@ -566,7 +590,7 @@ to protect against catastrophic state loss on wallet restore.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\dagger}$Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). $^{\ddagger}$Draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363} stateless fallback is $5{,}777$~B (paired with a $324$~B initial stateful path) under its own hybrid security/performance profile.}
+  \parbox{\textwidth}{\scriptsize $^{\dagger}$Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). $^{\ddagger}$Current BIP-363 $\mathrm{SHRINCS}$ (\texttt{SHRINCS/shrincs-bip})~\cite{bip363} stateless fallback is $5{,}777$~B at $q=2^{40}$ ($48$~B PK, paired with a $548$--$4{,}615$~B stateful path revised from the August 2026 $324$~B draft).}
 \end{table}
 
 All four official NIST FIPS~205 Table~2 baselines are likewise certified inside Lean~4's pure
@@ -614,26 +638,38 @@ parameter sets, excluding block-header/coinbase overhead and script CPU executio
     ($2{,}568$~B; $790~\vB$, $1{,}266$~tx/block) profiles exceed $\mathrm{ML\text{-}DSA\text{-}44}$
     by $240$ and $335$~tx/block.
   \item \emph{Stateful and single-use $\WOTSC$ exceed $\mathrm{FALCON\text{-}512}$ by $2.32\times$--$2.71\times$:}
-    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q = 256$, $325$~B; $229~\vB$, $4{,}366$~tx/block; matching
-    $\mathrm{SHRINCS}$ BIP-363's $324$~B initial stateful path at $4{,}371$~tx/block) and
-    single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block, $78.5\%$ of current P2TR)
+    $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q = 256$, $325$~B; $229~\vB$, $4{,}366$~tx/block; $+26.1\%$
+    over current BIP-363 $\mathrm{SHRINCS}$'s $548$~B stateful minimum + $48$~B PK at $289~\vB$ /
+    $3{,}463$~tx/block) and single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block,
+    $78.5\%$ of current P2TR; $26.3\%$ smaller raw signature than AvilaLabs $\mathrm{P2QOP}$'s
+    $266$~B W-leaf at $215~\vB$ / $4{,}667$~tx/block unified \texttt{P2MR} equivalent)
     exceed $\mathrm{FALCON\text{-}512}$ ($532~\vB$, $1{,}881$~tx/block) by $2.32\times$--$2.71\times$.
 \end{enumerate}
 Moreover, adding a second script-tree leaf ($m=1$) adds exactly $32~\WU$ ($8~\vB$) universally.
 \end{theorem}
 
 Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exact comparison,
-including draft BIP-363 $\mathrm{SHRINCS}$ ($5{,}777$~B stateless fallback at $628$~tx/block and
-$324$~B stateful initial path at $4{,}371$~tx/block).
+including current BIP-363 $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless fallback at
+$626$~tx/block and $548$~B stateful minimum at $3{,}463$~tx/block, explicitly superseding the
+August 2026 $324$~B draft) and AvilaLabs $\mathrm{P2QOP}$ ($266$~B W-leaf at $4{,}667$~tx/block
+under the unified \texttt{P2MR} model). We emphasize that raw byte size alone does \emph{not}
+establish universal protocol superiority: $\mathrm{SHRINCS}$ deliberately trades larger stateful
+signatures ($w=16$, $32$ chains) for lower worst-case verification hashing per byte and a built-in
+$5{,}777$~B stateless recovery fallback, while $\mathrm{P2QOP}$ uses much lighter signing
+grinding (${\sim}748$ vs.\ up to $2^{20}$ trials for $196$~B or $2^{12}$ for $211$~B), lower
+verification hashing (${\sim}2{,}060$ vs.\ $5{,}143$ compressions), native witness-v3
+$126.25~\vB$ W inputs with $41.75~\vB$ same-address follower inputs, a $66.00~\vB$ Schnorr
+E-path, dated-key recovery, and an experimental Bitcoin Core branch.
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=0.95\textwidth]{fig_bip360_block_throughput.pdf}
   \caption{Idealized homogeneous $4{,}000{,}000~\WU$ block-weight throughput model for 1-in,
     2-out draft BIP-360 \texttt{P2MR} transactions ($m=0$, $128$-bit classical / $64$-bit
-    quantum security; not live Bitcoin Core validation benchmarks), including draft BIP-363
-    $\mathrm{SHRINCS}$ ($5{,}777$~B stateless fallback and $324$~B initial stateful
-    path)~\cite{bip363}.}
+    quantum security; not live Bitcoin Core validation benchmarks), including current BIP-363
+    $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless fallback and $548$~B stateful minimum,
+    revised from the Aug.~2026 $324$~B draft)~\cite{bip363} and AvilaLabs $\mathrm{P2QOP}$
+    ($266$~B W-leaf, unified \texttt{P2MR} equivalent)~\cite{p2qop}.}
   \label{fig:bip360_econ}
 \end{figure}
 
@@ -643,7 +679,7 @@ $324$~B stateful initial path at $4{,}371$~tx/block).
     BIP-360 \texttt{P2MR} 1-in, 2-out transactions ($B_{\mathrm{nw}} = 137$~B, $128$-bit
     classical / $64$-bit quantum security; not live Bitcoin Core validation benchmarks; draft
     BIP-360 defines no PQ signature opcode). Verified in exact integer arithmetic across Lean~4,
-    C99, Julia, and Python.}
+    C99, Julia, Python, and zero-dependency Rust.}
   \label{tab:bip360}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}lrrrrrrl@{}}
@@ -653,7 +689,7 @@ $324$~B stateful initial path at $4{,}371$~tx/block).
     Bitcoin P2TR Schnorr (Current) & $64$ & $0^{\ast}$ & $154$ & $6{,}493$ & $100.0\%$ & $154$ & \texttt{secp256k1} (Shor-broken) \\
     NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($2^{64}$) & $7{,}856$ & $32$ & $2{,}112$ & $473$ & $7.3\%$ & $2{,}120$ & $\SHATWO$ (stateless) \\
     $\mathrm{SPHINCS{+}C\text{-}128s}$~\cite{sphincsc} ($2^{64}$) & $6{,}304$ & $32$ & $1{,}724$ & $580$ & $8.9\%$ & $1{,}732$ & $\SHATWO$ (stateless) \\
-    $\mathrm{SHRINCS}$ BIP-363 Fallback~\cite{bip363} & $5{,}777$ & $32$ & $1{,}592$ & $628$ & $9.7\%$ & $1{,}600$ & $\SHATWO$ (stateless fallback) \\
+    $\mathrm{SHRINCS}$ BIP-363 Fallback~\cite{bip363} & $5{,}777$ & $48$ & $1{,}596$ & $626$ & $9.6\%$ & $1{,}604$ & $\SHATWO$ (stateless, $q{=}2^{40}$) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, compact)} & \textbf{4,912} & $32$ & \textbf{1,376} & \textbf{726} & $11.2\%$ & $1{,}384$ & $\SHATWO$ (stateless) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, ultra)} & \textbf{4,204} & $32$ & \textbf{1,199} & \textbf{834} & $12.8\%$ & $1{,}207$ & $\SHATWO$ (stateless) \\
     NIST FIPS~204 $\mathrm{ML\text{-}DSA\text{-}44}$ & $2{,}420$ & $1{,}312$ & $1{,}074$ & $931$ & $14.3\%$ & $1{,}082$ & Module-LWE / SIS \\
@@ -661,14 +697,15 @@ $324$~B stateful initial path at $4{,}371$~tx/block).
     \textbf{Ours: $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{20}$, comp.)} & \textbf{2,822} & $32$ & \textbf{854} & \textbf{1,171} & $18.0\%$ & $862$ & $\SHATWO$ ($+25.8\%$ ML-DSA) \\
     \textbf{Ours: $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ ($2^{20}$, ultra)} & \textbf{2,568} & $32$ & \textbf{790} & \textbf{1,266} & $19.5\%$ & $798$ & $\SHATWO$ ($+36.0\%$ ML-DSA) \\
     NIST $\mathrm{FN\text{-}DSA}$ / $\mathrm{FALCON\text{-}512}$ & $666$ & $897$ & $532$ & $1{,}881$ & $29.0\%$ & $540$ & NTRU Lattice + FFT \\
+    $\mathrm{SHRINCS}$ BIP-363 Stateful Min$^{\dagger}$~\cite{bip363} & $548$ & $48$ & $289$ & $3{,}463$ & $53.3\%$ & $297$ & $\SHATWO$ ($548$--$4{,}615$~B sf) \\
     \textbf{Ours: $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$)} & \textbf{325} & $32$ & \textbf{229} & \textbf{4,366} & $67.2\%$ & $237$ & $\SHATWO$ ($2.32\times$ FALCON) \\
-    $\mathrm{SHRINCS}$ BIP-363 Stateful~\cite{bip363} & $324$ & $32$ & $229$ & $4{,}371$ & $67.3\%$ & $237$ & $\SHATWO$ (stateful initial) \\
+    AvilaLabs $\mathrm{P2QOP}$ W-leaf$^{\ddagger}$~\cite{p2qop} & $266$ & $32$ & $215$ & $4{,}667$ & $71.9\%$ & $223$ & $\SHATWO$ ($16{\times}256$, ${\sim}748$ grind) \\
     \textbf{Ours: 1-Time $\WOTSC$ ($+R$, $q{=}1$)} & \textbf{212} & $32$ & \textbf{201} & \textbf{4,993} & $76.9\%$ & $209$ & $\SHATWO$ ($2.65\times$ FALCON) \\
     \textbf{Ours: 1-Time $\WOTSC$ (UTXO, $q{=}1$)} & \textbf{196} & $32$ & \textbf{197} & \textbf{5,095} & $78.5\%$ & $205$ & $\SHATWO$ ($2.71\times$ FALCON) \\
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in the output \texttt{scriptPubKey}, exposing it prior to spending.}
+  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in \texttt{scriptPubKey}. $^{\dagger}$Current \texttt{SHRINCS/shrincs-bip} spec ($48$~B PK, $548$--$4{,}615$~B stateful, $w=16$, $32$ chains), superseding the Aug.~2026 $324$~B draft. $^{\ddagger}$Evaluated under the unified \texttt{P2MR} model for apples-to-apples witness comparison; native witness-v3 \texttt{P2QOP} ($h=2$ 4-key tree) is $126.25~\vB$/input (${\sim}222~\vB$ 1-in 2-out) with $66.00~\vB$ Schnorr E-path and $41.75~\vB$ follower inputs.}
 \end{table}
 
 \subsection{Bitcoin Consensus, Script Limits, and Operational Deployment Caveats}
@@ -870,26 +907,28 @@ profiles ($w=16$--$64$, such as strict $370$~B $\WOTSC$ at $59.47$~bits) and pur
 \end{table}
 
 % ==============================================================================
-\section{Pure-Kernel Lean 4 Formalization and Four-Chain Zero-Float Verification}
+\section{Pure-Kernel Lean 4 Formalization, Draft BIP, and Five-Chain Verification}
 \label{sec:verification}
 
 Every theorem, vector, and Pareto certificate is unified inside a standalone Lean~4.37.0
-library (\emph{zero Mathlib}) and cross-checked across four independent zero-float toolchains
-in continuous integration (Table~\ref{tab:verification}).
+library (\emph{zero Mathlib}) and cross-checked across five independent verification toolchains
+in continuous integration (Table~\ref{tab:verification}), complementing the Bitcoin consensus and
+mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Four-chain independent zero-float verification architecture executed on every commit.}
+  \caption{Five-chain independent zero-float verification architecture executed on every commit.}
   \label{tab:verification}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{@{}llll@{}}
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{193} audited theorems across 8 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
-    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 2 BIP-350, 3 interop, 5 P2MR, 42 QROM, 1,439 Pareto & 3,328-bit QROM check; \texttt{reproduce\_pareto}; 11/11 tamper \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{196} audited theorems across 8 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
+    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 5 Core P2MR, 5 XOF, 42 QROM, 1,439 Pareto & 3,328-bit QROM check; \texttt{reproduce\_pareto}; 11/11 tamper \\
     Chain 3 & Pure-stdlib Julia & Direct Lean parser, 42 QROM, 1,439 Pareto, \texttt{TapLeaf}/\texttt{CompactSize} & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
-    Chain 4 & Zero-float Python 3 & 6 \texttt{SHA256SUMS}, 42 QROM, 1,439 Pareto, Lean$\leftrightarrow$JSON$\leftrightarrow$\LaTeX & AST zero-float audit; 11/11 tamper rejections \\
+    Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 5 Core P2MR, 42 QROM, 1,439 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper rejections \\
+    Chain 5 & Zero-dep.\ Rust (\texttt{-D warnings}) & \texttt{SHA-256}, \texttt{CompactSize}, \texttt{bc1z}, \texttt{WOTS+C}/\texttt{XMSS}, 5 Core P2MR & Empty \texttt{[dependencies]}; \texttt{\#![forbid(unsafe\_code)]}; 9/9 neg.\ vectors \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -900,7 +939,8 @@ Our Lean~4 library comprises eight modules under \texttt{BtcPQSigs/}:
 \begin{enumerate}
   \item \texttt{Sha256.lean}: Complete structurally recursive FIPS~180-4 $\SHATWO$ verified
     against official NIST CAVP vectors; full 1-, 3-, 5-, and 9-byte Bitcoin \texttt{CompactSize}
-    encoding and decoding with universal length and roundtrip theorems plus exact boundary proofs
+    encoding and decoding with universal length, roundtrip, and non-minimal rejection theorems
+    (\texttt{compactSize\ub nonminimal\ub rejected}) plus exact boundary proofs
     ($0, 252, 253, 254, 260, 65535, 65536, 2^{32}-1, 2^{32}$); official BIP-341 and BIP-360
     \texttt{TapLeaf} and \texttt{TapBranch} hashing with commutativity
     (\texttt{tapBranchHash\_comm}); \texttt{P2MR} \texttt{scriptPubKey} (\texttt{0x52 0x20} plus
@@ -920,43 +960,86 @@ Our Lean~4 library comprises eight modules under \texttt{BtcPQSigs/}:
     inequality, and geometric tail summation (Theorem~\ref{thm:tail}), plus certifications of
     all 4 NIST FIPS~205 baselines and 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles.
   \item \texttt{Bip360Economics.lean}: Exact BIP-141/BIP-360 weight and idealized 4~MWU
-    throughput monotonicity, draft BIP-363 $\mathrm{SHRINCS}$ baselines, and all six
-    Witness-Economics Inversion theorems (Theorem~\ref{thm:inversion}).
+    throughput monotonicity, current BIP-363 $\mathrm{SHRINCS}$ ($548$~B / $48$~B PK) and
+    AvilaLabs $\mathrm{P2QOP}$ ($266$~B) baselines, and all six Witness-Economics Inversion
+    theorems (Theorem~\ref{thm:inversion}).
   \item \texttt{P2MRVerifier.lean}: Exact counter-mode $\SHATWO$ XOF digest verification,
     universal mixed-radix deterministic bijection proof (Theorem~\ref{thm:xof_bijection}, yielding
     exact uniformity under an idealized uniform random oracle), universal chain-splitting and
     two-leaf \texttt{P2MR} completeness, live pure-kernel verification of exact-XOF hybrid
-    $\WOTSC$ + 2-leaf \texttt{P2MR} + 260-byte long-script vectors, and 5/5 pure-kernel negative
-    tamper rejections (including rejecting the non-standard \texttt{P2MRLeaf} tag).
+    $\WOTSC$, 2-leaf \texttt{P2MR}, 260-byte long-script, and Bitcoin Core \texttt{P2MR} $196$~B
+    vectors, plus 5/5 pure-kernel negative tamper rejections (including rejecting the non-standard
+    \texttt{P2MRLeaf} tag).
   \item \texttt{QuantumEUFCMA.lean}: Universal structural forgery-to-hash-break reductions
     (Theorem~\ref{thm:eufcma_struct}), game-hopping Classical ROM and Quantum QROM ($8(Q+1)^2$)
     advantage composition in $\mathrm{RatQ}$ (zero custom axioms), universal centibit work-factor
     soundness, and pure-kernel $0.01$-bit exact security accounting across all 42 certified profiles
     (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Six master synthesis theorems and
-    \texttt{\#print axioms} over all \textbf{193 audited theorems}, verified by a multi-line
+    \texttt{\#print axioms} over all \textbf{196 audited theorems}, verified by a multi-line
     parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
-\subsection{Independent External Verifiers and 22/22 Negative Tamper Suite}
+\subsection{Draft BIP, Zero-Dependency Rust Verifier, and Bitcoin Core P2MR Vectors}
+To bridge formal certification and Bitcoin Core integration, we provide a standalone Draft BIP
+(\texttt{bip/bip-p2mr-wotsc.md}) specifying \texttt{OP\ub CHECKSIG\ub WOTSC} (\texttt{0xbc},
+redefining Tapscript \texttt{OP\ub SUCCESS188} under standard leaf version \texttt{0xc0})
+together with a zero-dependency Rust reference crate (\texttt{rust\ub verifier/}, zero external
+crates, \texttt{\#![forbid(unsafe\ub code)]}, compiled cleanly under \texttt{-D warnings}).
+All four flagship signature lengths ($196$, $211$, $243$, and $325$~B) are pairwise distinct and
+strictly below Tapscript's $520$-byte \texttt{MAX\ub SCRIPT\ub ELEMENT\ub SIZE} limit. Five complete
+1-in, 2-out SegWit~v2 \texttt{P2MR} transaction and witness test vectors (with exact BIP-341
+script-path \texttt{TapSighash}, canonical \texttt{CompactSize}, \texttt{bc1z} Bech32m addresses,
+\texttt{TapLeaf}/\texttt{TapBranch} Merkle proofs, and nine negative tamper cases) are archived in
+\texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json} (Table~\ref{tab:core_vectors}) and
+validated bit-for-bit by Rust, strict C99, and zero-float Python (with pure-kernel \texttt{bc1z}
+and \texttt{P2MR} commitment checks in \texttt{P2MRVerifier.lean}).
 
-Beyond Lean~4, our strict C99 toolchain (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both
-\texttt{c99/reproduce\_pareto} (exhaustively reproducing all 1,439 hybrid-dominance Pareto
-points bit-for-bit in $\sim 1.4$~s, plus \texttt{-\/-no-prune-check} confirming bit-for-bit
-equivalence against a completely unpruned brute-force scan) and \texttt{c99/verify\_btc\_pq\_sigs}
-(verifying 5/5 NIST CAVP vectors including $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3
-BIP-341/BIP-360 interop vectors, 5/5 live exact-XOF $\WOTSC$ + \texttt{P2MR} vectors including a
-260-byte script and a 140-bit XOF strict-antichain signature, 20/20 BIP-360 economics rows,
-42/42 Quantum EUF-CMA \& Classical ROM centibit accounting rows in exact 3,328-bit integer
-arithmetic, and 11/11 negative tamper rejections including inflating a QROM bound by $+1$~bit or
-omitting the QROM factor~$8$). Our pure-stdlib Julia verifier parses Lean~4 sources directly and
-independently verifies all 1,439 Pareto points, all 26 $\FORSC$ theorems, all 42 Quantum EUF-CMA
-accounting theorems, and BIP-341/BIP-360 hashing in exact \texttt{BigInt}/\texttt{Rational\{BigInt\}}.
-Finally, our AST-audited zero-float Python verifier validates 6/6 \texttt{data/SHA256SUMS}, all
-1,439 Pareto points, all 42 EUF-CMA accounting profiles, JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\
-synchronization, and 11/11 adversarial tamper rejections---specifically including Case~9
-(exact XOF digest-domain audit bug), Case~10 (premature-pruning regression at $466$~B, $G \le 2^8$),
-and Case~11 (inflating a Quantum QROM EUF-CMA bit bound upward by $+1$~bit).
+\begin{table}[htbp]
+  \centering
+  \caption{End-to-end Bitcoin Core BIP-360 \texttt{P2MR} (\texttt{OP\_CHECKSIG\_WOTSC} =
+    \texttt{0xbc}) 1-in, 2-out transaction and witness test vectors archived in
+    \texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json} ($B_{\mathrm{nw}} = 137$~B) and verified
+    bit-for-bit by Rust, C99, and zero-float Python.}
+  \label{tab:core_vectors}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{@{}llrrrrr@{}}
+    \toprule
+    Vector Name & Profile ($m$ depth) & \texttt{ctr} & Sig (B) & Wit (B) & Weight (WU) & Size (vB) \\
+    \midrule
+    \texttt{P2MR\_WOTSC\_196B\_m0\_SingleLeaf} & 1-time $1024{\times}12$ ($m{=}0$) & $2{,}137{,}309$ & $196$ & $237$ & $785$ & $197$ \\
+    \texttt{P2MR\_WOTSC\_196B\_m1\_TwoLeaf} & 1-time $1024{\times}12$ ($m{=}1$) & $366{,}145$ & $196$ & $269$ & $817$ & $205$ \\
+    \texttt{P2MR\_WOTSC\_211B\_m1\_TwoLeaf} & Hybrid $1024{\times}11{+}512{\times}2$ ($m{=}1$) & $8{,}229$ & $211$ & $284$ & $832$ & $208$ \\
+    \texttt{P2MR\_WOTSC\_243B\_StrictAntichain\_m1} & Strict $B{=}140$ ($m{=}1$) & $13{,}592$ & $243$ & $316$ & $864$ & $216$ \\
+    \texttt{P2MR\_XMSS\_WOTSC\_325B\_q256\_m1} & Stateful XMSS $q{=}256$ ($m{=}1$) & $315{,}033$ & $325$ & $400$ & $948$ & $237$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{Independent External Verifiers and 32/32 Negative Tamper Suite}
+
+Beyond Lean~4 and our zero-dependency Rust reference verifier (\texttt{rust\_verifier/}, validating
+all 5 end-to-end Bitcoin Core \texttt{P2MR} vectors, 9/9 negative tamper vectors, 5 CAVP, 2 BIP-350,
+3 interop, 5 exact-XOF vectors, and 21/21 BIP-360 economics rows), our strict C99 toolchain
+(\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both \texttt{c99/reproduce\_pareto}
+(exhaustively reproducing all 1,439 hybrid-dominance Pareto points bit-for-bit in $\sim 1.4$~s,
+plus \texttt{-\/-no-prune-check} confirming bit-for-bit equivalence against a completely unpruned
+brute-force scan) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP vectors including
+$10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3 BIP-341/BIP-360 interop vectors, 5/5 live
+exact-XOF $\WOTSC$ + \texttt{P2MR} vectors, 5/5 end-to-end Bitcoin Core \texttt{P2MR} vectors,
+21/21 BIP-360 economics rows, 42/42 Quantum EUF-CMA \& Classical ROM centibit accounting rows in
+exact 3,328-bit integer arithmetic, and 11/11 negative tamper rejections including inflating a QROM
+bound by $+1$~bit or omitting the QROM factor~$8$). Our pure-stdlib Julia verifier parses Lean~4
+sources directly and independently verifies all 1,439 Pareto points, all 26 $\FORSC$ theorems, all
+42 Quantum EUF-CMA accounting theorems, and BIP-341/BIP-360 hashing in exact
+\texttt{BigInt}/\texttt{Rational\{BigInt\}}. Finally, our AST-audited zero-float Python verifier
+validates 7/7 \texttt{data/SHA256SUMS}, all 5 Bitcoin Core \texttt{P2MR} positive vectors + 9/9
+negative vectors, all 1,439 Pareto points, all 42 EUF-CMA accounting profiles,
+JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ synchronization, and 12/12 adversarial tamper
+rejections---specifically including Case~9 (exact XOF digest-domain audit bug), Case~10
+(premature-pruning regression at $466$~B, $G \le 2^8$), Case~11 (inflating a Quantum QROM EUF-CMA
+bit bound upward by $+1$~bit), and Case~12 (mutating a $196$~B signature byte in
+\texttt{bitcoin\ub core\ub p2mr\ub vectors.json}).
 
 % ==============================================================================
 \section{Conclusion}
@@ -970,16 +1053,20 @@ homogeneous 4~MWU block-weight model of draft BIP-360 \texttt{P2MR} ($128$-bit c
 $64$-bit quantum parameters), pure-$\SHATWO$ hash-based signatures outperform NIST's lattice
 standards on transaction capacity---statelessly ($1{,}014$--$1{,}266$~tx/block vs.\
 $\mathrm{ML\text{-}DSA\text{-}44}$'s $931$~tx/block), statefully ($4{,}366$~tx/block vs.\
-$\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block, matching draft BIP-363 $\mathrm{SHRINCS}$'s
-$324$~B initial path), or as single-use UTXO commitments ($5{,}095$~tx/block, preserving
-$78.5\%$ of current Taproot capacity and fitting well within Tapscript's 520-byte stack limit).
-Anchoring every theorem, security reduction, exact QROM/ROM bit ledger, BIP-360 test vector, and
-Pareto certificate in 193 pure-kernel Lean~4.37.0 proofs and four independent zero-float
-verification chains provides a transparent, audit-ready research foundation for post-quantum
-Bitcoin script design.
+$\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block and current BIP-363 $\mathrm{SHRINCS}$'s
+$548$~B stateful minimum at $3{,}463$~tx/block), or as single-use UTXO commitments
+($5{,}095$~tx/block, preserving $78.5\%$ of current Taproot capacity and fitting well within
+Tapscript's 520-byte stack limit). Anchoring every theorem, security reduction, exact QROM/ROM bit
+ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, and Pareto certificate in 196
+pure-kernel Lean~4.37.0 proofs and five independent verification chains (including a
+zero-dependency Rust reference verifier) provides a transparent, audit-ready research foundation
+for post-quantum Bitcoin script design.
 
 % ==============================================================================
-\begin{thebibliography}{9}
+\begin{thebibliography}{15}
+\small
+\setlength{\itemsep}{0.5pt}
+\setlength{\parskip}{0pt}
 
 \bibitem{bip341}
 P.~Wuille, J.~Nick, and A.~Towns,
@@ -998,8 +1085,21 @@ Bitcoin Improvement Proposal Draft, 2025--2026.
 
 \bibitem{bip363}
 J.~Nick, M.~Kudinov, E.~Heilman, and conduition,
-\emph{BIP-363: SHRINCS: Stateful-Hash-Based Reduced-Size Post-Quantum Signatures with Stateless Fallback},
-Bitcoin Improvement Proposal Draft, August 2026.
+\emph{BIP-363: SHRINCS: A Compact Hash-Based Signature Scheme},
+Bitcoin Improvement Proposal Draft (\texttt{SHRINCS/shrincs-bip}, current specification:
+48~B PK, 548--4,615~B stateful, 5,777~B stateless, superseding the Aug.~2026 324~B draft), 2026.
+
+\bibitem{p2qop}
+C.~Avila (AvilaLabs),
+\emph{Pay to Quantum Occluded Pair (P2QOP)},
+Draft Bitcoin Improvement Proposals (\texttt{bip/qop.md}, \texttt{qop-scripts.md},
+\texttt{qop-wallet.md}), Python/Rust references, and experimental Bitcoin Core branch
+(\texttt{AvilaLabs/qop}, \texttt{AvilaLabs/bitcoin/tree/qop}), 2026.
+
+\bibitem{btcverified}
+K.~McClelland,
+\emph{btc-verified: Machine-Checked Components of the Bitcoin Protocol in Lean~4},
+Open-source Lean~4 formalization (\texttt{ProofOfKeags/btc-verified}), 2026.
 
 \bibitem{fips204}
 National Institute of Standards and Technology,

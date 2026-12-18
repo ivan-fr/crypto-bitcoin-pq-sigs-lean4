@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.3.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.4.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
@@ -268,7 +268,7 @@ function verify_lean_bip360_and_tapleaf()
     src = read("BtcPQSigs/Bip360Economics.lean", String)
     pat = r"def\s+(wu_\w+)\s*:\s*Nat\s*:=\s*p2mrWeight\s+(\d+)\s+(\d+)\s+(\d+)"
     ms = collect(eachmatch(pat, src))
-    @assert length(ms) == 14 "Expected 14 p2mrWeight defs in Lean, got $(length(ms))"
+    @assert length(ms) == 15 "Expected 15 p2mrWeight defs in Lean, got $(length(ms))"
 
     weights = Dict{String, Int}()
     for m in ms
@@ -279,8 +279,9 @@ function verify_lean_bip360_and_tapleaf()
     tx_blk(wu) = div(4_000_000, wu)
     vb(wu) = div(wu + 3, 4)
 
-    @assert vb(weights["wu_shrincs_stateless"]) == 1592 && tx_blk(weights["wu_shrincs_stateless"]) == 628
-    @assert vb(weights["wu_shrincs_stateful"]) == 229 && tx_blk(weights["wu_shrincs_stateful"]) == 4371
+    @assert vb(weights["wu_shrincs_stateless"]) == 1596 && tx_blk(weights["wu_shrincs_stateless"]) == 626
+    @assert vb(weights["wu_shrincs_stateful"]) == 289 && tx_blk(weights["wu_shrincs_stateful"]) == 3463
+    @assert vb(weights["wu_avilalabs_p2qop"]) == 215 && tx_blk(weights["wu_avilalabs_p2qop"]) == 4667
     @assert vb(weights["wu_mldsa44"]) == 1074 && tx_blk(weights["wu_mldsa44"]) == 931
     @assert vb(weights["wu_falcon512"]) == 532 && tx_blk(weights["wu_falcon512"]) == 1881
     @assert vb(weights["wu_ours_q32_comp"]) == 986 && tx_blk(weights["wu_ours_q32_comp"]) == 1014
@@ -296,8 +297,11 @@ function verify_lean_bip360_and_tapleaf()
     h260 = tap_leaf_hash(0xc0, fill(0x51, 260))
     @assert bytes2hex(h260) == "7a5dad11ef086c5a0d172ece71f6f1d7e7c896f3d57c07a4a10c6af6f8d28f15"
     @assert bytes2hex(tap_branch_hash(h260, sib)) == "9964c9f6277fa6a4564654bea62e2b82247af1aeeadd34869871242eb8bd8ddb"
+    # Bitcoin Core P2MR 196B m=0 & m=1 TapLeaf/TapBranch cross-check
+    core_l0 = hex2bytes("20e8653f0ed2dd9c1df688de9555ec254c90f1fb3faad794844aa1a29c18d241ffbc")
+    @assert bytes2hex(tap_leaf_hash(0xc0, core_l0)) == "490d8230a059ff7217a369cb32753c6e4b0e23ba1f4bc4cb356ba200e0a73ed2"
 
-    println("[PASS] Chain 3C: Verified all 14 BIP-360 Lean weight defs (incl. SHRINCS BIP-363) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
+    println("[PASS] Chain 3C: Verified all 15 BIP-360 Lean weight defs (incl. current SHRINCS 548B & AvilaLabs P2QOP 266B) + official BIP-341/360 TapLeaf/CompactSize/TapBranch vectors.")
 end
 
 function fors_upper_scaled_big(q_log2::Int, h::Int, k::Int, a::Int,

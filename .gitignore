@@ -4,6 +4,9 @@ build/
 
 # Compiled verifier binaries & temporary test files
 c99/verify_btc_pq_sigs
+c99/reproduce_pareto
+rust_verifier/target/
+rust_verifier/Cargo.lock
 *.o
 *.out
 __pycache__/

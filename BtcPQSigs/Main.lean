@@ -7,7 +7,7 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.3.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.4.0`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, BIP-341/BIP-350/BIP-360
 conformance, exact-XOF uniformity, quantum EUF-CMA structural reduction & bit-exact QROM/ROM
@@ -103,8 +103,10 @@ theorem master_bip360_witness_inversion :
     txPerBlock wu_ours_xmss_q256 * 100 > 232 * txPerBlock wu_falcon512 ∧
     txPerBlock wu_ours_wots_utxo * 1000 > 784 * txPerBlock wu_p2tr ∧
     txPerBlock wu_ours_wots_utxo * 100 > 270 * txPerBlock wu_falcon512 ∧
-    txPerBlock wu_shrincs_stateless = 628 ∧
-    txPerBlock wu_shrincs_stateful = 4371 :=
+    txPerBlock wu_shrincs_stateless = 626 ∧
+    txPerBlock wu_shrincs_stateful = 3463 ∧
+    txPerBlock wu_avilalabs_p2qop = 4667 ∧
+    txPerBlock wu_ours_wots_utxo > txPerBlock wu_avilalabs_p2qop :=
   ⟨btc_slhdsa_c_q32_beats_mldsa44.2.2.2,
    btc_slhdsa_c_q20_beats_mldsa44_by_over_25pct.2.2,
    btc_slhdsa_c_q20_ultra_beats_mldsa44_by_36pct.2.2,
@@ -112,7 +114,9 @@ theorem master_bip360_witness_inversion :
    wotsc_onetime_reaches_78pct_p2tr_and_beats_falcon512.2.2.1,
    wotsc_onetime_reaches_78pct_p2tr_and_beats_falcon512.2.2.2,
    baseline_shrincs_bip363_exact.2.2.1,
-   baseline_shrincs_bip363_exact.2.2.2.2.2⟩
+   baseline_shrincs_bip363_exact.2.2.2.2.2,
+   baseline_avilalabs_p2qop_exact.2.2.1,
+   baseline_avilalabs_p2qop_exact.2.2.2⟩
 
 /-- **Master Theorem 5 (End-to-End Official BIP-341/BIP-350/BIP-360 & Exact-XOF Verification)**:
 Unifies official `TapLeaf`/`TapBranch`/`CompactSize`/`bc1z`, live exact-XOF hybrid `WOTS+C`
