@@ -8,7 +8,7 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.5.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.5.1`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
 stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,
@@ -155,6 +155,10 @@ theorem master_quantum_euf_cma_and_accounting
     (hqrom : QuantumQROMModel Q c p) :
     RatQ.le (slhDsaCAdvSum p) (RatQ.mul (RatQ.ofNat (8 * (Q + 1) * (Q + 1))) c.total) ∧
     certifyProfileAccounting prof_wots_128_196B_g20 327680 67305472 12567 11799 6133 5749 = true ∧
+    certifyProfileAccounting prof_wots_128_opt_196B_g20 294912 106725376 12583 11733 6141 5716 = true ∧
+    certifyProfileAccounting prof_wots_128_fast_243B_g16 294912 24477696 12583 11945 6141 5822 = true ∧
+    certifyProfileAccounting prof_wots_128_fast_258B_g10 327680 16973824 12567 11998 6133 5849 = true ∧
+    certifyProfileAccounting prof_wots_128_fast_259B_g12 327680 16973824 12567 11998 6133 5849 = true ∧
     certifyProfileAccounting prof_wots_128_strict_370B_g8 262400 4325632 12599 12195 6149 5947 = true ∧
     certifyProfileAccounting prof_xmss_q256_325B 393216 67371008 12541 11799 6120 5749 = true ∧
     certifyProfileAccounting prof_slh_128_q64_compact_4912B 468577 25503329 12516 11939 6108 5819 = true ∧
@@ -166,6 +170,10 @@ theorem master_quantum_euf_cma_and_accounting
     certifyProfileAccounting prof_fips205_128s 394435 1311939 12541 12367 6120 6033 = true :=
   ⟨quantum_qrom_euf_cma_bound Q c p hqrom,
    acct_wots_128_196B_g20,
+   acct_wots_128_opt_196B_g20,
+   acct_wots_128_fast_243B_g16,
+   acct_wots_128_fast_258B_g10,
+   acct_wots_128_fast_259B_g12,
    acct_wots_128_strict_370B_g8,
    acct_xmss_q256_325B,
    acct_slh_128_q64_compact_4912B,
@@ -176,33 +184,42 @@ theorem master_quantum_euf_cma_and_accounting
    acct_slh_256_q64_compact_19963B,
    acct_fips205_128s⟩
 
-/-- **Master Theorem 7 (Universal Stars-and-Bars Information-Theoretic Lower Bound & Fast-Verify Breakthroughs)**:
+/-- **Master Theorem 7 (Universal Stars-and-Bars Lower Bound, Universal IE=DP Continuity & Fast-Verify Breakthroughs)**:
 Unifies the universal mixed-radix stars-and-bars cardinality upper bound
-`N(ws, S) <= choose (V + l - 1) (l - 1)`, the exact `196 B` (`l = 12`) impossibility corollaries
-(`V_min = 4,426` at `G <= 2^20`, `V_min = 3,439` at `G <= 2^24`, and `V = 2,060` impossible at `G <= 2^32`),
-and exact certification of profiles `0x05` (`196 B`, `4,463` ops), `0x06` (`243 B`, `1,592` ops),
+`N(ws, S) <= choose (V + l - 1) (l - 1)`, the universal inclusion-exclusion-to-DP equivalence
+`ieCountHybrid w1 l1 w2 l2 S = countValidSum (replicate l1 w1 ++ replicate l2 w2) S`,
+the exact `196 B` (`l = 12`) impossibility corollaries (`V_min = 4,426` at `G <= 2^20`,
+`V_min = 3,439` at `G <= 2^24`, and `V = 2,060` impossible at `G <= 2^32`), and exact certification
++ `countValidSum` continuity of profiles `0x05` (`196 B`, `4,463` ops), `0x06` (`243 B`, `1,592` ops),
 `0x07` (`258 B`, `1,804` ops), and `259 B` (`1,493` ops). -/
 theorem master_stars_and_bars_and_fast_verify
-    (ws : List Nat) (S : Nat) (hne : ws ≠ []) (hpos : ∀ w ∈ ws, 0 < w) (hle : S ≤ maxSum ws) :
+    (ws : List Nat) (S : Nat) (hne : ws ≠ []) (hpos : ∀ w ∈ ws, 0 < w) (hle : S ≤ maxSum ws)
+    (w1 l1 w2 l2 : Nat) (hw1 : 1 ≤ w1) (hw2 : 1 ≤ w2) :
     countValidSum ws S ≤ choose (maxSum ws - S + ws.length - 1) (ws.length - 1) ∧
+    ieCountHybrid w1 l1 w2 l2 S = countValidSum (List.replicate l1 w1 ++ List.replicate l2 w2) S ∧
     choose (4425 + 11) 11 * 2 ^ 20 < 2 ^ 128 ∧
     2 ^ 128 ≤ choose (4426 + 11) 11 * 2 ^ 20 ∧
     choose (3438 + 11) 11 * 2 ^ 24 < 2 ^ 128 ∧
     2 ^ 128 ≤ choose (3439 + 11) 11 * 2 ^ 24 ∧
     choose (2060 + 11) 11 * 2 ^ 32 < 2 ^ 128 ∧
     rec_128_opt_196B_g20.certValid = true ∧ rec_128_opt_196B_g20.verifOps = 4463 ∧
+    rec_128_opt_196B_g20.nValid = countValidSum (List.replicate 6 1626 ++ List.replicate 6 1625) 15033 ∧
     rec_128_fast_243B_g16.certValid = true ∧ rec_128_fast_243B_g16.verifOps = 1592 ∧
+    rec_128_fast_243B_g16.nValid = countValidSum (List.replicate 8 371 ++ List.replicate 7 370) 3953 ∧
     rec_128_fast_258B_g10.certValid = true ∧ rec_128_fast_258B_g10.verifOps = 1804 ∧
-    rec_128_fast_259B_g12.certValid = true ∧ rec_128_fast_259B_g12.verifOps = 1493 :=
+    rec_128_fast_258B_g10.nValid = countValidSum (List.replicate 16 256) 2278 ∧
+    rec_128_fast_259B_g12.certValid = true ∧ rec_128_fast_259B_g12.verifOps = 1493 ∧
+    rec_128_fast_259B_g12.nValid = countValidSum (List.replicate 16 256) 2589 :=
   ⟨stars_and_bars_cardinality_bound ws S hne hpos hle,
+   ieCountHybrid_eq_countValidSum w1 l1 w2 l2 S hw1 hw2,
    impossibility_128bit_l12_g20.1,
    impossibility_128bit_l12_g20.2.1,
    impossibility_128bit_l12_g24.1,
    impossibility_128bit_l12_g24.2.1,
    impossibility_128bit_l12_avilalabs_2060_g32.1,
-   cert_wots_128_opt_196B_g20.1, cert_wots_128_opt_196B_g20.2.2.2.2.2.1,
-   cert_wots_128_fast_243B_g16.1, cert_wots_128_fast_243B_g16.2.2.2.2.2.1,
-   cert_wots_128_fast_258B_g10.1, cert_wots_128_fast_258B_g10.2.2.2.2.1,
-   cert_wots_128_fast_259B_g12.1, cert_wots_128_fast_259B_g12.2.2.2.2.1⟩
+   cert_wots_128_opt_196B_g20.1, cert_wots_128_opt_196B_g20.2.2.2.2.2.1, cert_dpCount_wots_128_opt_196B_g20.2.1,
+   cert_wots_128_fast_243B_g16.1, cert_wots_128_fast_243B_g16.2.2.2.2.2.1, cert_dpCount_wots_128_fast_243B_g16.2.1,
+   cert_wots_128_fast_258B_g10.1, cert_wots_128_fast_258B_g10.2.2.2.2.1, cert_dpCount_wots_128_fast_258B_g10.2.1,
+   cert_wots_128_fast_259B_g12.1, cert_wots_128_fast_259B_g12.2.2.2.2.1, cert_dpCount_wots_128_fast_259B_g12.2.1⟩
 
 end BtcPQSigs.Main

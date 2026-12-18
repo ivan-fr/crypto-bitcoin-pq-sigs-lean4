@@ -8,9 +8,11 @@ Formalizes the exact mixed-radix fixed-sum cardinality `N(ws, S) = |{d ∈ ∏ F
    convolution `dpPoly ws`.
 2. Proves UNIVERSALLY for ALL radix lists `ws : List Nat` and ALL `S : Nat`:
    - `sumList_dpPoly_eq_prodList`: `∑_s dpPoly ws [s] = ∏ w_i`
-   - `dpCount_eq_enumValid_count`: `dpCount ws S = (enumValid ws |>.filter (fun ds => sumList ds == S)).length`
-   - `dpCountFast_eq_dpCount`: exact equivalence of `O(S)` prefix-sum window convolution
-     with `dpCount`, enabling sub-second pure-kernel certification even for `w = 1024`, `S = 8733`!
+   - `dpCount_eq_countValidSum`: `dpCount ws S = (enumValid ws).countP (fun ds => sumList ds == S)`
+   - `ieCountHybrid_eq_dpCount` & `ieCountHybrid_eq_countValidSum`: universal pure-kernel
+     operator equivalence proving that the fast signed inclusion-exclusion count `ieCountHybrid`
+     equals BOTH `dpCount` and the explicit Cartesian enumeration `countValidSum` for ALL
+     `w1 ≥ 1, w2 ≥ 1, l1, l2, S`!
 3. Certifies in Lean 4's pure kernel (`decide +kernel`, ZERO `native_decide`) all flagship
    128/64-, 160/80-, 192/96-, and 256/128-bit (classical / generic Grover quantum) `WOTS+C`
    records (`196 B`, `211 B`, `243 B`, `258 B`, `338 B`, `383 B`, `555 B`, `996 B`) under
@@ -417,6 +419,662 @@ def ieCountHybrid (w1 l1 w2 l2 S : Nat) : Nat :=
     let j1Max := min l1 (if w1 == 0 then 0 else S / w1)
     (ieOuter w1 l1 w2 l2 S (j1Max + 1) 0 0).toNat
 
+/-! ### Universal Equivalence `ieCountHybrid = dpCount = countValidSum` (Pure-Kernel Operator Proof) -/
+
+/-- Local Pascal binomial coefficient for the pure-kernel inclusion-exclusion proof. -/
+private def pBinom : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _ + 1 => 0
+  | n + 1, k + 1 => pBinom n k + pBinom n (k + 1)
+
+private theorem pBinom_zero_right (n : Nat) : pBinom n 0 = 1 := by
+  cases n <;> rfl
+
+private theorem pBinom_gt_zero : ∀ {n k : Nat}, n < k → pBinom n k = 0
+  | 0, 0, h => by omega
+  | 0, _ + 1, _ => rfl
+  | n + 1, 0, h => by omega
+  | n + 1, k + 1, h => by
+      simp only [pBinom]
+      rw [pBinom_gt_zero (by omega), pBinom_gt_zero (by omega)]
+
+private theorem pBinom_self : ∀ n : Nat, pBinom n n = 1
+  | 0 => rfl
+  | n + 1 => by
+      simp only [pBinom, pBinom_self n, pBinom_gt_zero (Nat.lt_succ_self n)]
+
+private theorem pBinom_absorption : ∀ (n k : Nat), (k + 1) * pBinom n (k + 1) = (n - k) * pBinom n k
+  | 0, _ => by simp [pBinom]
+  | n + 1, 0 => by
+      induction n with
+      | zero => rfl
+      | succ m ih =>
+          simp only [pBinom, pBinom_zero_right] at ih ⊢
+          omega
+  | n + 1, k + 1 => by
+      simp only [pBinom]
+      have h1 := pBinom_absorption n k
+      have h2 := pBinom_absorption n (k + 1)
+      by_cases hkn : k < n
+      · have hsub1 : n + 1 - (k + 1) = n - k := by omega
+        have hsub2 : n - k = (n - (k + 1)) + 1 := by omega
+        rw [hsub1]
+        have hmul : (k + 2) * (pBinom n (k + 1) + pBinom n (k + 2)) =
+            ((k + 1) * pBinom n (k + 1) + pBinom n (k + 1)) + (k + 2) * pBinom n (k + 2) := by
+          rw [Nat.mul_add]
+          have : (k + 2) * pBinom n (k + 1) = (k + 1) * pBinom n (k + 1) + pBinom n (k + 1) := by
+            rw [Nat.succ_mul]
+          omega
+        rw [hmul, h1, h2]
+        have hdist : (n - k) * (pBinom n k + pBinom n (k + 1)) =
+            (n - k) * pBinom n k + (n - k) * pBinom n (k + 1) := Nat.mul_add _ _ _
+        have hstep : (n - k) * pBinom n (k + 1) =
+            (n - (k + 1)) * pBinom n (k + 1) + pBinom n (k + 1) := by
+          rw [hsub2, Nat.succ_mul]
+        omega
+      · have hgt1 : n < k + 1 := by omega
+        have hgt2 : n < k + 2 := by omega
+        rw [pBinom_gt_zero hgt1, pBinom_gt_zero hgt2]
+        have hsub : n + 1 - (k + 1) = 0 := by omega
+        rw [hsub]
+        simp
+
+private theorem pBinom_symm : ∀ (n k : Nat), k ≤ n → pBinom n (n - k) = pBinom n k
+  | 0, 0, _ => rfl
+  | 0, _ + 1, h => by omega
+  | n + 1, 0, _ => by simp [pBinom_self, pBinom_zero_right]
+  | n + 1, k + 1, h => by
+      by_cases hkn : k + 1 = n + 1
+      · have hk_eq : k = n := by omega
+        subst hk_eq
+        simp [pBinom_self, pBinom_zero_right]
+      · have hlt : k + 1 ≤ n := by omega
+        have hsub : n + 1 - (k + 1) = (n - (k + 1)) + 1 := by omega
+        have hsub2 : n - k = (n - (k + 1)) + 1 := by omega
+        rw [hsub]
+        simp only [pBinom]
+        have ih1 := pBinom_symm n (k + 1) hlt
+        have ih2 := pBinom_symm n k (by omega)
+        rw [hsub2] at ih2
+        rw [ih1, ih2, Nat.add_comm]
+
+private theorem chooseLoop_eq_pBinom : ∀ (rem n i : Nat), i + rem ≤ n →
+    chooseLoop rem n i (pBinom n i) = pBinom n (i + rem)
+  | 0, _, _, _ => rfl
+  | rem + 1, n, i, hle => by
+      simp only [chooseLoop]
+      have habs : (i + 1) * pBinom n (i + 1) = (n - i) * pBinom n i := pBinom_absorption n i
+      have hmul : pBinom n i * (n - i) = pBinom n (i + 1) * (i + 1) := by
+        rw [Nat.mul_comm (pBinom n i), ← habs, Nat.mul_comm]
+      rw [hmul, Nat.mul_div_cancel _ (Nat.succ_pos i)]
+      have ih := chooseLoop_eq_pBinom rem n (i + 1) (by omega)
+      have hidx : i + 1 + rem = i + (rem + 1) := by omega
+      rw [hidx] at ih
+      exact ih
+
+private theorem choose_eq_pBinom (n k : Nat) : choose n k = pBinom n k := by
+  unfold choose
+  split
+  · rename_i hgt
+    exact (pBinom_gt_zero (by omega)).symm
+  · rename_i hnot
+    have hle : k ≤ n := by omega
+    have hloop := chooseLoop_eq_pBinom (min k (n - k)) n 0 (by omega)
+    rw [pBinom_zero_right] at hloop
+    simp only [Nat.zero_add] at hloop
+    rw [hloop]
+    by_cases hmin : k ≤ n - k
+    · rw [Nat.min_eq_left hmin]
+    · rw [Nat.min_eq_right (by omega)]
+      exact pBinom_symm n k hle
+
+/-- Finite signed integer sum `∑_{i=0}^{n-1} f i`. -/
+private def sumInt : Nat → (Nat → Int) → Int
+  | 0, _ => 0
+  | n + 1, f => sumInt n f + f n
+
+private theorem sumInt_congr (n : Nat) (f g : Nat → Int) (h : ∀ i, i < n → f i = g i) :
+    sumInt n f = sumInt n g := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+      simp only [sumInt]
+      rw [ih (fun i hi => h i (Nat.lt_succ_of_lt hi)), h k (Nat.lt_succ_self k)]
+
+private theorem sumInt_zero (n : Nat) : sumInt n (fun _ => 0) = 0 := by
+  induction n with
+  | zero => rfl
+  | succ k ih => simp [sumInt, ih]
+
+private theorem sumInt_add (n : Nat) (f g : Nat → Int) :
+    sumInt n (fun i => f i + g i) = sumInt n f + sumInt n g := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+      simp only [sumInt, ih]
+      omega
+
+private theorem sumInt_neg (n : Nat) (f : Nat → Int) :
+    sumInt n (fun i => -f i) = -sumInt n f := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+      simp only [sumInt, ih]
+      omega
+
+private theorem sumInt_mul_left (c : Int) (n : Nat) (f : Nat → Int) :
+    sumInt n (fun i => c * f i) = c * sumInt n f := by
+  induction n with
+  | zero => simp [sumInt]
+  | succ k ih =>
+      simp only [sumInt, ih, Int.mul_add]
+
+private theorem sumInt_succ_first (n : Nat) (f : Nat → Int) :
+    sumInt (n + 1) f = f 0 + sumInt n (fun i => f (i + 1)) := by
+  induction n with
+  | zero => simp [sumInt]
+  | succ k ih =>
+      change sumInt (k + 1) f + f (k + 1) = f 0 + (sumInt k (fun i => f (i + 1)) + f (k + 1))
+      rw [ih]
+      omega
+
+private theorem sumInt_natCast (n : Nat) (f : Nat → Nat) :
+    sumInt n (fun i => (f i : Int)) = (sumList ((List.range n).map f) : Int) := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+      rw [List.range_succ, List.map_append, sumList_append]
+      simp only [sumInt, List.map_cons, List.map_nil, sumList, Nat.add_zero, ih]
+      omega
+
+private theorem sumInt_trunc (m n : Nat) (hmn : m ≤ n) (f : Nat → Int)
+    (hzero : ∀ i, m ≤ i → i < n → f i = 0) :
+    sumInt n f = sumInt m f := by
+  induction hmn with
+  | refl => rfl
+  | @step k hmk ih =>
+      simp only [sumInt]
+      have hk : f k = 0 := hzero k hmk (Nat.lt_succ_self k)
+      rw [hk, Int.add_zero]
+      exact ih (fun i hi1 hi2 => hzero i hi1 (Nat.lt_succ_of_lt hi2))
+
+/-- Alternating sign `(-1)^j : Int`. -/
+private def signInt (j : Nat) : Int := if j % 2 == 0 then 1 else -1
+
+private theorem signInt_succ (j : Nat) : signInt (j + 1) = -signInt j := by
+  unfold signInt
+  by_cases hj : j % 2 = 0
+  · have h1 : (j + 1) % 2 = 1 := by omega
+    simp [hj, h1]
+  · have hj1 : j % 2 = 1 := by omega
+    have h0 : (j + 1) % 2 = 0 := by omega
+    simp [hj1, h0]
+
+private theorem signInt_add (j1 j2 : Nat) : signInt j1 * signInt j2 = signInt (j1 + j2) := by
+  unfold signInt
+  by_cases h1 : j1 % 2 = 0 <;> by_cases h2 : j2 % 2 = 0
+  · have h3 : (j1 + j2) % 2 = 0 := by omega
+    simp [h1, h2, h3]
+  · have h3 : (j1 + j2) % 2 = 1 := by omega
+    simp [h1, h2, h3]
+  · have h3 : (j1 + j2) % 2 = 1 := by omega
+    simp [h1, h2, h3]
+  · have h3 : (j1 + j2) % 2 = 0 := by omega
+    simp [h1, h2, h3]
+
+/-- Prefix-sum operator `(Pf)(s) = ∑_{k=0}^{s} f k`. -/
+private def prefixSum (f : Nat → Int) (s : Nat) : Int := sumInt (s + 1) f
+
+/-- Inclusion-exclusion difference operator `(Δ_w f)(s) = f s - [w ≤ s] f (s - w)`. -/
+private def diffOp (w : Nat) (f : Nat → Int) (s : Nat) : Int :=
+  f s - if w ≤ s then f (s - w) else 0
+
+/-- Sliding-window sum operator `(W_w f)(s) = ∑_{d=0}^{w-1} [d ≤ s] f (s - d)`. -/
+private def windowInt (w : Nat) (f : Nat → Int) (s : Nat) : Int :=
+  sumInt w (fun d => if d ≤ s then f (s - d) else 0)
+
+/-- `n`-fold iteration of a sequence operator. -/
+private def iterOp (op : (Nat → Int) → (Nat → Int)) : Nat → (Nat → Int) → (Nat → Int)
+  | 0, f => f
+  | n + 1, f => op (iterOp op n f)
+
+/-- Unit impulse `δ_0`. -/
+private def delta0 (s : Nat) : Int := if s == 0 then 1 else 0
+
+/-- Key telescoping identity: for `w ≥ 1`, sliding window `windowInt w f` equals `prefixSum (diffOp w f)`. -/
+private theorem windowInt_eq_prefixSum_diffOp (w : Nat) (hw : 1 ≤ w) (f : Nat → Int) :
+    ∀ s : Nat, windowInt w f s = prefixSum (diffOp w f) s := by
+  intro s
+  induction s with
+  | zero =>
+      unfold windowInt prefixSum diffOp
+      have hw1 : w = (w - 1) + 1 := by omega
+      rw [hw1, sumInt_succ_first]
+      have htail : sumInt (w - 1) (fun i => if i + 1 ≤ 0 then f (0 - (i + 1)) else 0) = 0 := by
+        rw [sumInt_congr (w - 1) _ (fun _ => 0) (fun i _ => by simp)]
+        exact sumInt_zero _
+      have hw0 : ¬(w - 1 + 1 ≤ 0) := by omega
+      rw [htail]
+      simp [sumInt, hw0]
+  | succ k ih =>
+      unfold prefixSum at ih ⊢
+      change windowInt w f (k + 1) = sumInt (k + 1) (diffOp w f) + diffOp w f (k + 1)
+      rw [← ih]
+      unfold windowInt diffOp
+      have hw1 : w = (w - 1) + 1 := by omega
+      conv => lhs; rw [hw1, sumInt_succ_first]
+      conv => rhs; rw [hw1]; simp only [sumInt]
+      have hshift :
+          sumInt (w - 1) (fun d => if d + 1 ≤ k + 1 then f (k + 1 - (d + 1)) else 0) =
+          sumInt (w - 1) (fun d => if d ≤ k then f (k - d) else 0) := by
+        apply sumInt_congr
+        intro d _
+        by_cases hdk : d ≤ k
+        · have h1 : d + 1 ≤ k + 1 := by omega
+          have h2 : k + 1 - (d + 1) = k - d := by omega
+          simp [hdk, h1, h2]
+        · have h1 : ¬(d + 1 ≤ k + 1) := by omega
+          simp [hdk, h1]
+      rw [hshift]
+      by_cases hwk : w ≤ k + 1
+      · have hwk' : w - 1 ≤ k := by omega
+        have hsub : k - (w - 1) = k + 1 - w := by omega
+        have hwk1 : w - 1 + 1 ≤ k + 1 := by omega
+        have hsub1 : k + 1 - (w - 1 + 1) = k + 1 - w := by omega
+        simp only [Nat.zero_le, ↓reduceIte, Nat.sub_zero, hwk', hwk1, hsub, hsub1]
+        omega
+      · have hwk' : ¬(w - 1 ≤ k) := by omega
+        have hwk1 : ¬(w - 1 + 1 ≤ k + 1) := by omega
+        simp only [Nat.zero_le, ↓reduceIte, Nat.sub_zero, hwk', hwk1]
+        omega
+
+/-- `prefixSum` and `diffOp w` commute pointwise on all sequences `f : Nat → Int`. -/
+private theorem prefixSum_diffOp_comm (w : Nat) (f : Nat → Int) :
+    ∀ s : Nat, prefixSum (diffOp w f) s = diffOp w (prefixSum f) s := by
+  intro s
+  induction s with
+  | zero =>
+      unfold prefixSum diffOp
+      simp [sumInt]
+  | succ k ih =>
+      unfold prefixSum at ih ⊢
+      change sumInt (k + 1) (diffOp w f) + diffOp w f (k + 1) =
+             diffOp w (fun s => sumInt (s + 1) f) (k + 1)
+      rw [ih]
+      unfold diffOp
+      by_cases hle : w ≤ k + 1
+      · by_cases hlt : w ≤ k
+        · have hstep : k + 1 - w = (k - w) + 1 := by omega
+          simp only [hle, hlt, ↓reduceIte, hstep]
+          change sumInt (k + 1) f - sumInt (k - w + 1) f + (f (k + 1) - f (k - w + 1)) =
+                 (sumInt (k + 1) f + f (k + 1)) - (sumInt (k - w + 1) f + f (k - w + 1))
+          omega
+        · have heq : k + 1 - w = 0 := by omega
+          simp only [hle, hlt, ↓reduceIte, heq]
+          change sumInt (k + 1) f - 0 + (f (k + 1) - f 0) =
+                 (sumInt (k + 1) f + f (k + 1)) - (0 + f 0)
+          omega
+      · have hlt : ¬(w ≤ k) := by omega
+        simp only [hle, hlt, ↓reduceIte]
+        change sumInt (k + 1) f - 0 + (f (k + 1) - 0) = (sumInt (k + 1) f + f (k + 1)) - 0
+        omega
+
+private theorem prefixSum_diffOp_comm_fun (w : Nat) (f : Nat → Int) :
+    prefixSum (diffOp w f) = diffOp w (prefixSum f) :=
+  funext (prefixSum_diffOp_comm w f)
+
+private theorem iterOp_add (op : (Nat → Int) → (Nat → Int)) (m n : Nat) (f : Nat → Int) :
+    iterOp op m (iterOp op n f) = iterOp op (m + n) f := by
+  induction m with
+  | zero => simp [iterOp]
+  | succ k ih =>
+      have h : k + 1 + n = (k + n) + 1 := by omega
+      rw [h]
+      simp only [iterOp, ih]
+
+private theorem prefixSum_iterOp_diffOp_comm (w l : Nat) (f : Nat → Int) :
+    prefixSum (iterOp (diffOp w) l f) = iterOp (diffOp w) l (prefixSum f) := by
+  induction l with
+  | zero => rfl
+  | succ k ih =>
+      simp only [iterOp]
+      rw [prefixSum_diffOp_comm_fun, ih]
+
+private theorem iterOp_prefixSum_iterOp_diffOp_comm (m w l : Nat) (f : Nat → Int) :
+    iterOp prefixSum m (iterOp (diffOp w) l f) = iterOp (diffOp w) l (iterOp prefixSum m f) := by
+  induction m with
+  | zero => rfl
+  | succ k ih =>
+      simp only [iterOp]
+      rw [ih, prefixSum_iterOp_diffOp_comm]
+
+/-- Single `dpCount` step in `Int`: `dpCount (w :: ws) = prefixSum (diffOp w (dpCount ws))`. -/
+private theorem dpCount_cons_int (w : Nat) (hw : 1 ≤ w) (ws : List Nat) :
+    (fun s => (dpCount (w :: ws) s : Int)) = prefixSum (diffOp w (fun s => (dpCount ws s : Int))) := by
+  funext s
+  unfold dpCount
+  simp only [dpPoly]
+  rw [convolveStep_getD (dpPoly ws) w s (by omega)]
+  unfold windowSum
+  rw [← sumInt_natCast]
+  have hconv :
+      sumInt w (fun d => ((if d ≤ s then (dpPoly ws).getD (s - d) 0 else 0 : Nat) : Int)) =
+      windowInt w (fun k => ((dpPoly ws).getD k 0 : Int)) s := by
+    unfold windowInt
+    apply sumInt_congr
+    intro d _
+    split <;> rfl
+  rw [hconv]
+  exact windowInt_eq_prefixSum_diffOp w hw (fun k => ((dpPoly ws).getD k 0 : Int)) s
+
+/-- `l` repeated radices `w` apply `iterOp (diffOp w) l ∘ iterOp prefixSum l`. -/
+private theorem dpCount_replicate_append_int (w : Nat) (hw : 1 ≤ w) (l : Nat) (ws : List Nat) :
+    (fun s => (dpCount (List.replicate l w ++ ws) s : Int)) =
+    iterOp (diffOp w) l (iterOp prefixSum l (fun s => (dpCount ws s : Int))) := by
+  induction l with
+  | zero => rfl
+  | succ k ih =>
+      have hrep : List.replicate (k + 1) w ++ ws = w :: (List.replicate k w ++ ws) := rfl
+      rw [hrep, dpCount_cons_int w hw (List.replicate k w ++ ws), ih]
+      rw [prefixSum_diffOp_comm_fun, prefixSum_iterOp_diffOp_comm]
+      rfl
+
+/-- Iterating `prefixSum` `k + 1` times on `delta0` yields the stars-and-bars binomial `pBinom (s + k) k`. -/
+private theorem iterOp_prefixSum_delta0 :
+    ∀ (k s : Nat), iterOp prefixSum (k + 1) delta0 s = (pBinom (s + k) k : Int)
+  | 0, s => by
+      simp only [iterOp, prefixSum, Nat.add_zero, pBinom_zero_right]
+      induction s with
+      | zero => rfl
+      | succ m ih =>
+          change sumInt (m + 1) delta0 + delta0 (m + 1) = (1 : Int)
+          rw [ih]
+          rfl
+  | k + 1, s => by
+      change sumInt (s + 1) (iterOp prefixSum (k + 1) delta0) = (pBinom (s + (k + 1)) (k + 1) : Int)
+      have hcongr :
+          sumInt (s + 1) (iterOp prefixSum (k + 1) delta0) =
+          sumInt (s + 1) (fun j => (pBinom (j + k) k : Int)) :=
+        sumInt_congr (s + 1) _ _ (fun j _ => iterOp_prefixSum_delta0 k j)
+      rw [hcongr]
+      clear hcongr
+      induction s with
+      | zero =>
+          simp [sumInt, pBinom_self]
+      | succ m ih =>
+          change sumInt (m + 1) (fun j => (pBinom (j + k) k : Int)) + (pBinom (m + 1 + k) k : Int) =
+                 (pBinom (m + 1 + (k + 1)) (k + 1) : Int)
+          rw [ih]
+          have h1 : m + 1 + (k + 1) = (m + k + 1) + 1 := by omega
+          have h2 : m + (k + 1) = m + k + 1 := by omega
+          have h3 : m + 1 + k = m + k + 1 := by omega
+          rw [h1, h2, h3]
+          simp only [pBinom]
+          omega
+
+/-- Explicit alternating binomial expansion of `iterOp (diffOp w) l f`. -/
+private theorem iterOp_diffOp_expand (w : Nat) :
+    ∀ (l : Nat) (f : Nat → Int) (s : Nat),
+      iterOp (diffOp w) l f s =
+      sumInt (l + 1) (fun j =>
+        if j * w ≤ s then signInt j * (pBinom l j : Int) * f (s - j * w) else 0)
+  | 0, f, s => by
+      simp [iterOp, sumInt, signInt, pBinom_zero_right]
+  | l + 1, f, s => by
+      simp only [iterOp, diffOp]
+      rw [iterOp_diffOp_expand w l f s]
+      have h1 :
+          sumInt (l + 1) (fun j =>
+            if j * w ≤ s then signInt j * (pBinom l j : Int) * f (s - j * w) else 0) =
+          sumInt (l + 2) (fun j =>
+            if j * w ≤ s then signInt j * (pBinom l j : Int) * f (s - j * w) else 0) := by
+        simp only [sumInt]
+        have hz : pBinom l (l + 1) = 0 := pBinom_gt_zero (Nat.lt_succ_self l)
+        by_cases hle : (l + 1) * w ≤ s <;> simp [hle, hz]
+      have h2 :
+          -(if w ≤ s then iterOp (diffOp w) l f (s - w) else 0) =
+          sumInt (l + 2) (fun j =>
+            if j == 0 then 0
+            else if j * w ≤ s then signInt j * (pBinom l (j - 1) : Int) * f (s - j * w) else 0) := by
+        rw [sumInt_succ_first]
+        simp only [beq_self_eq_true, ↓reduceIte, Int.zero_add]
+        by_cases hws : w ≤ s
+        · simp only [hws, ↓reduceIte]
+          rw [iterOp_diffOp_expand w l f (s - w), ← sumInt_neg]
+          apply sumInt_congr
+          intro j _
+          have hne0 : (j + 1 == 0) = false := rfl
+          simp only [hne0, Bool.false_eq_true, ↓reduceIte, Nat.add_sub_cancel]
+          by_cases hjw : j * w ≤ s - w
+          · have hjw' : (j + 1) * w ≤ s := by
+              rw [Nat.succ_mul]
+              omega
+            have hsub : s - w - j * w = s - (j + 1) * w := by
+              rw [Nat.succ_mul]
+              omega
+            simp only [hjw, hjw', ↓reduceIte, hsub, signInt_succ]
+            rw [Int.neg_mul, Int.neg_mul]
+          · have hjw' : ¬((j + 1) * w ≤ s) := by
+              rw [Nat.succ_mul]
+              omega
+            simp [hjw, hjw']
+        · simp only [hws, ↓reduceIte, Int.neg_zero]
+          symm
+          rw [sumInt_congr (l + 1) _ (fun _ => 0)]
+          · exact sumInt_zero _
+          · intro j _
+            have hne0 : (j + 1 == 0) = false := rfl
+            have hnot : ¬((j + 1) * w ≤ s) := by
+              rw [Nat.succ_mul]
+              omega
+            simp [hne0, hnot]
+      have hsub_eq :
+          sumInt (l + 1) (fun j =>
+            if j * w ≤ s then signInt j * (pBinom l j : Int) * f (s - j * w) else 0) -
+          (if w ≤ s then iterOp (diffOp w) l f (s - w) else 0) =
+          sumInt (l + 1) (fun j =>
+            if j * w ≤ s then signInt j * (pBinom l j : Int) * f (s - j * w) else 0) +
+          -(if w ≤ s then iterOp (diffOp w) l f (s - w) else 0) := by omega
+      rw [hsub_eq, h1, h2, ← sumInt_add]
+      apply sumInt_congr
+      intro j _
+      cases j with
+      | zero =>
+          simp [pBinom_zero_right]
+      | succ i =>
+          have hne0 : (i + 1 == 0) = false := rfl
+          simp only [hne0, Bool.false_eq_true, ↓reduceIte, Nat.add_sub_cancel]
+          by_cases hle : (i + 1) * w ≤ s
+          · simp only [hle, ↓reduceIte, pBinom]
+            rw [Int.natCast_add, Int.mul_add, Int.add_mul]
+            omega
+          · simp [hle]
+
+/-- Exact sum characterization of `ieInner`. -/
+private theorem ieInner_eq_sumInt (w1 l1 w2 l2 S j1 : Nat) :
+    ∀ (rem j2 : Nat) (acc : Int),
+      ieInner w1 l1 w2 l2 S j1 rem j2 acc =
+      acc + sumInt rem (fun k =>
+        let j := j2 + k
+        signInt (j1 + j) *
+          ((pBinom l1 j1 * pBinom l2 j * pBinom (S - j1 * w1 - j * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int))
+  | 0, _, acc => by simp [ieInner, sumInt]
+  | rem + 1, j2, acc => by
+      simp only [ieInner]
+      rw [ieInner_eq_sumInt w1 l1 w2 l2 S j1 rem (j2 + 1)]
+      rw [sumInt_succ_first]
+      simp only [Nat.add_zero]
+      have hterm :
+          (if (j1 + j2) % 2 == 0 then
+            acc + ((choose l1 j1 * choose l2 j2 * choose (S - j1 * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int)
+          else
+            acc - ((choose l1 j1 * choose l2 j2 * choose (S - j1 * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int)) =
+          acc + signInt (j1 + j2) *
+            ((pBinom l1 j1 * pBinom l2 j2 * pBinom (S - j1 * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int) := by
+        rw [choose_eq_pBinom, choose_eq_pBinom, choose_eq_pBinom]
+        unfold signInt
+        by_cases hpar : (j1 + j2) % 2 == 0
+        · simp [hpar]
+        · simp [hpar]
+          omega
+      have hshift :
+          sumInt rem (fun k =>
+            signInt (j1 + (j2 + 1 + k)) *
+              ((pBinom l1 j1 * pBinom l2 (j2 + 1 + k) *
+                pBinom (S - j1 * w1 - (j2 + 1 + k) * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int)) =
+          sumInt rem (fun k =>
+            signInt (j1 + (j2 + (k + 1))) *
+              ((pBinom l1 j1 * pBinom l2 (j2 + (k + 1)) *
+                pBinom (S - j1 * w1 - (j2 + (k + 1)) * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int)) := by
+        apply sumInt_congr
+        intro k _
+        have hidx : j2 + 1 + k = j2 + (k + 1) := by omega
+        rw [hidx]
+      rw [hterm, hshift]
+      omega
+
+/-- Exact sum characterization of `ieOuter`. -/
+private theorem ieOuter_eq_sumInt (w1 l1 w2 l2 S : Nat) (hw2 : 1 ≤ w2) :
+    ∀ (rem j1 : Nat) (acc : Int),
+      ieOuter w1 l1 w2 l2 S rem j1 acc =
+      acc + sumInt rem (fun k =>
+        let j := j1 + k
+        sumInt (min l2 ((S - j * w1) / w2) + 1) (fun j2 =>
+          signInt (j + j2) *
+            ((pBinom l1 j * pBinom l2 j2 * pBinom (S - j * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int)))
+  | 0, _, acc => by simp [ieOuter, sumInt]
+  | rem + 1, j1, acc => by
+      simp only [ieOuter]
+      have hw20 : (w2 == 0) = false := by
+        cases w2 with
+        | zero => omega
+        | succ _ => rfl
+      simp only [hw20, Bool.false_eq_true, ↓reduceIte]
+      rw [ieInner_eq_sumInt]
+      rw [ieOuter_eq_sumInt w1 l1 w2 l2 S hw2 rem (j1 + 1)]
+      conv => rhs; rw [sumInt_succ_first]
+      simp only [Nat.add_zero, Nat.zero_add]
+      have hshift :
+          sumInt rem (fun k =>
+            sumInt (min l2 ((S - (j1 + 1 + k) * w1) / w2) + 1) (fun j2 =>
+              signInt (j1 + 1 + k + j2) *
+                ((pBinom l1 (j1 + 1 + k) * pBinom l2 j2 *
+                  pBinom (S - (j1 + 1 + k) * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int))) =
+          sumInt rem (fun k =>
+            sumInt (min l2 ((S - (j1 + (k + 1)) * w1) / w2) + 1) (fun j2 =>
+              signInt (j1 + (k + 1) + j2) *
+                ((pBinom l1 (j1 + (k + 1)) * pBinom l2 j2 *
+                  pBinom (S - (j1 + (k + 1)) * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Nat) : Int))) := by
+        apply sumInt_congr
+        intro k _
+        have hidx : j1 + 1 + k = j1 + (k + 1) := by omega
+        rw [hidx]
+      rw [hshift]
+      omega
+
+/-- Exact `Int`-level equivalence between `ieOuter` and `dpCount` for all positive `w1, w2` and `l1 + l2 > 0`. -/
+private theorem ieOuter_eq_dpCount_int (w1 l1 w2 l2 S : Nat)
+    (hw1 : 1 ≤ w1) (hw2 : 1 ≤ w2) (hl : 0 < l1 + l2) :
+    ieOuter w1 l1 w2 l2 S (min l1 (S / w1) + 1) 0 0 =
+    (dpCount (List.replicate l1 w1 ++ List.replicate l2 w2) S : Int) := by
+  have hdp_nil : (fun s => (dpCount [] s : Int)) = delta0 := by
+    funext s
+    cases s <;> rfl
+  have hdp_full :
+      (fun s => (dpCount (List.replicate l1 w1 ++ List.replicate l2 w2) s : Int)) =
+      iterOp (diffOp w1) l1 (iterOp (diffOp w2) l2 (iterOp prefixSum (l1 + l2) delta0)) := by
+    rw [dpCount_replicate_append_int w1 hw1 l1 (List.replicate l2 w2)]
+    have h2 := dpCount_replicate_append_int w2 hw2 l2 []
+    simp only [List.append_nil, hdp_nil] at h2
+    rw [h2, iterOp_prefixSum_iterOp_diffOp_comm, iterOp_add]
+  have hdp_S := congrFun hdp_full S
+  rw [hdp_S, iterOp_diffOp_expand w1 l1 _ S]
+  rw [ieOuter_eq_sumInt w1 l1 w2 l2 S hw2 (min l1 (S / w1) + 1) 0 0, Int.zero_add]
+  symm
+  rw [sumInt_trunc (min l1 (S / w1) + 1) (l1 + 1) (by omega)]
+  · apply sumInt_congr
+    intro j1 hj1
+    have hj1_le : j1 ≤ S / w1 := by omega
+    have hj1_mul : j1 * w1 ≤ S := by
+      have hmul := Nat.mul_le_mul_right w1 hj1_le
+      have hdiv := Nat.div_mul_le_self S w1
+      exact Nat.le_trans hmul hdiv
+    simp only [hj1_mul, ↓reduceIte, Nat.zero_add]
+    rw [iterOp_diffOp_expand w2 l2 _ (S - j1 * w1), ← sumInt_mul_left]
+    rw [sumInt_trunc (min l2 ((S - j1 * w1) / w2) + 1) (l2 + 1) (by omega)]
+    · apply sumInt_congr
+      intro j2 hj2
+      have hj2_le : j2 ≤ (S - j1 * w1) / w2 := by omega
+      have hj2_mul : j2 * w2 ≤ S - j1 * w1 := by
+        have hmul := Nat.mul_le_mul_right w2 hj2_le
+        have hdiv := Nat.div_mul_le_self (S - j1 * w1) w2
+        exact Nat.le_trans hmul hdiv
+      simp only [hj2_mul, ↓reduceIte]
+      have hl_eq : l1 + l2 = (l1 + l2 - 1) + 1 := by omega
+      conv => lhs; rw [hl_eq, iterOp_prefixSum_delta0 (l1 + l2 - 1) (S - j1 * w1 - j2 * w2)]
+      have harg : S - j1 * w1 - j2 * w2 + (l1 + l2 - 1) =
+                  S - j1 * w1 - j2 * w2 + l1 + l2 - 1 := by omega
+      rw [harg]
+      simp only [Int.natCast_mul]
+      have hreassoc :
+          signInt j1 * (pBinom l1 j1 : Int) *
+            (signInt j2 * (pBinom l2 j2 : Int) *
+              (pBinom (S - j1 * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Int)) =
+          (signInt j1 * signInt j2) *
+            ((pBinom l1 j1 : Int) * (pBinom l2 j2 : Int) *
+              (pBinom (S - j1 * w1 - j2 * w2 + l1 + l2 - 1) (l1 + l2 - 1) : Int)) := by
+        rw [← Int.mul_assoc, ← Int.mul_assoc, ← Int.mul_assoc, ← Int.mul_assoc]
+        congr 2
+        rw [Int.mul_assoc (signInt j1), Int.mul_comm (pBinom l1 j1 : Int) (signInt j2), ← Int.mul_assoc]
+      rw [hreassoc, signInt_add]
+    · intro j2 hj2_ge _
+      have hj2_gt : (S - j1 * w1) / w2 < j2 := by omega
+      have hnot : ¬(j2 * w2 ≤ S - j1 * w1) := by
+        intro hle
+        have hle_div : j2 ≤ (S - j1 * w1) / w2 := (Nat.le_div_iff_mul_le (by omega)).mpr hle
+        omega
+      simp [hnot]
+  · intro j1 hj1_ge _
+    have hj1_gt : S / w1 < j1 := by omega
+    have hnot : ¬(j1 * w1 ≤ S) := by
+      intro hle
+      have hle_div : j1 ≤ S / w1 := (Nat.le_div_iff_mul_le (by omega)).mpr hle
+      omega
+    simp [hnot]
+
+/-- **Universal Exact Inclusion-Exclusion Equivalence Theorem**:
+For ALL positive mixed radices `w1 ≥ 1, w2 ≥ 1`, ALL chain counts `l1, l2 : Nat`, and ALL
+target sums `S : Nat`, the fast inclusion-exclusion formula `ieCountHybrid w1 l1 w2 l2 S`
+equals the universally-verified generating-function DP count
+`dpCount (List.replicate l1 w1 ++ List.replicate l2 w2) S`! -/
+theorem ieCountHybrid_eq_dpCount (w1 l1 w2 l2 S : Nat) (hw1 : 1 ≤ w1) (hw2 : 1 ≤ w2) :
+    ieCountHybrid w1 l1 w2 l2 S = dpCount (List.replicate l1 w1 ++ List.replicate l2 w2) S := by
+  unfold ieCountHybrid
+  by_cases hl : l1 + l2 = 0
+  · have hl1 : l1 = 0 := by omega
+    have hl2 : l2 = 0 := by omega
+    subst hl1; subst hl2
+    cases S <;> rfl
+  · have hl_false : (l1 + l2 == 0) = false := by
+      cases hsum : l1 + l2 with
+      | zero => omega
+      | succ _ => rfl
+    have hw1_false : (w1 == 0) = false := by
+      cases w1 with
+      | zero => omega
+      | succ _ => rfl
+    simp only [hl_false, hw1_false, Bool.false_eq_true, ↓reduceIte]
+    rw [ieOuter_eq_dpCount_int w1 l1 w2 l2 S hw1 hw2 (by omega)]
+    exact Int.toNat_natCast _
+
+/-- **Universal End-to-End Combinatorial Count Theorem**:
+`ieCountHybrid w1 l1 w2 l2 S` equals the exact Cartesian enumeration cardinality
+`countValidSum (List.replicate l1 w1 ++ List.replicate l2 w2) S` for ALL `w1, w2 ≥ 1` and ALL `l1, l2, S`! -/
+theorem ieCountHybrid_eq_countValidSum (w1 l1 w2 l2 S : Nat) (hw1 : 1 ≤ w1) (hw2 : 1 ≤ w2) :
+    ieCountHybrid w1 l1 w2 l2 S = countValidSum (List.replicate l1 w1 ++ List.replicate l2 w2) S :=
+  (ieCountHybrid_eq_dpCount w1 l1 w2 l2 S hw1 hw2).trans
+    (dpCount_eq_countValidSum (List.replicate l1 w1 ++ List.replicate l2 w2) S)
+
 /-- Cross-check: `ieCountHybrid` matches the universally-verified `dpCount` identically on mixed-radix test cases! -/
 theorem ieCount_matches_dpCount_small1 :
     ieCountHybrid 8 2 4 2 10 = dpCount [8, 8, 4, 4] 10 := by decide +kernel
@@ -460,6 +1118,21 @@ def WotsCRecord.verifOps (r : WotsCRecord) : Nat := r.maxS - r.targetSum + 2
 def WotsCRecord.sigBytesNoR (r : WotsCRecord) : Nat := (r.l1 + r.l2) * r.nBytes + r.ctrBytes
 def WotsCRecord.nValid (r : WotsCRecord) : Nat := ieCountHybrid r.w1 r.l1 r.w2 r.l2 r.targetSum
 
+/-- **Universal `WotsCRecord` Continuity Bridge (`nValid = dpCount`)**:
+For EVERY `WotsCRecord` with positive radices `r.w1 ≥ 1, r.w2 ≥ 1`, the fast inclusion-exclusion
+cardinality `r.nValid` used in all `decide +kernel` record certificates equals the exact
+generating-function DP count `dpCount (List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2) r.targetSum`! -/
+theorem WotsCRecord.nValid_eq_dpCount (r : WotsCRecord) (hw1 : 1 ≤ r.w1) (hw2 : 1 ≤ r.w2) :
+    r.nValid = dpCount (List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2) r.targetSum :=
+  ieCountHybrid_eq_dpCount r.w1 r.l1 r.w2 r.l2 r.targetSum hw1 hw2
+
+/-- **Universal `WotsCRecord` Enumeration Continuity Bridge (`nValid = countValidSum`)**:
+For EVERY `WotsCRecord` with positive radices `r.w1 ≥ 1, r.w2 ≥ 1`, `r.nValid` equals the exact
+Cartesian enumeration count `countValidSum (List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2) r.targetSum`! -/
+theorem WotsCRecord.nValid_eq_countValidSum (r : WotsCRecord) (hw1 : 1 ≤ r.w1) (hw2 : 1 ≤ r.w2) :
+    r.nValid = countValidSum (List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2) r.targetSum :=
+  ieCountHybrid_eq_countValidSum r.w1 r.l1 r.w2 r.l2 r.targetSum hw1 hw2
+
 /-- Exact zero-float certificate predicate aligned 100% with the XOF verifier domain:
     1. Domain security `W * 2^bz ≥ 2^secBits`
     2. Exact bit-width containment `W ≤ 2^B`
@@ -473,6 +1146,28 @@ def WotsCRecord.certValid (r : WotsCRecord) : Bool :=
   decide (r.targetSum ≤ r.maxS) &&
   decide (r.xofDomain ≤ 2 ^ r.grindBudgetLog2 * r.nValid) &&
   decide (1000 * 2 ^ (8 * r.ctrBytes) * r.nValid ≥ 44362 * r.xofDomain)
+
+/-- **Universal End-to-End `certValid` Soundness Over Explicit Enumeration `countValidSum`**:
+Whenever `r.certValid = true` and `1 ≤ r.w1, 1 ≤ r.w2`, EVERY domain-security, XOF grinding,
+and signing-failure inequality holds directly for the exact DP count `dpCount` AND exact Cartesian
+enumeration cardinality `countValidSum` of `List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2`! -/
+theorem WotsCRecord.certValid_implies_countValidSum_bounds (r : WotsCRecord)
+    (hw1 : 1 ≤ r.w1) (hw2 : 1 ≤ r.w2) (h : r.certValid = true) :
+    let ws := List.replicate r.l1 r.w1 ++ List.replicate r.l2 r.w2
+    r.mFull ≥ 2 ^ r.secBits ∧
+    r.wProd ≤ 2 ^ r.xofBits ∧
+    r.targetSum ≤ r.maxS ∧
+    r.xofDomain ≤ 2 ^ r.grindBudgetLog2 * dpCount ws r.targetSum ∧
+    r.xofDomain ≤ 2 ^ r.grindBudgetLog2 * countValidSum ws r.targetSum ∧
+    1000 * 2 ^ (8 * r.ctrBytes) * countValidSum ws r.targetSum ≥ 44362 * r.xofDomain := by
+  unfold WotsCRecord.certValid at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  have hdp := r.nValid_eq_dpCount hw1 hw2
+  have hcnt := r.nValid_eq_countValidSum hw1 hw2
+  refine ⟨h.1.1.1.1, h.1.1.1.2, h.1.1.2, ?_, ?_, ?_⟩
+  · rw [← hdp]; exact h.1.2
+  · rw [← hcnt]; exact h.1.2
+  · rw [← hcnt]; exact h.2
 
 /-- Strict antichain certificate predicate: `|A_S| = N(w, S) ≥ 2^secBits`, `b_z = 0`, AND exact XOF grinding bound. -/
 def WotsCRecord.certStrictAntichain (r : WotsCRecord) : Bool :=
@@ -627,6 +1322,117 @@ theorem cert_wots_256_996B_g24 :
     rec_256_996B_g24.certValid = true ∧
     rec_256_996B_g24.sigBytesNoR = 996 ∧
     rec_256_996B_g24.verifOps = 3035 := by decide +kernel
+
+/-! ### Explicit `dpCount` & `countValidSum` Continuity Corollaries for `v1.5.0` & Flagship Profiles -/
+
+/-- Explicit `dpCount` & `countValidSum` continuity certificate for Profile `0x05` (`196 B`, `1626^6 * 1625^6`). -/
+theorem cert_dpCount_wots_128_opt_196B_g20 :
+    rec_128_opt_196B_g20.nValid = dpCount (List.replicate 6 1626 ++ List.replicate 6 1625) 15033 ∧
+    rec_128_opt_196B_g20.nValid = countValidSum (List.replicate 6 1626 ++ List.replicate 6 1625) 15033 ∧
+    rec_128_opt_196B_g20.mFull ≤ 2 ^ 20 * countValidSum (List.replicate 6 1626 ++ List.replicate 6 1625) 15033 ∧
+    rec_128_opt_196B_g20.xofDomain ≤ 2 ^ 21 * countValidSum (List.replicate 6 1626 ++ List.replicate 6 1625) 15033 := by
+  have hdp := rec_128_opt_196B_g20.nValid_eq_dpCount (by decide) (by decide)
+  have hcnt := rec_128_opt_196B_g20.nValid_eq_countValidSum (by decide) (by decide)
+  have hb := (rec_128_opt_196B_g20.certValid_implies_countValidSum_bounds (by decide) (by decide) cert_wots_128_opt_196B_g20.1).2.2.2.2.1
+  have hws : List.replicate rec_128_opt_196B_g20.l1 rec_128_opt_196B_g20.w1 ++
+      List.replicate rec_128_opt_196B_g20.l2 rec_128_opt_196B_g20.w2 =
+      List.replicate 6 1626 ++ List.replicate 6 1625 := rfl
+  have hS : rec_128_opt_196B_g20.targetSum = 15033 := rfl
+  have hg : rec_128_opt_196B_g20.grindBudgetLog2 = 21 := rfl
+  rw [hws, hS] at hdp hcnt hb
+  rw [hg] at hb
+  refine ⟨hdp, hcnt, ?_, hb⟩
+  rw [← hcnt]
+  exact cert_wots_128_opt_196B_g20.2.1
+
+/-- Explicit `dpCount` & `countValidSum` continuity certificate for Profile `0x06` (`243 B`, `371^8 * 370^7`). -/
+theorem cert_dpCount_wots_128_fast_243B_g16 :
+    rec_128_fast_243B_g16.nValid = dpCount (List.replicate 8 371 ++ List.replicate 7 370) 3953 ∧
+    rec_128_fast_243B_g16.nValid = countValidSum (List.replicate 8 371 ++ List.replicate 7 370) 3953 ∧
+    rec_128_fast_243B_g16.mFull ≤ 2 ^ 16 * countValidSum (List.replicate 8 371 ++ List.replicate 7 370) 3953 ∧
+    rec_128_fast_243B_g16.xofDomain ≤ 2 ^ 17 * countValidSum (List.replicate 8 371 ++ List.replicate 7 370) 3953 := by
+  have hdp := rec_128_fast_243B_g16.nValid_eq_dpCount (by decide) (by decide)
+  have hcnt := rec_128_fast_243B_g16.nValid_eq_countValidSum (by decide) (by decide)
+  have hb := (rec_128_fast_243B_g16.certValid_implies_countValidSum_bounds (by decide) (by decide) cert_wots_128_fast_243B_g16.1).2.2.2.2.1
+  have hws : List.replicate rec_128_fast_243B_g16.l1 rec_128_fast_243B_g16.w1 ++
+      List.replicate rec_128_fast_243B_g16.l2 rec_128_fast_243B_g16.w2 =
+      List.replicate 8 371 ++ List.replicate 7 370 := rfl
+  have hS : rec_128_fast_243B_g16.targetSum = 3953 := rfl
+  have hg : rec_128_fast_243B_g16.grindBudgetLog2 = 17 := rfl
+  rw [hws, hS] at hdp hcnt hb
+  rw [hg] at hb
+  refine ⟨hdp, hcnt, ?_, hb⟩
+  rw [← hcnt]
+  exact cert_wots_128_fast_243B_g16.2.1
+
+/-- Explicit `dpCount` & `countValidSum` continuity certificate for Profile `0x07` (`258 B`, `256^16`, `G ≤ 2^10`). -/
+theorem cert_dpCount_wots_128_fast_258B_g10 :
+    rec_128_fast_258B_g10.nValid = dpCount (List.replicate 16 256) 2278 ∧
+    rec_128_fast_258B_g10.nValid = countValidSum (List.replicate 16 256) 2278 ∧
+    rec_128_fast_258B_g10.xofDomain ≤ 2 ^ 10 * countValidSum (List.replicate 16 256) 2278 := by
+  have hdp := rec_128_fast_258B_g10.nValid_eq_dpCount (by decide) (by decide)
+  have hcnt := rec_128_fast_258B_g10.nValid_eq_countValidSum (by decide) (by decide)
+  have hb := (rec_128_fast_258B_g10.certValid_implies_countValidSum_bounds (by decide) (by decide) cert_wots_128_fast_258B_g10.1).2.2.2.2.1
+  have hnil : List.replicate 16 256 ++ List.replicate 0 256 = List.replicate 16 256 := List.append_nil _
+  have hg : rec_128_fast_258B_g10.grindBudgetLog2 = 10 := rfl
+  have hws : List.replicate rec_128_fast_258B_g10.l1 rec_128_fast_258B_g10.w1 ++
+      List.replicate rec_128_fast_258B_g10.l2 rec_128_fast_258B_g10.w2 = List.replicate 16 256 := hnil
+  have hS : rec_128_fast_258B_g10.targetSum = 2278 := rfl
+  rw [hws, hS] at hdp hcnt hb
+  rw [hg] at hb
+  exact ⟨hdp, hcnt, hb⟩
+
+/-- Explicit `dpCount` & `countValidSum` continuity certificate for Consensus Fast-Verify `259 B` (`256^16`, `G ≤ 2^12`). -/
+theorem cert_dpCount_wots_128_fast_259B_g12 :
+    rec_128_fast_259B_g12.nValid = dpCount (List.replicate 16 256) 2589 ∧
+    rec_128_fast_259B_g12.nValid = countValidSum (List.replicate 16 256) 2589 ∧
+    rec_128_fast_259B_g12.xofDomain ≤ 2 ^ 12 * countValidSum (List.replicate 16 256) 2589 := by
+  have hdp := rec_128_fast_259B_g12.nValid_eq_dpCount (by decide) (by decide)
+  have hcnt := rec_128_fast_259B_g12.nValid_eq_countValidSum (by decide) (by decide)
+  have hb := (rec_128_fast_259B_g12.certValid_implies_countValidSum_bounds (by decide) (by decide) cert_wots_128_fast_259B_g12.1).2.2.2.2.1
+  have hnil : List.replicate 16 256 ++ List.replicate 0 256 = List.replicate 16 256 := List.append_nil _
+  have hg : rec_128_fast_259B_g12.grindBudgetLog2 = 12 := rfl
+  have hws : List.replicate rec_128_fast_259B_g12.l1 rec_128_fast_259B_g12.w1 ++
+      List.replicate rec_128_fast_259B_g12.l2 rec_128_fast_259B_g12.w2 = List.replicate 16 256 := hnil
+  have hS : rec_128_fast_259B_g12.targetSum = 2589 := rfl
+  rw [hws, hS] at hdp hcnt hb
+  rw [hg] at hb
+  exact ⟨hdp, hcnt, hb⟩
+
+/-- Explicit `dpCount` & `countValidSum` continuity certificate across all 13 flagship 128/160/192/256-bit profiles. -/
+theorem cert_dpCount_flagship_profiles :
+    rec_128_196B_g20.nValid = countValidSum (List.replicate 12 1024) 7135 ∧
+    rec_128_196B_g24.nValid = countValidSum (List.replicate 12 1024) 8733 ∧
+    rec_128_211B_g12.nValid = countValidSum (List.replicate 11 1024 ++ List.replicate 2 512) 7136 ∧
+    rec_128_211B_g16.nValid = countValidSum (List.replicate 11 1024 ++ List.replicate 2 512) 8686 ∧
+    rec_128_strict_243B_g12.nValid = countValidSum (List.replicate 5 1024 ++ List.replicate 10 512) 6084 ∧
+    rec_128_strict_243B_g16.nValid = countValidSum (List.replicate 6 1024 ++ List.replicate 9 512) 6778 ∧
+    rec_128_258B_g12.nValid = countValidSum (List.replicate 16 256) 2040 ∧
+    rec_128_338B_g8.nValid = countValidSum (List.replicate 2 128 ++ List.replicate 19 64) 756 ∧
+    rec_128_strict_370B_g8.nValid = countValidSum (List.replicate 18 64 ++ List.replicate 5 48) 728 ∧
+    rec_128_275B_ht.nValid = countValidSum (List.replicate 9 256 ++ List.replicate 8 128) 2135 ∧
+    rec_160_383B_g20.nValid = countValidSum (List.replicate 19 256) 2422 ∧
+    rec_192_555B_g20.nValid = countValidSum (List.replicate 23 256) 2932 ∧
+    rec_256_996B_g24.nValid = countValidSum (List.replicate 27 256 ++ List.replicate 4 128) 4360 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · have h := rec_128_196B_g20.nValid_eq_countValidSum (by decide) (by decide)
+    exact h.trans (congrArg (fun ws => countValidSum ws 7135) (List.append_nil _))
+  · have h := rec_128_196B_g24.nValid_eq_countValidSum (by decide) (by decide)
+    exact h.trans (congrArg (fun ws => countValidSum ws 8733) (List.append_nil _))
+  · exact rec_128_211B_g12.nValid_eq_countValidSum (by decide) (by decide)
+  · exact rec_128_211B_g16.nValid_eq_countValidSum (by decide) (by decide)
+  · exact rec_128_strict_243B_g12.nValid_eq_countValidSum (by decide) (by decide)
+  · exact rec_128_strict_243B_g16.nValid_eq_countValidSum (by decide) (by decide)
+  · have h := rec_128_258B_g12.nValid_eq_countValidSum (by decide) (by decide)
+    exact h.trans (congrArg (fun ws => countValidSum ws 2040) (List.append_nil _))
+  · exact rec_128_338B_g8.nValid_eq_countValidSum (by decide) (by decide)
+  · exact rec_128_strict_370B_g8.nValid_eq_countValidSum (by decide) (by decide)
+  · exact rec_128_275B_ht.nValid_eq_countValidSum (by decide) (by decide)
+  · have h := rec_160_383B_g20.nValid_eq_countValidSum (by decide) (by decide)
+    exact h.trans (congrArg (fun ws => countValidSum ws 2422) (List.append_nil _))
+  · have h := rec_192_555B_g20.nValid_eq_countValidSum (by decide) (by decide)
+    exact h.trans (congrArg (fun ws => countValidSum ws 2932) (List.append_nil _))
+  · exact rec_256_996B_g24.nValid_eq_countValidSum (by decide) (by decide)
 
 /-! ### Exact Hybrid-vs-Uniform Strict Dominance Separation Theorems (Exact XOF Domain) -/
 

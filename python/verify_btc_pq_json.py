@@ -840,8 +840,8 @@ def verify_quantum_euf_cma_json_and_lean(repo_dir: Path) -> int:
     if adata["qrom_query_constant"] != 8 or adata["scale_prec_bits"] != 16:
         raise AssertionError("Unexpected QROM constant or scale_prec_bits in quantum_euf_cma_accounting.json")
     profs = adata["profiles"]
-    if len(profs) != 42 or adata["counts"]["total"] != 42:
-        raise AssertionError(f"Expected 42 EUF-CMA accounting profiles, got {len(profs)}")
+    if len(profs) != 46 or adata["counts"]["total"] != 46:
+        raise AssertionError(f"Expected 46 EUF-CMA accounting profiles, got {len(profs)}")
 
     lean_src = repo_dir.joinpath("BtcPQSigs", "QuantumEUFCMA.lean").read_text(encoding="utf-8")
     lean_accts: dict[str, tuple[str, int, int, int, int, int, int]] = {}
@@ -855,8 +855,8 @@ def verify_quantum_euf_cma_json_and_lean(repo_dir: Path) -> int:
             int(m.group(3)), int(m.group(4)), int(m.group(5)),
             int(m.group(6)), int(m.group(7)), int(m.group(8)),
         )
-    if len(lean_accts) != 42:
-        raise AssertionError(f"Expected 42 acct theorems in QuantumEUFCMA.lean, found {len(lean_accts)}")
+    if len(lean_accts) != 46:
+        raise AssertionError(f"Expected 46 acct theorems in QuantumEUFCMA.lean, found {len(lean_accts)}")
 
     prec = 16
     unit = 1 << prec
@@ -976,7 +976,9 @@ def check_paper_sync(repo_dir: Path) -> int:
     adata = json.loads(repo_dir.joinpath("data", "quantum_euf_cma_accounting.json").read_text(encoding="utf-8"))
     by_aid = {p["id"]: p for p in adata["profiles"]}
     key_acct_ids = [
-        "acct_wots_128_196B_g20", "acct_wots_128_strict_243B_g12", "acct_wots_128_258B_g12",
+        "acct_wots_128_196B_g20", "acct_wots_128_opt_196B_g20",
+        "acct_wots_128_strict_243B_g12", "acct_wots_128_fast_243B_g16",
+        "acct_wots_128_258B_g12", "acct_wots_128_fast_258B_g10", "acct_wots_128_fast_259B_g12",
         "acct_wots_128_338B_g8", "acct_wots_128_strict_370B_g8", "acct_xmss_q256_325B",
         "acct_slh_128_q64_compact_4912B", "acct_slh_128_q64_ultra_4204B",
         "acct_slh_128_q32_compact_3352B", "acct_slh_128_q20_compact_2822B",
@@ -1017,6 +1019,9 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("46.05", "Measured ARM64 verify latency 46.05 us for 259B fast"),
         ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
         ("55.58", "Measured ARM64 verify latency 55.58 us for 0x07"),
+        ("ieCountHybrid", "Universal IE=DP continuity theorem ieCountHybrid_eq_dpCount"),
+        ("228", "228 audited Lean 4.37.0 theorems"),
+        ("46", "46 certified QROM/ROM accounting profiles"),
     ]
     for tok, desc in v150_tokens:
         if tok not in tex_nocomma:
@@ -1027,7 +1032,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.5.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.5.1)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
@@ -1056,7 +1061,7 @@ def main() -> int:
     print(f"[PASS] Chain 4E2: Verified ALL {n_cpos}/{n_cpos} end-to-end Bitcoin Core P2MR vectors + {n_cneg}/{n_cneg} negative tamper vectors.")
 
     n_acct = verify_quantum_euf_cma_json_and_lean(args.repo_dir)
-    print(f"[PASS] Chain 4F: Verified ALL {n_acct}/42 Quantum EUF-CMA & Classical ROM centibit accounting rows + Lean QuantumEUFCMA.lean sync.")
+    print(f"[PASS] Chain 4F: Verified ALL {n_acct}/46 Quantum EUF-CMA & Classical ROM centibit accounting rows + Lean QuantumEUFCMA.lean sync.")
 
     if args.check_paper:
         n_paper = check_paper_sync(args.repo_dir)

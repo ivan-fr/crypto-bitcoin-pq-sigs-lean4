@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 214 Core, Stars-and-Bars, Reduction, Accounting & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 228 Core, Universal IE=DP, Stars-and-Bars, Reduction, Accounting & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -38,10 +38,15 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCAntichain.verifySteps_valid
 #print axioms BtcPQSigs.WotsCAntichain.prodList_replicate
 
--- 3. Exact Generating-Function DP & Hybrid Dominance under Exact XOF Domain (31 theorems)
+-- 3. Exact Generating-Function DP, Universal IE=DP Continuity & Hybrid Dominance under Exact XOF Domain (41 theorems)
 #print axioms BtcPQSigs.WotsCExactDP.dpCount_eq_countValidSum
 #print axioms BtcPQSigs.WotsCExactDP.length_enumValid
 #print axioms BtcPQSigs.WotsCExactDP.sumList_dpPoly_eq_prodList
+#print axioms BtcPQSigs.WotsCExactDP.ieCountHybrid_eq_dpCount
+#print axioms BtcPQSigs.WotsCExactDP.ieCountHybrid_eq_countValidSum
+#print axioms BtcPQSigs.WotsCExactDP.WotsCRecord.nValid_eq_dpCount
+#print axioms BtcPQSigs.WotsCExactDP.WotsCRecord.nValid_eq_countValidSum
+#print axioms BtcPQSigs.WotsCExactDP.WotsCRecord.certValid_implies_countValidSum_bounds
 #print axioms BtcPQSigs.WotsCExactDP.ieCount_matches_dpCount_small1
 #print axioms BtcPQSigs.WotsCExactDP.ieCount_matches_dpCount_small2
 #print axioms BtcPQSigs.WotsCExactDP.ieCount_matches_dpCount_small3
@@ -62,6 +67,11 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_160_383B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_192_555B_g20
 #print axioms BtcPQSigs.WotsCExactDP.cert_wots_256_996B_g24
+#print axioms BtcPQSigs.WotsCExactDP.cert_dpCount_wots_128_opt_196B_g20
+#print axioms BtcPQSigs.WotsCExactDP.cert_dpCount_wots_128_fast_243B_g16
+#print axioms BtcPQSigs.WotsCExactDP.cert_dpCount_wots_128_fast_258B_g10
+#print axioms BtcPQSigs.WotsCExactDP.cert_dpCount_wots_128_fast_259B_g12
+#print axioms BtcPQSigs.WotsCExactDP.cert_dpCount_flagship_profiles
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_227B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_402B
 #print axioms BtcPQSigs.WotsCExactDP.hybrid_strictly_beats_uniform_658B
@@ -122,7 +132,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_compact_12105B
 #print axioms BtcPQSigs.ForsCRationalBound.cert_slh_256_q20_ultra_11046B
 
--- 5. BIP-360 Witness Economics, SHRINCS BIP-363, AvilaLabs P2QOP & Inversion Theorems (16 theorems)
+-- 5. BIP-360 Witness Economics, SHRINCS BIP-363, AvilaLabs P2QOP & Inversion Theorems (17 theorems)
 #print axioms BtcPQSigs.Bip360Economics.txVBytes_mono
 #print axioms BtcPQSigs.Bip360Economics.txPerBlock_anti_mono
 #print axioms BtcPQSigs.Bip360Economics.p2mrWeight_depth_step
@@ -189,14 +199,18 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_classical_work_factor
 #print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_qrom_work_factor
 
--- 8. Bit-Exact Classical ROM & Quantum QROM Security Accounting Across All 42 Profiles (42 theorems)
+-- 8. Bit-Exact Classical ROM & Quantum QROM Security Accounting Across All 46 Profiles (46 theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_196B_g20
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_196B_g24
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_opt_196B_g20
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_211B_g12
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_211B_g16
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_243B_g12
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_243B_g16
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_fast_243B_g16
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_258B_g12
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_fast_258B_g10
+#print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_fast_259B_g12
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_338B_g8
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_strict_370B_g8
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_275B_ht

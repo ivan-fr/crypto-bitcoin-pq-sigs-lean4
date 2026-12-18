@@ -5,7 +5,7 @@ import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.P2MRVerifier
 
 /-!
-# Pure-Kernel Quantum EUF-CMA Formal Security Reduction & Bit-Exact Security Accounting (`v1.3.0`)
+# Pure-Kernel Quantum EUF-CMA Formal Security Reduction & Bit-Exact Security Accounting (`v1.5.1`)
 
 Three-layer, non-circular, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0:
 
@@ -38,10 +38,11 @@ Three-layer, non-circular, zero-Mathlib, zero-`axiom` formalization in Lean 4.37
      `classical_work_factor_of_coeff_bound`, `quantum_work_factor_of_coeff_bound`,
      `classical_centibit_sound`, and `quantum_centibit_sound`.
 
-3. **Layer C — Bit-Exact Classical & Quantum Security Accounting Across All 42 Profiles:**
+3. **Layer C — Bit-Exact Classical & Quantum Security Accounting Across All 46 Profiles:**
    - Pure-kernel (`decide +kernel`) certification of exact `0.01`-bit (centibit) lower AND
      sharpness (`+0.01` bit fails) bounds for both tight QROM/ROM and conservative
-     standard-model chain-hybrid (`w_max - 1`) models across all 13 flagship `WOTS+C`,
+     standard-model chain-hybrid (`w_max - 1`) models across all 17 flagship `WOTS+C`
+     (including `0x05` `196 B`, `0x06` `243 B`, `0x07` `258 B`, and `259 B` fast-verify),
      3 stateful `XMSS-WOTS+C`, 22 stateless `BTC-SLH-DSA-C`, and 4 NIST FIPS 205 baselines,
      directly composing with `ForsCRationalBound`!
 -/
@@ -1008,7 +1009,7 @@ theorem quantum_centibit_sound (C : RatQ) (cb : Nat)
   simpa [Nat.one_mul] using nat_le_of_pow_le (by decide : 0 < 50) hle
 
 /-! ============================================================================
-    LAYER C — Pure-Kernel Bit-Exact Classical & Quantum Accounting (All 42 Profiles!)
+    LAYER C — Pure-Kernel Bit-Exact Classical & Quantum Accounting (All 46 Profiles!)
     ============================================================================ -/
 
 /-- Precision scale `P = 16` bits (`unit = 2^16 = 65536` corresponds to `2^(-8n)`). -/
@@ -1221,15 +1222,19 @@ theorem certified_profile_qrom_work_factor
     ⟨p.mTight, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩ (qT / 100) tau Q hq htau hQ
   exact RatQ.le_trans h1 (RatQ.le_trans h2 h3)
 
-/-! ### C1. All 13 Flagship 1-Time `WOTS+C` Profiles (Exact Classical & QROM Accounting) -/
+/-! ### C1. All 17 Flagship 1-Time `WOTS+C` Profiles (Exact Classical & QROM Accounting) -/
 
 def prof_wots_128_196B_g20        : SecurityProfile := ⟨16, 128, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_196B_g24        : SecurityProfile := ⟨16, 128, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
+def prof_wots_128_opt_196B_g20    : SecurityProfile := ⟨16, 129, 1626, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_211B_g12        : SecurityProfile := ⟨16, 128, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_211B_g16        : SecurityProfile := ⟨16, 128, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_strict_243B_g12 : SecurityProfile := ⟨16, 140, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_strict_243B_g16 : SecurityProfile := ⟨16, 141, 1024, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
+def prof_wots_128_fast_243B_g16   : SecurityProfile := ⟨16, 129,  371, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_258B_g12        : SecurityProfile := ⟨16, 128,  256, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
+def prof_wots_128_fast_258B_g10   : SecurityProfile := ⟨16, 128,  256, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
+def prof_wots_128_fast_259B_g12   : SecurityProfile := ⟨16, 128,  256, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_338B_g8         : SecurityProfile := ⟨16, 128,  128, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_strict_370B_g8  : SecurityProfile := ⟨16, 136,   64, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
 def prof_wots_128_275B_ht         : SecurityProfile := ⟨16, 128,  256, false, false, true, false, 0, 0, 0, 0, 0, 0⟩
@@ -1243,6 +1248,9 @@ theorem acct_wots_128_196B_g20 :
 theorem acct_wots_128_196B_g24 :
     certifyProfileAccounting prof_wots_128_196B_g24 327680 67305472 12567 11799 6133 5749 = true := by decide +kernel
 
+theorem acct_wots_128_opt_196B_g20 :
+    certifyProfileAccounting prof_wots_128_opt_196B_g20 294912 106725376 12583 11733 6141 5716 = true := by decide +kernel
+
 theorem acct_wots_128_211B_g12 :
     certifyProfileAccounting prof_wots_128_211B_g12 327680 67305472 12567 11799 6133 5749 = true := by decide +kernel
 
@@ -1255,8 +1263,17 @@ theorem acct_wots_128_strict_243B_g12 :
 theorem acct_wots_128_strict_243B_g16 :
     certifyProfileAccounting prof_wots_128_strict_243B_g16 262152 67239944 12599 11799 6149 5749 = true := by decide +kernel
 
+theorem acct_wots_128_fast_243B_g16 :
+    certifyProfileAccounting prof_wots_128_fast_243B_g16 294912 24477696 12583 11945 6141 5822 = true := by decide +kernel
+
 theorem acct_wots_128_258B_g12 :
     certifyProfileAccounting prof_wots_128_258B_g12 327680 16973824 12567 11998 6133 5849 = true := by decide +kernel
+
+theorem acct_wots_128_fast_258B_g10 :
+    certifyProfileAccounting prof_wots_128_fast_258B_g10 327680 16973824 12567 11998 6133 5849 = true := by decide +kernel
+
+theorem acct_wots_128_fast_259B_g12 :
+    certifyProfileAccounting prof_wots_128_fast_259B_g12 327680 16973824 12567 11998 6133 5849 = true := by decide +kernel
 
 theorem acct_wots_128_338B_g8 :
     certifyProfileAccounting prof_wots_128_338B_g8 327680 8585216 12567 12096 6133 5898 = true := by decide +kernel

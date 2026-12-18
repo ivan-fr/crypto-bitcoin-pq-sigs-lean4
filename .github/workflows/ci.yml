@@ -1,4 +1,4 @@
-name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.5.0)
+name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.5.1)
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   lean4-pure-kernel:
-    name: "Chain 1 — Pure-Kernel Lean 4.37.0 Build, Token Scan & 214-Theorem Axiom Audit"
+    name: "Chain 1 — Pure-Kernel Lean 4.37.0 Build, Token Scan & 228-Theorem Axiom Audit"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +71,7 @@ jobs:
           print(f"[PASS] Forbidden-token scan clean across {len(lean_files)} Lean files.")
           EOF
 
-      - name: Multi-line pure-kernel axiom audit (214 theorems)
+      - name: Multi-line pure-kernel axiom audit (228 theorems)
         run: |
           lake env lean BtcPQSigs/Audit.lean > /tmp/audit_axioms.txt 2>&1
           cat /tmp/audit_axioms.txt
@@ -84,7 +84,7 @@ jobs:
               text,
               re.S,
           )
-          assert len(entries) == 214, f"Expected 214 audited theorems, found {len(entries)}"
+          assert len(entries) == 228, f"Expected 228 audited theorems, found {len(entries)}"
           bad = []
           for name, ax_str in entries:
               axs = [a.strip() for a in ax_str.split(",") if a.strip()] if ax_str else []
@@ -92,7 +92,7 @@ jobs:
               if extra:
                   bad.append((name, extra))
           assert not bad, f"Non-standard axioms found: {bad}"
-          print(f"[PASS] Multi-line axiom audit passed for all {len(entries)}/214 theorems.")
+          print(f"[PASS] Multi-line axiom audit passed for all {len(entries)}/228 theorems.")
           EOF
 
   c99-verifier:
@@ -120,7 +120,7 @@ jobs:
         run: julia julia/verify_btc_pq_lean.jl
 
   python-zero-float:
-    name: "Chain 4 — Zero-Float Python Sync, AST Audit, 42 QROM, 1,439-Pareto, --check-paper & 12/12 Tamper"
+    name: "Chain 4 — Zero-Float Python Sync, AST Audit, 46 QROM, 1,439-Pareto, --check-paper & 12/12 Tamper"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

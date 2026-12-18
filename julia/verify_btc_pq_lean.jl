@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.5.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.5.1)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
@@ -8,8 +8,8 @@ for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds
      - BtcPQSigs/StarsAndBarsBound.lean (universal stars-and-bars impossibility thresholds)
      - BtcPQSigs/ForsCRationalBound.lean (4 FIPS 205 + 22 BTC-SLH-DSA-C theorems)
      - BtcPQSigs/Bip360Economics.lean (18 p2mrWeight defs incl. SHRINCS BIP-363 & fast-verify profiles)
-     - BtcPQSigs/QuantumEUFCMA.lean (42 SecurityProfile defs & 42 exact centibit accounting theorems)
-2. Cross-checks EVERY parsed Lean record, ALL 42 Quantum EUF-CMA / Classical ROM security
+     - BtcPQSigs/QuantumEUFCMA.lean (46 SecurityProfile defs & 46 exact centibit accounting theorems)
+2. Cross-checks EVERY parsed Lean record, ALL 46 Quantum EUF-CMA / Classical ROM security
    accounting profiles against data/quantum_euf_cma_accounting.json, AND EVERY SINGLE ONE of
    the 1,439 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json under
    the exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
@@ -392,7 +392,7 @@ function verify_lean_quantum_euf_cma()
         )
     end
     accts = collect(eachmatch(pat_acct, src))
-    @assert length(profs) == 42 && length(accts) == 42 "Expected 42 SecurityProfile defs and 42 acct theorems"
+    @assert length(profs) == 46 && length(accts) == 46 "Expected 46 SecurityProfile defs and 46 acct theorems"
 
     ajson = read("data/quantum_euf_cma_accounting.json", String)
     P = 16
@@ -431,7 +431,7 @@ function verify_lean_quantum_euf_cma()
         @assert occursin("\"b_qrom_tight_cb\": $q_t", ajson) "b_qrom_tight_cb mismatch for $tname in JSON"
         @assert occursin("\"b_qrom_cons_cb\": $q_c", ajson) "b_qrom_cons_cb mismatch for $tname in JSON"
     end
-    println("[PASS] Chain 3D: Parsed & independently verified ALL 42/42 Quantum EUF-CMA & Classical ROM Lean accounting theorems + JSON sync in exact BigInt/Rational{BigInt}!")
+    println("[PASS] Chain 3D: Parsed & independently verified ALL 46/46 Quantum EUF-CMA & Classical ROM Lean accounting theorems + JSON sync in exact BigInt/Rational{BigInt}!")
 end
 
 verify_lean_wotsc_and_pareto()

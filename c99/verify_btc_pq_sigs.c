@@ -1202,7 +1202,7 @@ int main(void) {
     }
     printf("[PASS] Chain 2C: All 24/24 BIP-141/BIP-360 P2MR weight/vB/throughput rows verified (incl. current SHRINCS 548B, AvilaLabs P2QOP 266B & 243B/258B/259B fast-verify).\n");
 
-    /* Part D: Exact 3,328-Bit Quantum EUF-CMA & Classical ROM Security Accounting (42 Profiles) + Tamper 11 */
+    /* Part D: Exact 3,328-Bit Quantum EUF-CMA & Classical ROM Security Accounting (46 Profiles) + Tamper 11 */
     char *acct_json = read_entire_file("data/quantum_euf_cma_accounting.json");
     if (!acct_json) {
         fprintf(stderr, "FAIL: could not open data/quantum_euf_cma_accounting.json\n");
@@ -1305,11 +1305,11 @@ int main(void) {
         cur = oe + 1;
     }
     free(acct_json);
-    if (acct_count != 42 || !tamper11_ok) {
-        fprintf(stderr, "FAIL: expected 42 EUF-CMA accounting rows & tamper 11, got %d & %d\n", acct_count, tamper11_ok);
+    if (acct_count != 46 || !tamper11_ok) {
+        fprintf(stderr, "FAIL: expected 46 EUF-CMA accounting rows & tamper 11, got %d & %d\n", acct_count, tamper11_ok);
         return 1;
     }
-    printf("[PASS] Chain 2D: All 42/42 Quantum EUF-CMA & Classical ROM centibit accounting rows verified in exact 3,328-bit integer arithmetic.\n");
+    printf("[PASS] Chain 2D: All 46/46 Quantum EUF-CMA & Classical ROM centibit accounting rows verified in exact 3,328-bit integer arithmetic.\n");
 
     /* Part E: End-to-End Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC Vectors (data/bitcoin_core_p2mr_vectors.json) */
     char *core_json = read_entire_file("data/bitcoin_core_p2mr_vectors.json");

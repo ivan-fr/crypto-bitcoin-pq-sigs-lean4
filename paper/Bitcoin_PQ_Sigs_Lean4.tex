@@ -41,13 +41,13 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 214 audited theorems),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 228 audited theorems),
   Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), live experimental Bitcoin Core \texttt{v30.5}
   branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}, commit \texttt{d902a18}),
   zero-dependency Rust reference verifier, end-to-end Bitcoin Core BIP-360 P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.5.0}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.5.1}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -61,14 +61,15 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits outputs solely to a 32-byte Merkle root, every spend reveals its
 public key inside the witness leaf script alongside the signature. We present a pure-kernel
 Lean~4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
-\texttt{native\_decide}, \textbf{214 kernel-audited theorems}) and exact zero-float combinatorial
+\texttt{native\_decide}, \textbf{228 kernel-audited theorems}) and exact zero-float combinatorial
 optimization of pure-$\SHATWO$ hash-based signatures. Our Lean~4 proofs certify mixed-radix
-antichain immunity, exact DP cardinality, universal stars-and-bars information-theoretic lower
+antichain immunity, exact DP cardinality and universal inclusion-exclusion-to-DP equivalence
+(\texttt{ieCountHybrid\_eq\_dpCount}), universal stars-and-bars information-theoretic lower
 bounds, exact deterministic counter-mode XOF bijection, zero-float rational $\FORSC$ bounds,
 official BIP-341/350/360 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
 semantics, idealized BIP-141/360 block-weight accounting, and a non-circular structural EUF-CMA
 reduction with Classical ROM and Quantum QROM ($8(Q+1)^2$) game-hopping bounds and exact $0.01$-bit
-security accounting across all 42 profiles (concrete $\SHATWO$ cryptanalysis and consensus opcodes
+security accounting across all 46 profiles (concrete $\SHATWO$ cryptanalysis and consensus opcodes
 remain external assumptions).
 
 First, we prove universally that every fixed-sum slice $\mathcal{A}_S$ of a mixed-radix space
@@ -97,7 +98,7 @@ achieves $1{,}014$--$1{,}266$~tx/block (beating $\mathrm{ML\text{-}DSA\text{-}44
 stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$, $325$~B) reaches $4{,}366$~tx/block
 ($2.32\times$ $\mathrm{FALCON\text{-}512}$), and 1-time $\WOTSC$ ($196$~B) reaches
 $5{,}095$~tx/block ($78.5\%$ of P2TR). Pure-kernel QROM accounting certifies $61.00$--$61.50$
-tight / $57.49$--$61.50$ conservative bits at $n{=}16$, paired with a Draft BIP
+tight / $57.16$--$61.50$ conservative bits at $n{=}16$ across all 46 profiles, paired with a Draft BIP
 (\texttt{OP\_CHECKSIG\_WOTSC}), zero-dependency Rust verifier, five-chain verification (32/32
 tamper rejections), and a live experimental Bitcoin Core~\texttt{v30.5} branch
 (\texttt{p2mr-wotsc}, commit~\texttt{d902a18}) confirming exact \texttt{regtest} weights and
@@ -216,10 +217,10 @@ We address these gaps with five verifiable contributions:
     and $d$-layer $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ hypertrees (Theorem~\ref{thm:eufcma_struct}),
     compose exact game-hopping Classical ROM and Quantum QROM ($8(Q+1)^2$) advantage bounds in
     $\mathrm{RatQ}$ parametrized over explicit query-bound structures, and certify exact $0.01$-bit
-    tight and conservative chain-hybrid security levels across all 42 profiles
+    tight and conservative chain-hybrid security levels across all 46 profiles
     (Theorem~\ref{thm:eufcma_accounting}).
   \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance, Draft BIP, Live Bitcoin Core
-    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{214 theorems}
+    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{228 theorems}
     in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
     \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
     paired with a Bitcoin-Core-ready Draft BIP (\texttt{bip/bip-p2mr-wotsc.md},
@@ -243,7 +244,7 @@ and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360 \textt
 bijection, and verifier completeness, (e)~exact BIP-141 and draft BIP-360 weight and idealized
 homogeneous 4~MWU throughput accounting, and (f)~universal structural EUF-CMA forgery-to-hash-break
 reductions, game-hopping Classical ROM and Quantum QROM advantage composition, and exact $0.01$-bit
-security accounting across all 42 certified profiles. To remain strictly free of custom Lean axioms,
+security accounting across all 46 certified profiles. To remain strictly free of custom Lean axioms,
 the concrete ROM and QROM oracle query bounds on $\SHATWO$ (as well as cryptographic uniformity of
 concrete $\SHATWO$ outputs and Bitcoin consensus opcode standardization) are passed as explicit
 mathematical \texttt{structure} hypotheses grounded in the hash-based signature
@@ -338,11 +339,20 @@ in~$S$: setting $S > S_{\max}(\mathbf{w})/2$ shifts $\OPSHA$ hashing from on-cha
 off-chain signers at zero extra signature bytes.
 \end{theorem}
 
-\begin{theorem}[Universal Exact DP Specification; \texttt{dpCount\_eq\_countValidSum}]
+\begin{theorem}[Universal Exact DP \& Inclusion-Exclusion Equivalence]
 \label{thm:dp_spec}
 The polynomial convolution cardinality $\mathrm{dpCount}(\mathbf{w}, S) =
 [x^S]\prod_{i=0}^{\ell-1}(1 + x + \dots + x^{w_i-1})$ equals $|\mathcal{A}_S(\mathbf{w})|$
-identically for all $\mathbf{w}$ and $S$, and $\sum_{s=0}^{S_{\max}(\mathbf{w})} \mathrm{dpCount}(\mathbf{w}, s) = W(\mathbf{w})$.
+identically for all $\mathbf{w}$ and $S$ (\texttt{\small dpCount\ub eq\ub countValidSum}), with
+$\sum_{s=0}^{S_{\max}(\mathbf{w})} \mathrm{dpCount}(\mathbf{w}, s) = W(\mathbf{w})$.
+Moreover, for all $w_1, w_2 \ge 1$ and all $\ell_1, \ell_2, S \in \mathbb{N}$, the fast
+signed inclusion-exclusion evaluator $\mathrm{ieCountHybrid}(w_1, \ell_1, w_2, \ell_2, S)$
+used in every pure-kernel record certificate equals both $\mathrm{dpCount}(w_1^{\ell_1} \Vert w_2^{\ell_2}, S)$
+and $|\mathcal{A}_S(w_1^{\ell_1} \Vert w_2^{\ell_2})|$ (theorems
+\texttt{\small ieCountHybrid\ub eq\ub dpCount},
+\texttt{\small ieCountHybrid\ub eq\ub countValidSum}, and
+\texttt{\small certValid\ub implies\ub countValidSum\ub bounds}), proved universally
+via commuting prefix-sum and $(1 - x^w)$ difference operators on $\mathbb{N} \to \mathbb{Z}$.
 \end{theorem}
 
 \begin{remark}[Standard e-TCR vs.\ Strict Antichain Models]
@@ -394,31 +404,40 @@ $2^{128} \le 2^G \cdot N(\mathbf{w}, S)$:
 \end{enumerate}
 \end{theorem}
 
-Theorem~\ref{thm:stars_and_bars} immediately motivates four Lean-certified breakthrough profiles
-(\texttt{WotsCExactDP.lean} and \texttt{bitcoin-p2mr-wotsc/src/script/wotsc.cpp}):
+Theorem~\ref{thm:stars_and_bars} (an inequality under $2^{128} \le 2^G \cdot N$, not an existence
+claim for an achieving tuple) motivates four Lean-certified breakthrough profiles
+(\texttt{WotsCExactDP.lean}, with explicit \texttt{dpCount}/\texttt{countValidSum} continuity
+corollaries and \texttt{bitcoin-p2mr-wotsc/src/script/wotsc.cpp}), explicitly distinguishing
+\emph{domain-uniform grinding} $W/N$ from \emph{raw single-draw XOF rejection-sampling grinding}
+$2^B/N$ (before counter truncation):
 \begin{itemize}
   \item \textbf{Profile \texttt{0x05} (\texttt{wots\_128\_opt\_g20\_196B}, $196$~B):}
     Consecutive hybrid $1626^6 \cdot 1625^6$ ($b_z = 0$, $B = 129$, $S = 15{,}033$,
     $S_{\max} = 19{,}494$, $c = 4$~B) requires only \textbf{4,461 chain hashes}
-    (\textbf{4,463} $\SHATWO$ calls)---cutting $680$ ops ($-13.2\%$) vs.\ $1024^{12}$ ($5{,}143$
-    ops) at identical $196$~B and landing within \textbf{0.79\%} of the universal stars-and-bars
-    limit $V_{\min} = 4{,}426$ (domain-uniform $W/N \le 2^{20}$; exact single-draw $2^{129}$ XOF
-    rejection sampling $2^{129}/N \le 2^{21}$).
+    (\textbf{4,463} $\SHATWO$ calls / $4{,}467$ compressions)---cutting $680$ ops ($-13.2\%$)
+    vs.\ $1024^{12}$ ($5{,}143$ ops) at identical $196$~B and landing within \textbf{0.79\%} of the
+    universal stars-and-bars limit $V_{\min} = 4{,}426$ (domain-uniform
+    $W/N = 1{,}047{,}952.75 \le 2^{20}$; raw single-draw $2^{129}$ XOF
+    $2^{129}/N = 2{,}095{,}886.23 \le 2^{21}$).
   \item \textbf{Profile \texttt{0x06} (\texttt{wots\_128\_fast\_g16\_243B}, $243$~B):}
     Consecutive hybrid $371^8 \cdot 370^7$ ($b_z = 0$, $B = 129$, $S = 3{,}953$,
-    $S_{\max} = 5{,}543$, $c = 3$~B, $W/N \le 2^{16}$, $2^{129}/N \le 2^{17}$) requires only
-    \textbf{1,590 chain hashes} (\textbf{1,592} $\SHATWO$), strictly dominating AvilaLabs
-    $\mathrm{P2QOP}$ ($266$~B / ${\sim}2{,}060$ ops) on \emph{both} size ($-8.6\%$) and
-    verification ($-22.7\%$).
+    $S_{\max} = 5{,}543$, $c = 3$~B; domain-uniform $W/N = 65{,}419.05 \le 2^{16}$, raw single-draw
+    $2^{129}$ XOF $2^{129}/N = 130{,}668.33 \le 2^{17}$) requires only
+    \textbf{1,590 chain hashes} (\textbf{1,592} $\SHATWO$ calls / $1{,}597$ compressions), strictly
+    dominating AvilaLabs $\mathrm{P2QOP}$ ($266$~B / ${\sim}2{,}060$ compressions) on \emph{both}
+    size ($-8.6\%$) and verification ($-22.7\%$ on message+root compression scope).
   \item \textbf{Profile \texttt{0x07} (\texttt{wots\_128\_fast\_g10\_258B}, $258$~B):}
-    Power-of-two $256^{16}$ ($b_z = 0$, $B = 128$, $S = 2{,}278$, $S_{\max} = 4{,}080$, $c = 2$~B)
-    at ultra-light grinding $G \le 2^{10} = 1{,}024$ requires \textbf{1,802 chain hashes}
-    (\textbf{1,804} $\SHATWO$), strictly dominating AvilaLabs on both size ($-3.0\%$) and
-    verification ($-12.4\%$) at nearly identical grinding ($1{,}024$ vs.\ $748$).
+    Power-of-two $256^{16}$ ($b_z = 0$, $B = 128$, $S = 2{,}278$, $S_{\max} = 4{,}080$, $c = 2$~B;
+    $W/N = 2^{128}/N = 1{,}023.25 \le 2^{10}$, zero XOF rejection overhead) requires
+    \textbf{1,802 chain hashes} (\textbf{1,804} $\SHATWO$ calls / $1{,}809$ compressions), strictly
+    dominating AvilaLabs on both size ($-3.0\%$) and verification ($-12.4\%$) at nearly identical
+    grinding ($1{,}024$ vs.\ $748$).
   \item \textbf{Fast-Verify Consensus Profile (\texttt{wots\_128\_fast\_259B\_g12}, $259$~B):}
-    Power-of-two $256^{16}$ ($b_z = 0$, $B = 128$, $S = 2{,}589$, $c = 3$~B, $G \le 2^{12}$)
-    requires only \textbf{1,491 chain hashes} (\textbf{1,493} $\SHATWO$, $-27.5\%$ vs.\ $2{,}060$),
-    serving as the length-dispatched fast-verify consensus profile in \texttt{bitcoin-p2mr-wotsc}.
+    Power-of-two $256^{16}$ ($b_z = 0$, $B = 128$, $S = 2{,}589$, $c = 3$~B;
+    $W/N = 2^{128}/N = 4{,}079.75 \le 2^{12}$, zero XOF rejection overhead) requires only
+    \textbf{1,491 chain hashes} (\textbf{1,493} $\SHATWO$ calls / $1{,}498$ compressions, $-27.3\%$
+    compressions vs.\ $2{,}060$), serving as the length-dispatched fast-verify consensus profile in
+    \texttt{bitcoin-p2mr-wotsc}.
 \end{itemize}
 
 \subsection{Zero-Pruning Exhaustive Pareto Reproduction (1,439 Dominance Points)}
@@ -810,7 +829,7 @@ Nominal hash-width labels such as ``$128/64$-bit'' omit concrete reduction const
 union-bound factors, and Winternitz chain-hybrid losses. In \texttt{BtcPQSigs/QuantumEUFCMA.lean}
 (zero Mathlib, zero custom Lean \texttt{axiom}s), we formalize a non-circular three-layer proof
 linking executable signature verification to exact Classical ROM and Quantum QROM EUF-CMA work
-factors across all 42 certified profiles.
+factors across all 46 certified profiles.
 
 \subsection{Structural Forgery Reduction and Game-Hopping EUF-CMA Bounds}
 
@@ -903,7 +922,9 @@ For every profile with scaled numerator $M$ over $2^{8n+16}$:
     If $(8M)^{50} \le 2^{50(8n+16) - b_{q}^{\mathrm{cb}}}$, then every QROM adversary making
     $Q + 1 \le 2^{\lfloor b_{q}^{\mathrm{cb}}/100 \rfloor - \tau}$ superposition queries satisfies
     $\mathrm{Adv}^{\mathrm{EUF\text{-}CMA}}_{\mathrm{QROM}}(Q) \le 2^{-2\tau}$.
-  \item \emph{Exact 42-profile certification:} All 13 flagship $\WOTSC$, 3 stateful
+  \item \emph{Exact 46-profile certification:} All 17 flagship $\WOTSC$ (including dedicated rows
+    for profiles \texttt{0x05}, \texttt{0x06}, \texttt{0x07}, and $259$~B fast-verify under their
+    exact $(B, w_{\max})$ parameters), 3 stateful
     $\mathrm{XMSS\text{-}WOTS{+}C}$, 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$,
     and 4 NIST FIPS~205 baselines are certified to exact $0.01$-bit sharpness (lower bound passes
     and $+0.01$~bit strictly fails) inside Lean~4's pure kernel, C99 (3,328-bit arithmetic),
@@ -932,15 +953,18 @@ FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ at $61.20$~bits). Under the conse
 standard-model chain-hybrid bound, however, $\mathrm{SM\text{-}UD}$ incurs an explicit
 $\frac{1}{2}\log_2 w_{\max}$ quantum bit loss: high-radix $w=1024$ profiles ($196$~B $\WOTSC$,
 $325$~B $\mathrm{XMSS}$, $4{,}204$~B $\SLHDSAC$) trade $2.84$ additional conservative QROM bits
-($57.49$ vs.\ FIPS~205's $60.33$~bits) for extreme on-chain compactness, whereas moderate-radix
-profiles ($w=16$--$64$, such as strict $370$~B $\WOTSC$ at $59.47$~bits) and pure $\FORSC$
+($57.49$ vs.\ FIPS~205's $60.33$~bits) and near-optimal \texttt{0x05} ($w_{\max}=1626$, $B=129$)
+achieves $61.41$ tight / $57.16$ conservative QROM bits for extreme on-chain compactness, whereas
+fast-verify \texttt{0x06} ($w_{\max}=371$, $B=129$, $61.41$ tight / $58.22$ conservative),
+\texttt{0x07} and $259$~B ($w_{\max}=256$, $61.33$ / $58.49$), moderate-radix profiles
+($w=16$--$64$, such as strict $370$~B $\WOTSC$ at $59.47$~bits), and pure $\FORSC$
 ($1{,}888$~B at $61.50$~bits, zero $\WOTSC$ chains) preserve high conservative bounds.
 
 \begin{table}[htbp]
   \centering
   \caption{Lean-certified exact Classical ROM and Quantum QROM EUF-CMA security bits (exact to
     $0.01$~bit; both lower bound and $+0.01$-bit sharpness proved in \texttt{QuantumEUFCMA.lean}
-    and archived across all 42 certified profiles in
+    and archived across all 46 certified profiles in
     \texttt{data/quantum\ub euf\ub cma\ub accounting.json}).}
   \label{tab:euf_cma_accounting}
   \resizebox{\textwidth}{!}{%
@@ -949,8 +973,11 @@ profiles ($w=16$--$64$, such as strict $370$~B $\WOTSC$ at $59.47$~bits) and pur
     Certified Profile (Size, $w_{\max}$) & Nominal & Cl.\ Tight & Cl.\ Cons. & QROM Tight & QROM Cons. & $\Delta_{\mathrm{Q}}$ (T/C) & Dominant Bottleneck (Cons.) \\
     \midrule
     $\WOTSC$ UTXO ($196$~B, $w{=}1024$) & $128/64$ & $125.67$ & $117.99$ & \textbf{61.33} & $57.49$ & $-2.67/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Opt \texttt{0x05} ($196$~B, $B{=}129, w{=}1626$) & $128/64$ & $125.83$ & $117.33$ & \textbf{61.41} & $57.16$ & $-2.59/-6.84$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
     $\WOTSC$ Strict ($243$~B, $B{=}140, w{=}1024$) & $128/64$ & $125.99$ & $117.99$ & \textbf{61.49} & $57.49$ & $-2.51/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
-    $\WOTSC$ Practical ($258$~B, $w{=}256$) & $128/64$ & $125.67$ & $119.98$ & \textbf{61.33} & $58.49$ & $-2.67/-5.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Fast \texttt{0x06} ($243$~B, $B{=}129, w{=}371$) & $128/64$ & $125.83$ & $119.45$ & \textbf{61.41} & $58.22$ & $-2.59/-5.78$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Practical / \texttt{0x07} ($258$~B, $w{=}256$) & $128/64$ & $125.67$ & $119.98$ & \textbf{61.33} & $58.49$ & $-2.67/-5.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
+    $\WOTSC$ Fast Consensus ($259$~B, $w{=}256$) & $128/64$ & $125.67$ & $119.98$ & \textbf{61.33} & $58.49$ & $-2.67/-5.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
     $\WOTSC$ Hybrid ($338$~B, $w{=}128$) & $128/64$ & $125.67$ & $120.96$ & \textbf{61.33} & $58.98$ & $-2.67/-5.02$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
     $\WOTSC$ Strict ($370$~B, $B{=}136, w{=}64$) & $128/64$ & $125.99$ & $121.95$ & \textbf{61.49} & \textbf{59.47} & $-2.51/-4.53$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
     $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$, $325$~B, $w{=}1024$) & $128/64$ & $125.41$ & $117.99$ & \textbf{61.20} & $57.49$ & $-2.80/-6.51$ & $\WOTSC$ chain-hybrid ($w_{\max}{-}1$) \\
@@ -991,10 +1018,10 @@ mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{214} audited theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
-    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 5 Core P2MR, 5 XOF, 42 QROM, 1,439 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
-    Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 42 QROM, 1,439 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
-    Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 5 Core P2MR, SB bounds, 42 QROM, 1,439 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper rejections \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{228} audited theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
+    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 5 Core P2MR, 5 XOF, 46 QROM, 1,439 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
+    Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 46 QROM, 1,439 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
+    Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 5 Core P2MR, SB bounds, 46 QROM, 1,439 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper rejections \\
     Chain 5 & Zero-dep.\ Rust (\texttt{-D warnings}) & \texttt{SHA-256}, \texttt{CompactSize}, \texttt{bc1z}, \texttt{0x01}--\texttt{0x07}/\texttt{259B}/\texttt{XMSS}, 5 Core P2MR & Empty \texttt{[dependencies]}; \texttt{\#![forbid(unsafe\_code)]}; 9/9 neg.\ vectors \\
     \bottomrule
   \end{tabular}}
@@ -1018,11 +1045,14 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
   \item \texttt{WotsCAntichain.lean}: Universal mixed-radix antichain unforgeability
     (Theorem~\ref{thm:antichain}) and asymmetric-sum verifier-cost conservation
     (Theorem~\ref{thm:asymmetric}).
-  \item \texttt{WotsCExactDP.lean}: Universal DP specification (Theorem~\ref{thm:dp_spec}) plus
-    pure-kernel certifications of all 17 flagship $\WOTSC$ records (including profiles
-    \texttt{0x05}, \texttt{0x06}, \texttt{0x07}, and $259$~B fast-verify) and 8 strict
-    hybrid-vs-uniform dominance theorems under the exact XOF verifier domain
-    $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ and exact counter failure bound.
+  \item \texttt{WotsCExactDP.lean}: Universal DP specification and universal inclusion-exclusion-to-DP
+    equivalence (\texttt{ieCountHybrid\ub eq\ub dpCount}, \texttt{ieCountHybrid\ub eq\ub countValidSum},
+    and \texttt{WotsCRecord.\discretionary{}{}{}certValid\ub implies\ub countValidSum\ub bounds};
+    Theorem~\ref{thm:dp_spec}) plus pure-kernel certifications and explicit
+    \texttt{dpCount}/\texttt{countValidSum} continuity corollaries for all 17 flagship $\WOTSC$
+    records (including profiles \texttt{0x05}, \texttt{0x06}, \texttt{0x07}, and $259$~B
+    fast-verify) and 8 strict hybrid-vs-uniform dominance theorems under the exact XOF verifier
+    domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ and exact counter failure bound.
   \item \texttt{StarsAndBarsBound.lean}: Universal binomial equivalence (\texttt{choose\ub eq\ub binom}),
     mixed-radix palindrome symmetry (\texttt{dpCount\ub symm}), structural coefficient domination
     (\texttt{stars\ub and\ub bars\ub cardinality\ub bound}), and exact 128-bit $\ell{=}12$ impossibility
@@ -1046,11 +1076,11 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
   \item \texttt{QuantumEUFCMA.lean}: Universal structural forgery-to-hash-break reductions
     (Theorem~\ref{thm:eufcma_struct}), game-hopping Classical ROM and Quantum QROM ($8(Q+1)^2$)
     advantage composition in $\mathrm{RatQ}$ (zero custom axioms), universal centibit work-factor
-    soundness, and pure-kernel $0.01$-bit exact security accounting across all 42 certified profiles
+    soundness, and pure-kernel $0.01$-bit exact security accounting across all 46 certified profiles
     (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Seven master synthesis theorems (including
     \texttt{master\ub stars\ub and\ub bars\ub and\ub fast\ub verify}) and \texttt{\#print axioms} over all
-    \textbf{214 audited theorems}, verified by a multi-line parser to depend strictly on
+    \textbf{228 audited theorems}, verified by a multi-line parser to depend strictly on
     \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
@@ -1140,15 +1170,15 @@ plus \texttt{-\/-no-prune-check} confirming bit-for-bit equivalence against a co
 brute-force scan) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP vectors including
 $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3 BIP-341/BIP-360 interop vectors, 5/5 live
 exact-XOF $\WOTSC$ + \texttt{P2MR} vectors, 5/5 end-to-end Bitcoin Core \texttt{P2MR} vectors,
-24/24 BIP-360 economics rows, 42/42 Quantum EUF-CMA \& Classical ROM centibit accounting rows and
+24/24 BIP-360 economics rows, 46/46 Quantum EUF-CMA \& Classical ROM centibit accounting rows and
 all 3 Stars-and-Bars impossibility thresholds in exact 3,328-bit integer arithmetic, and 11/11 negative tamper rejections including inflating a QROM
 bound by $+1$~bit or omitting the QROM factor~$8$). Our pure-stdlib Julia verifier parses Lean~4
 sources directly and independently verifies all 33 $\WOTSC$ records, all 1,439 Pareto points, all
 3 Stars-and-Bars thresholds, all 26 $\FORSC$ theorems, all
-42 Quantum EUF-CMA accounting theorems, and BIP-341/BIP-360 hashing in exact
+46 Quantum EUF-CMA accounting theorems, and BIP-341/BIP-360 hashing in exact
 \texttt{BigInt}/\texttt{Rational\{BigInt\}}. Finally, our AST-audited zero-float Python verifier
 validates 7/7 \texttt{data/SHA256SUMS}, all 5 Bitcoin Core \texttt{P2MR} positive vectors + 9/9
-negative vectors, all 3 Stars-and-Bars thresholds, all 1,439 Pareto points, all 42 EUF-CMA accounting profiles,
+negative vectors, all 3 Stars-and-Bars thresholds, all 1,439 Pareto points, all 46 EUF-CMA accounting profiles,
 JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ synchronization, and 12/12 adversarial tamper
 rejections---specifically including Case~9 (exact XOF digest-domain audit bug), Case~10
 (premature-pruning regression at $466$~B, $G \le 2^8$), Case~11 (inflating a Quantum QROM EUF-CMA
@@ -1172,13 +1202,13 @@ $548$~B stateful minimum at $3{,}463$~tx/block), or as single-use UTXO commitmen
 ($5{,}095$~tx/block, preserving $78.5\%$ of current Taproot capacity and fitting well within
 Tapscript's 520-byte stack limit). Anchoring every theorem, stars-and-bars information-theoretic lower bound, security reduction,
 exact QROM/ROM bit ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
-\texttt{bitcoind v30.5} benchmark, and Pareto certificate in 214 pure-kernel Lean~4.37.0 proofs
+\texttt{bitcoind v30.5} benchmark, and Pareto certificate in 228 pure-kernel Lean~4.37.0 proofs
 and five independent verification chains (including a zero-dependency Rust reference verifier)
 provides a transparent, audit-ready research foundation for post-quantum Bitcoin script design.
 
 % ==============================================================================
 \begin{thebibliography}{15}
-\small
+\footnotesize
 \setlength{\itemsep}{0.5pt}
 \setlength{\parskip}{0pt}
 
