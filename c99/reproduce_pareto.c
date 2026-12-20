@@ -651,66 +651,92 @@ static void run_grid_for_sec(uint32_t n_bytes, uint32_t sec_bits,
     }
 }
 
-/* Verify that the fast provably-sound reductions produce the EXACT SAME 128-bit frontier
- * as the completely unpruned brute-force scan over all (bz, S) and extended hybrid l_tot! */
+/* Verify that the fast provably-sound reductions produce the EXACT SAME frontiers across
+ * ALL FOUR security levels (128, 160, 192, 256 bits) as the completely unpruned brute-force
+ * scan over all (bz, S) and extended hybrid l_tot! */
 static int run_no_prune_check(void) {
-    cand_vec_t u_fast[5], h_fast[5], u_bf[5], h_bf[5];
-    for (int gi = 0; gi < 5; ++gi) {
-        vec_init(&u_fast[gi]); vec_init(&h_fast[gi]);
-        vec_init(&u_bf[gi]);   vec_init(&h_bf[gi]);
-    }
-    run_grid_for_sec(16, 128, W_128, 15U, 0, 0U, u_fast, h_fast);
-    run_grid_for_sec(16, 128, W_128, 15U, 1, 2U, u_bf, h_bf);
-
     int found_466_259 = 0;
     size_t total_checked = 0;
-    for (int gi = 0; gi < 5; ++gi) {
-        cand_vec_t pu_f, pa_f, all_f, pu_b, pa_b, all_b;
-        vec_init(&pu_f); vec_init(&pa_f); vec_init(&all_f);
-        vec_init(&pu_b); vec_init(&pa_b); vec_init(&all_b);
-        for (size_t k = 0; k < u_fast[gi].count; ++k) vec_push(&all_f, &u_fast[gi].items[k]);
-        for (size_t k = 0; k < h_fast[gi].count; ++k) vec_push(&all_f, &h_fast[gi].items[k]);
-        for (size_t k = 0; k < u_bf[gi].count; ++k) vec_push(&all_b, &u_bf[gi].items[k]);
-        for (size_t k = 0; k < h_bf[gi].count; ++k) vec_push(&all_b, &h_bf[gi].items[k]);
-        build_pareto(&u_fast[gi], &pu_f); build_pareto(&all_f, &pa_f);
-        build_pareto(&u_bf[gi], &pu_b);   build_pareto(&all_b, &pa_b);
+    size_t total_dom_checked = 0;
 
-        if (pu_f.count != pu_b.count || pa_f.count != pa_b.count) {
-            fprintf(stderr, "FAIL --no-prune-check: frontier size mismatch at G=2^%u!\n", G_LOGS[gi]);
-            return 1;
+    for (int si = 0; si < 4; ++si) {
+        uint32_t n_bytes = SEC_N[si];
+        uint32_t sec_bits = SEC_B[si];
+        const uint32_t *w_grid = (sec_bits == 128U) ? W_128 : W_HI;
+        size_t nw = (sec_bits == 128U) ? 15U : 12U;
+
+        cand_vec_t u_fast[5], h_fast[5], u_bf[5], h_bf[5];
+        for (int gi = 0; gi < 5; ++gi) {
+            vec_init(&u_fast[gi]); vec_init(&h_fast[gi]);
+            vec_init(&u_bf[gi]);   vec_init(&h_bf[gi]);
         }
-        for (size_t k = 0; k < pu_f.count; ++k) {
-            if (!cand_equal(&pu_f.items[k], &pu_b.items[k])) {
-                fprintf(stderr, "FAIL --no-prune-check: uniform frontier mismatch at G=2^%u idx=%zu!\n", G_LOGS[gi], k);
+        run_grid_for_sec(n_bytes, sec_bits, w_grid, nw, 0, 0U, u_fast, h_fast);
+        run_grid_for_sec(n_bytes, sec_bits, w_grid, nw, 1, 2U, u_bf, h_bf);
+
+        for (int gi = 0; gi < 5; ++gi) {
+            cand_vec_t pu_f, pa_f, all_f, pu_b, pa_b, all_b;
+            vec_init(&pu_f); vec_init(&pa_f); vec_init(&all_f);
+            vec_init(&pu_b); vec_init(&pa_b); vec_init(&all_b);
+            for (size_t k = 0; k < u_fast[gi].count; ++k) vec_push(&all_f, &u_fast[gi].items[k]);
+            for (size_t k = 0; k < h_fast[gi].count; ++k) vec_push(&all_f, &h_fast[gi].items[k]);
+            for (size_t k = 0; k < u_bf[gi].count; ++k) vec_push(&all_b, &u_bf[gi].items[k]);
+            for (size_t k = 0; k < h_bf[gi].count; ++k) vec_push(&all_b, &h_bf[gi].items[k]);
+            build_pareto(&u_fast[gi], &pu_f); build_pareto(&all_f, &pa_f);
+            build_pareto(&u_bf[gi], &pu_b);   build_pareto(&all_b, &pa_b);
+
+            if (pu_f.count != pu_b.count || pa_f.count != pa_b.count) {
+                fprintf(stderr, "FAIL --no-prune-check: frontier size mismatch at %u-bit G=2^%u!\n",
+                        sec_bits, G_LOGS[gi]);
                 return 1;
             }
-        }
-        for (size_t k = 0; k < pa_f.count; ++k) {
-            if (!cand_equal(&pa_f.items[k], &pa_b.items[k])) {
-                fprintf(stderr, "FAIL --no-prune-check: combined frontier mismatch at G=2^%u idx=%zu!\n", G_LOGS[gi], k);
-                return 1;
-            }
-            if (G_LOGS[gi] == 8U && pa_f.items[k].sig_bytes == 466U) {
-                if (pa_f.items[k].verif_ops <= 259U &&
-                    pa_f.items[k].w1 == 24U && pa_f.items[k].l1 == 22U &&
-                    pa_f.items[k].w2 == 16U && pa_f.items[k].l2 == 7U &&
-                    pa_f.items[k].target_sum == 354U) {
-                    found_466_259 = 1;
+            for (size_t k = 0; k < pu_f.count; ++k) {
+                if (!cand_equal(&pu_f.items[k], &pu_b.items[k])) {
+                    fprintf(stderr, "FAIL --no-prune-check: uniform frontier mismatch at %u-bit G=2^%u idx=%zu!\n",
+                            sec_bits, G_LOGS[gi], k);
+                    return 1;
                 }
             }
-            total_checked++;
+            for (size_t k = 0; k < pa_f.count; ++k) {
+                if (!cand_equal(&pa_f.items[k], &pa_b.items[k])) {
+                    fprintf(stderr, "FAIL --no-prune-check: combined frontier mismatch at %u-bit G=2^%u idx=%zu!\n",
+                            sec_bits, G_LOGS[gi], k);
+                    return 1;
+                }
+                if (pa_f.items[k].l2 > 0U) {
+                    int best_u_idx = -1;
+                    for (size_t ui = 0; ui < pu_f.count; ++ui) {
+                        if (pu_f.items[ui].sig_bytes <= pa_f.items[k].sig_bytes) {
+                            best_u_idx = (int)ui;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (best_u_idx < 0 || pu_f.items[best_u_idx].verif_ops > pa_f.items[k].verif_ops) {
+                        total_dom_checked++;
+                    }
+                }
+                if (sec_bits == 128U && G_LOGS[gi] == 8U && pa_f.items[k].sig_bytes == 466U) {
+                    if (pa_f.items[k].verif_ops <= 259U &&
+                        pa_f.items[k].w1 == 24U && pa_f.items[k].l1 == 22U &&
+                        pa_f.items[k].w2 == 16U && pa_f.items[k].l2 == 7U &&
+                        pa_f.items[k].target_sum == 354U) {
+                        found_466_259 = 1;
+                    }
+                }
+                total_checked++;
+            }
+            vec_free(&pu_f); vec_free(&pa_f); vec_free(&all_f);
+            vec_free(&pu_b); vec_free(&pa_b); vec_free(&all_b);
+            vec_free(&u_fast[gi]); vec_free(&h_fast[gi]);
+            vec_free(&u_bf[gi]);   vec_free(&h_bf[gi]);
         }
-        vec_free(&pu_f); vec_free(&pa_f); vec_free(&all_f);
-        vec_free(&pu_b); vec_free(&pa_b); vec_free(&all_b);
-        vec_free(&u_fast[gi]); vec_free(&h_fast[gi]);
-        vec_free(&u_bf[gi]);   vec_free(&h_bf[gi]);
     }
     if (!found_466_259) {
         fprintf(stderr, "FAIL --no-prune-check: expected 128-bit 466B G<=2^8 point (24x22+16x7, S=354, ops=259) missing!\n");
         return 1;
     }
-    printf("[PASS] Chain 2-NoPrune: Brute-force unpruned 128-bit scan (all bz in 0..12, all S in 0..max_s, extended l_tot) matched ALL %zu frontier points bit-for-bit, incl. 466B G<=2^8 -> 259 ops!\n",
-           total_checked);
+    printf("[PASS] Chain 2-NoPrune: Brute-force unpruned ALL-4-level scan (128/160/192/256-bit; all bz in 0..12, all S in 0..max_s, extended l_tot) matched ALL %zu combined frontier points (%zu hybrid-dominance entries) bit-for-bit, incl. 466B G<=2^8 -> 259 ops!\n",
+           total_checked, total_dom_checked);
     return 0;
 }
 

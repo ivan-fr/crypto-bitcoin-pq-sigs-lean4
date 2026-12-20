@@ -47,7 +47,7 @@
   zero-dependency Rust reference verifier, end-to-end Bitcoin Core BIP-360 P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.5.1}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.5.2}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -78,19 +78,28 @@ prove the universal \textbf{Stars-and-Bars Lower Bound} $N(\mathbf{w}, S) \le \b
 for verification budget $V = S_{\max}(\mathbf{w}) - S$ (giving exact 128-bit $\ell{=}12$ minimums
 $V_{\min}=4{,}426$ at $G \le 2^{20}$, $V_{\min}=3{,}439$ at $G \le 2^{24}$, and impossibility of
 $V \le 2{,}060$ at $G \le 2^{32}$), and prove exact bijection (\texttt{decodeDigestXOF\_iff}) of
-a counter-mode $\SHATWO$ XOF domain over $\{0,\dots,2^{B+b_z}-1\}$. Over a declared finite box
-$\mathcal{G}$ with zero premature pruning, a 512-bit C99 reproducer certifies \textbf{1,439 strict
-hybrid-dominance Pareto points} ($268$/$308$/$371$/$492$ across $128/64$--$256/128$-bit security)
-in $\sim 1.4$~s, cutting $\OPSHA$ calls by $27.9\%$ at $402$~B ($G \le 2^8$) and $43.7\%$ at
-$227$~B ($G \le 2^{12}$), while consecutive hybrids reach $4{,}461$ chain hashes ($4{,}463$
-$\SHATWO$, within $0.79\%$ of $V_{\min}$) at $196$~B and $1{,}493$--$1{,}804$ ops at $243$--$259$~B.
+a counter-mode $\SHATWO$ XOF domain over $\{0,\dots,2^{B+b_z}-1\}$. Over an explicitly declared
+15/12-radix finite search box $\mathcal{G}$ with zero premature pruning, a standalone 512-bit C99
+reproducer (external to Lean~4, cross-checked bit-for-bit against an unpruned brute-force scan
+across all four security levels) enumerates \textbf{1,439 slice-level hybrid-dominance entries}
+($268$/$308$/$371$/$492$ across $20$ discrete $(\lambda,G)$ slices; \textbf{1,436 distinct hybrid
+parameter tuples}, as three counter-bound 128-bit tuples recur at $G=2^{20}$ and $G=2^{24}$)
+in $\sim 1.4$~s. Relative to uniform schemes restricted to $\mathcal{G}$, power-of-two hybrids cut
+$\OPSHA$ calls by $27.9\%$ at $402$~B ($G \le 2^8$) and $43.7\%$ at $227$~B ($G \le 2^{12}$);
+against \emph{all unrestricted integer uniform radices} $w \ge 2$ (which are not restricted to
+$\mathcal{G}$), power-of-two hybrids still achieve strict reductions of $5.3\%$ at $402$~B
+($377$ vs.\ $398$ ops) and $2.6\%$ at $227$~B ($3{,}188$ vs.\ $3{,}273$ ops) by eliminating XOF
+rejection sampling ($2^B = W$), while consecutive hybrids outside $\mathcal{G}$ reach $4{,}461$
+chain hashes ($4{,}463$ $\SHATWO$, within $0.79\%$ of $V_{\min}$) at $196$~B and
+$1{,}493$--$1{,}804$ ops at $243$--$259$~B.
 
 Second, we prove universal soundness of directed-rounding dyadic arithmetic and geometric tail
 bounds to certify stateless $\SLHDSAC$ across $q_{\max} \in [1, 2^{64}]$, reaching
 \textbf{4,912~B} / \textbf{4,204~B} ($q = 2^{64}$), \textbf{3,352~B} ($q = 2^{32}$), and
 \textbf{2,822~B} / \textbf{2,568~B} ($q = 2^{20}$) at $128/64$-bit security, benchmarked alongside
-FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203, BIP-363 $\mathrm{SHRINCS}$ ($48$~B PK,
-$548$--$4{,}615$~B stateful, $5{,}777$~B stateless), and AvilaLabs $\mathrm{P2QOP}$ ($266$~B).
+FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203, draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$
+($48$~B PK, $548$--$4{,}615$~B stateful FXMSS, $5{,}777$~B stateless SLH-DSA at $q=2^{40}$), and
+AvilaLabs $\mathrm{P2QOP}$ ($266$~B).
 
 Third, we formally prove the \textbf{BIP-360 Witness-Economics Inversion} under an idealized
 homogeneous 4~MWU 1-in, 2-out \texttt{P2MR} model: stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
@@ -143,11 +152,13 @@ $\mathrm{SPHINCS{+}C}$ (H\"ulsing et al.~\cite{sphincsc}, compressing FIPS~205 $
 from $7{,}856$~B to $6{,}304$~B via checksum-free $\WOTSC$ and forced-zero $\FORSC$),
 Bitcoin-tailored stateless designs by Kudinov and Nick~\cite{blockstream2025} using
 $\mathrm{PORS{+}FP}$ for reduced signing budgets ($q \in \{2^{40}, 2^{30}, 2^{20}\}$),
-draft BIP-363 $\mathrm{SHRINCS}$ by Nick, Kudinov, Heilman, and conduition~\cite{bip363}
-pairing a flexible stateful XMSS primary path (revised in the current \texttt{SHRINCS/shrincs-bip}
-specification to a $48$~B public key and $548$--$4{,}615$~B stateful signatures using $w=16$,
-$32$ chains, superseding the earlier August 2026 $324$~B draft) with a $5{,}777$~B stateless
-fallback ($q = 2^{40}$), and AvilaLabs' draft $\mathrm{P2QOP}$ (Pay-to-Quantum-Occluded-Pair,
+draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$ by the SHRINCS working group (Nick, Kudinov, Heilman,
+conduition, et al.~\cite{bip363}, assigned December 2026 in \texttt{bitcoin/bips} PR~\#2407 and
+\texttt{SHRINCS/shrincs-bip}), combining a $48$~B public key
+($\mathrm{pk\_seed} \Vert \mathrm{sl\_root} \Vert \mathrm{sf\_root}$), a $548$--$4{,}615$~B
+stateful FXMSS component ($w=16$, $32$ chains, $255$--$509$ $\SHATWO$ verification compressions;
+superseding the earlier August 2026 $324$~B draft), and a $5{,}777$~B stateless SLH-DSA component
+($q = 2^{40}$, $467$--$2{,}792$ verification compressions), and AvilaLabs' draft $\mathrm{P2QOP}$ (Pay-to-Quantum-Occluded-Pair,
 witness~v3)~\cite{p2qop} combining a key-recovered \texttt{secp256k1} Schnorr E-leaf
 ($66.00~\vB$) with a $266$~B one-time $16{\times}256$ $\WOTSC$ W-leaf ($S=2{,}040$, ${\sim}748$
 average grinding trials, ${\sim}2{,}060$ compressions, $126.25~\vB$ default W input with
@@ -180,19 +191,22 @@ Yet three foundational gaps remain:
 \subsection*{Contributions and Formal Security Boundary}
 We address these gaps with five verifiable contributions:
 \begin{enumerate}
-  \item \textbf{Exact-XOF Mixed-Radix $\WOTSC$ Theory and 1,439 Exhaustively Reproduced Dominance
-    Points (Section~\ref{sec:wotsc}).} We formalize mixed-radix $\WOTSC$ in Lean~4.37.0, proving
+  \item \textbf{Exact-XOF Mixed-Radix $\WOTSC$ Theory and Finite-Grid Hybrid-Dominance
+    Enumeration (Section~\ref{sec:wotsc}).} We formalize mixed-radix $\WOTSC$ in Lean~4.37.0, proving
     universally that every fixed-sum slice is a strict antichain (Theorem~\ref{thm:antichain}),
     proving verifier-cost conservation (Theorem~\ref{thm:asymmetric}), proving exact DP
-    specification (Theorem~\ref{thm:dp_spec}), and proving exact deterministic bijection of a
-    counter-mode $\SHATWO$ XOF digest domain over $\{0,\dots,2^{B+b_z}-1\}$
-    (Theorem~\ref{thm:xof_bijection}). Under the exact verifier-domain inequality
-    $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$, our standalone 512-bit zero-float C99 reproducer
-    exhaustively certifies \textbf{1,439 hybrid-dominance Pareto points} across an explicitly
-    declared finite discrete search box $\mathcal{G}$ with zero premature pruning in $\sim 1.4$~s
-    in CI (verified bit-for-bit against an unpruned brute-force check), showing that power-of-two
-    hybrid radices eliminate rejection-sampling overhead and cut verifier $\OPSHA$ calls by up to
-    $27.9\%$ at $402$~B ($G \le 2^8$) and $43.7\%$ at $227$~B ($G \le 2^{12}$).
+    specification and universal inclusion-exclusion equivalence (Theorem~\ref{thm:dp_spec}),
+    proving the universal Stars-and-Bars verification lower bound (Theorem~\ref{thm:stars_and_bars}),
+    and proving exact deterministic bijection of a counter-mode $\SHATWO$ XOF digest domain over
+    $\{0,\dots,2^{B+b_z}-1\}$ (Theorem~\ref{thm:xof_bijection}). Under the exact verifier-domain
+    inequality $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$, our standalone 512-bit zero-float C99
+    reproducer (external to Lean~4) exhaustively enumerates \textbf{1,439 slice-level
+    hybrid-dominance entries} across 20 $(\lambda, G)$ slices (\textbf{1,436 distinct hybrid
+    tuples}) of an explicitly declared 15/12-radix search box $\mathcal{G}$ with zero premature
+    pruning in $\sim 1.4$~s in CI (verified bit-for-bit across all four security levels against an
+    unpruned brute-force scan), while explicitly quantifying the smaller but still strict gains
+    against unrestricted integer uniform radices $w \ge 2$ ($-5.3\%$ at $402$~B, $-2.6\%$ at $227$~B)
+    where power-of-two hybrids eliminate XOF rejection sampling.
   \item \textbf{Exact Rational / Dyadic-Envelope Certification of Stateless $\SLHDSAC$
     (Section~\ref{sec:slhdsa}).} We prove universal soundness of directed-rounding dyadic
     repeated squaring (Theorem~\ref{thm:dyadic_sound}) and geometric tail bounds
@@ -236,8 +250,12 @@ We address these gaps with five verifiable contributions:
 \begin{remark}[Formal Security Boundary and Classical vs.\ Quantum Security]
 \label{rem:sec_boundary}
 Our Lean~4 formalization machine-checks six exact layers: (a)~universal mixed-radix fixed-sum
-antichain chain-extension immunity, (b)~exact generating-function DP cardinality and
-hybrid-vs-uniform Pareto dominance on the declared search box $\mathcal{G}$, (c)~exact zero-float
+antichain chain-extension immunity, (b)~exact generating-function DP cardinality, universal
+inclusion-exclusion equivalence, universal stars-and-bars verification lower bounds, and eight
+concrete pairwise hybrid-vs-uniform separation theorems (whereas the full 1,439-entry finite-grid
+enumeration over $\mathcal{G}$ is computed and brute-force-verified in standalone zero-float C99
+and independently validity-checked per point in Julia and Python, rather than proved exhaustive
+inside Lean~4), (c)~exact zero-float
 rational $\FORSC$ $r$-forgery probability upper bounds (with universally proved dyadic, Bernoulli,
 and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360 \texttt{TapLeaf},
 \texttt{TapBranch}, \texttt{CompactSize}, and \texttt{bc1z} hashing, exact deterministic XOF
@@ -440,70 +458,82 @@ $2^B/N$ (before counter truncation):
     \texttt{bitcoin-p2mr-wotsc}.
 \end{itemize}
 
-\subsection{Zero-Pruning Exhaustive Pareto Reproduction (1,439 Dominance Points)}
+\subsection{Zero-Pruning Finite-Grid Pareto Enumeration (1,439 Slice-Level Entries)}
+\label{sec:pareto_grid}
 
-To make every Pareto dominance claim 100\% reproducible in continuous integration with
-\textbf{zero premature pruning}, we build a standalone zero-float C99 reproducer
-(\texttt{c99/reproduce\_pareto.c}, pure ISO C99 512-bit integer arithmetic, compiled with
-\texttt{-std=c99} \texttt{-O2} \texttt{-Wall} \texttt{-Wextra} \texttt{-Werror}) that
-exhaustively evaluates the uniform and two-radix hybrid Pareto frontiers over the explicitly
-declared finite discrete search box $\mathcal{G}$:
+To quantify mixed-radix gains reproducibly in continuous integration with \textbf{zero premature
+pruning}, we build a standalone zero-float C99 enumerator (\texttt{c99/reproduce\_pareto.c}, pure
+ISO C99 512-bit integer arithmetic, compiled with \texttt{-std=c99} \texttt{-O2} \texttt{-Wall}
+\texttt{-Wextra} \texttt{-Werror}) that exhaustively evaluates the uniform and two-radix hybrid
+$(\mathrm{sig\_bytes}, \mathrm{verif\_ops})$ Pareto frontiers over an explicitly declared finite
+discrete search box $\mathcal{G}$:
 \begin{itemize}
   \item Classical / generic Grover quantum security levels:
     $(\lambda, \lambda/2) \in \{(128, 64),\allowbreak\ (160, 80),\allowbreak\ (192, 96),\allowbreak\ (256, 128)\}$~bits
     ($n \in \{16, 20, 24, 32\}$~B);
-  \item Radix sets $W_{128} = \{4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024\}$
+  \item Discrete radix grids $W_{128} = \{4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024\}$
     and $W_{\lambda} = W_{128} \cap [4, 256]$ for $\lambda \in \{160, 192, 256\}$;
   \item Uniform chain counts: for each $w \in W_\lambda$, all $\ell \in [\ell_{\min}(w), \ell_0(w) + 4]$,
     where $\ell_{\min}(w) = \min\{\ell \ge 1 : 2^{12} w^\ell \ge 2^\lambda\}$ and
     $\ell_0(w) = \min\{\ell \ge 1 : w^\ell \ge 2^\lambda\}$ (allowing $\ell > \ell_0(w)$ is
     essential for non-power-of-two radices such as $w=12$, where $\ell_0+1$ reduces the XOF
-    rejection ratio $2^B/W$; extending the overhang from $+4$ to $+12$ leaves the frontier
-    bit-for-bit invariant);
+    rejection ratio $2^B/W$; extending uniform overhang to $+12$ and hybrid overhang to $+4$ leaves
+    all four frontiers bit-for-bit invariant);
   \item Two-radix hybrid pairs: all $(w_1, w_2) \in W_\lambda^2$ with $w_2 < w_1 \le 2w_2$, all
     $\ell \in [\ell_{\min}(w_1), \ell_0(w_2)]$, and \emph{all} splits $1 \le \ell_1 \le \ell - 1$
     ($\ell_2 = \ell - \ell_1$) satisfying $2^{12} w_1^{\ell_1} w_2^{\ell_2} \ge 2^\lambda$ (zero
-    early exit on $\ell_1$);
+    early exit on $\ell_1$; removing $w_1 \le 2w_2$ on 128-bit likewise yields zero frontier changes);
   \item Prefix zero bits $b_z \in \{0,\dots,12\}$ with $2^{b_z} W(\mathbf{w}) \ge 2^\lambda$,
     all target sums $S \in [0, S_{\max}(\mathbf{w})]$, counter width $c \in \{2, 3, 4\}$~B, and
     grinding budgets $G \in \{2^8, 2^{12}, 2^{16}, 2^{20}, 2^{24}\}$.
 \end{itemize}
-Two provably sound mathematical reductions accelerate the inner evaluation without discarding any
-feasible optimum: (i)~for fixed $(\mathbf{w}, c, G)$, increasing $b_z$ strictly tightens both
-lower bounds on $N(\mathbf{w}, S)$ without changing signature size or verifier cost, so the
-minimal feasible $b_z$ is exact; (ii)~by symmetry and log-concavity (unimodality) of the
-mixed-radix sum distribution, scanning $S$ downward from $S_{\max}$ to $\lceil S_{\max}/2 \rceil$
-via binary search on $\mathrm{lo} = S_{\max} - S \in [0, \lfloor S_{\max}/2 \rfloor]$ and
-stopping at the first feasible $S$ is exact because $\mathrm{verif\_ops} = S_{\max} - S + 2$
-strictly increases as $S$ decreases. A dedicated \texttt{-\/-no-prune-check} CLI mode verifies
-100\% bit-for-bit equality against an unpruned brute-force scan over all $b_z \in \{0,\dots,12\}$
-and all $S \in [0, S_{\max}]$ on 128-bit in CI. All optimality and dominance counts below apply
-strictly to this declared finite discrete search box $\mathcal{G}$; global optimality over
-arbitrary unrestricted mixed-radix tuples outside $\mathcal{G}$ is not claimed.
+Two mathematical reductions accelerate the inner evaluation without discarding any feasible
+optimum inside $\mathcal{G}$: (i)~for fixed $(\mathbf{w}, c, G)$, increasing $b_z$ strictly
+tightens both lower bounds on $N(\mathbf{w}, S)$ without changing signature size or verifier cost,
+so the minimal feasible $b_z$ is exact; (ii)~by palindrome symmetry (\texttt{dpCount\_symm}) and
+discrete log-concavity (unimodality) of convolutions of discrete uniform distributions~\cite{keilson1971},
+scanning $S$ downward from $S_{\max}$ to $\lceil S_{\max}/2 \rceil$ via binary search on
+$\mathrm{lo} = S_{\max} - S \in [0, \lfloor S_{\max}/2 \rfloor]$ and stopping at the first
+feasible $S$ is exact because $\mathrm{verif\_ops} = S_{\max} - S + 2$ strictly increases as $S$
+decreases. Crucially, to ensure exactness on $\mathcal{G}$ does \emph{not} rely on any unformalized
+unimodality argument, our \texttt{-\/-no-prune-check} CLI mode verifies 100\% bit-for-bit equality
+across \textbf{all four security levels ($128, 160, 192, 256$~bit; all 1,587 combined frontier
+points and all 1,439 hybrid-dominance entries)} against an unpruned brute-force scan over all
+$b_z \in \{0,\dots,12\}$, all $S \in [0, S_{\max}]$, and extended hybrid chain counts ($\sim 9.8$~s).
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{fig_wotsc_hybrid_pareto.pdf}
   \caption{(a)~Exact $128$-bit classical / $64$-bit quantum $\WOTSC$ size--verification Pareto
-    frontier ($n = 16$) under the exact counter-mode XOF verifier domain
-    $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ for $G \le 2^8$ and $G \le 2^{12}$ (filled markers:
-    hybrid-radix; open markers: uniform-radix), alongside the $196$~B UTXO flagship
-    ($G \le 2^{20}$) and classical $\mathrm{WOTS{+}}$ ($560$~B).
-    (b)~Zero-pruning exhaustively reproduced count of strict hybrid-dominance Pareto points across
-    the declared finite search box $\mathcal{G}$ ($268$, $308$, $371$, and $492$; total $= 1{,}439$).}
+    frontier on the declared finite grid $\mathcal{G}$ ($n = 16$) under the exact counter-mode XOF
+    verifier domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ for $G \le 2^8$ and $G \le 2^{12}$
+    (filled markers: hybrid-radix; open markers: uniform-radix in $\mathcal{G}$), alongside the
+    $196$~B UTXO flagship ($G \le 2^{20}$) and classical $\mathrm{WOTS{+}}$ ($560$~B). The
+    annotated $-43.7\%$ and $-27.9\%$ percentages are relative to uniform baselines in $\mathcal{G}$
+    (vs.\ $-2.6\%$ and $-5.3\%$ against unrestricted integer uniform radices; Table~\ref{tab:hybrid_dom}).
+    (b)~Count of slice-level hybrid-dominance entries across the $20$ discrete $(\lambda, G)$
+    slices of $\mathcal{G}$ ($268$, $308$, $371$, and $492$; total $= 1{,}439$ entries,
+    corresponding to $1{,}436$ distinct hybrid parameter tuples).}
   \label{fig:wotsc_pareto}
 \end{figure}
 
-In $\sim 1.4$~seconds, \texttt{c99/reproduce\_pareto} exhaustively identifies and certifies
-\textbf{1,439 strict hybrid-dominance Pareto points} ($268$ at $128/64$-bit, $308$ at
-$160/80$-bit, $371$ at $192/96$-bit, and $492$ at $256/128$-bit; $1{,}432$ strictly reducing
-$\OPSHA$ calls at $\le$ signature size and $7$ achieving signature sizes strictly below the
-smallest feasible uniform scheme; Figure~\ref{fig:wotsc_pareto}). Every single point is exported
-to \texttt{data/wotsc\_hybrid\_pareto\_certified.json}, checked bit-for-bit by C99 in CI, and
-independently re-verified in exact \texttt{BigInt}/\texttt{Fraction} by both Julia and Python.
-Tables~\ref{tab:wotsc_flagship} and~\ref{tab:hybrid_dom} list our Lean-certified flagship
-records and eight flagship dominance separations (including the zero-pruning $466$~B,
-$G \le 2^8$ theorem \texttt{hybrid\_strictly\_beats\_uniform\_466B} at $259$ ops).
+In $\sim 1.4$~seconds, \texttt{c99/reproduce\_pareto} exhaustively enumerates \textbf{1,439
+slice-level hybrid-dominance entries} summed across the $4 \times 5 = 20$ discrete $(\lambda, G)$
+slices of $\mathcal{G}$ ($268$ at $128/64$-bit, $308$ at $160/80$-bit, $371$ at $192/96$-bit, and
+$492$ at $256/128$-bit; $1{,}432$ strictly reducing $\OPSHA$ calls at $\le$ signature size vs.\
+the best uniform scheme in $\mathcal{G}$, and $7$ achieving signature sizes strictly below the
+smallest feasible uniform scheme in $\mathcal{G}$; Figure~\ref{fig:wotsc_pareto}). Deduplicating
+across grinding budgets yields \textbf{1,436 distinct hybrid parameter tuples}: three 128-bit
+$c=3$ tuples ($211$~B / $3{,}027$ ops, $227$~B / $1{,}980$ ops, and $243$~B / $1{,}412$ ops) are
+constrained by the $c=3$ signing-failure bound rather than $G$ and therefore appear identically on
+both the $G \le 2^{20}$ and $G \le 2^{24}$ frontiers. Every entry is exported to
+\texttt{data/wotsc\_hybrid\_pareto\_certified.json}, reproduced bit-for-bit by C99 in CI, and
+independently validity-checked per point in exact \texttt{BigInt}/\texttt{Fraction} by Julia and
+Python (we emphasize that the 1,439-entry grid enumeration is certified by C99/Julia/Python rather
+than proved exhaustive inside Lean~4). Tables~\ref{tab:wotsc_flagship} and~\ref{tab:hybrid_dom}
+list our Lean-certified flagship records and eight pairwise hybrid-vs-uniform separations
+(including the zero-pruning $466$~B, $G \le 2^8$ theorem \texttt{hybrid\_strictly\_beats\_uniform\_466B}
+at $259$ ops), alongside exact unrestricted integer uniform baselines.
 
 \begin{table}[t]
   \centering
@@ -544,27 +574,50 @@ $G \le 2^8$ theorem \texttt{hybrid\_strictly\_beats\_uniform\_466B} at $259$ ops
 
 \begin{table}[t]
   \centering
-  \caption{Lean-certified strict hybrid-radix dominance theorems under the exact XOF verifier
-    domain ($128$-bit classical / $64$-bit quantum, $n=16$, $b_z=0$) on the zero-pruning finite
-    search box $\mathcal{G}$. Hybrid schemes cut deterministic on-chain $\OPSHA$ verification
-    cost by $8.8\%$--$43.7\%$.}
+  \caption{Lean-certified pairwise hybrid-vs-uniform separation theorems under the exact XOF verifier
+    domain ($128$-bit classical / $64$-bit quantum, $n=16$, $b_z=0$) on the declared finite grid
+    $\mathcal{G}$, contrasted with the best \emph{unrestricted} integer uniform scheme
+    ($w \in \mathbb{N}_{\ge 2}$, exact XOF domain) at the same byte cap. Each Lean theorem certifies
+    exact validity and $\OPSHA$ separation of the listed pair; exhaustiveness over $\mathcal{G}$ is
+    verified by C99 \texttt{-\/-no-prune-check} (not inside Lean~4).}
   \label{tab:hybrid_dom}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{@{}cclllr@{}}
+  \begin{tabular}{@{}ccllllr@{}}
     \toprule
-    Budget $G$ & Sig Cap & Best Uniform ($\OPSHA$) & Winning Hybrid ($\OPSHA$) & Savings & Lean Theorem \\
+    $G$ & Cap & Best Uniform in $\mathcal{G}$ ($\OPSHA$, size) & Winning Hybrid in $\mathcal{G}$ ($\OPSHA$) & Grid $\Delta$ & Best Unrest.\ Unif.\ ($w \ge 2$) & Lean Theorem \\
     \midrule
-    $\le 2^{12}$ & \textbf{227 B} & $5{,}660$ ($1024{\times}13,\, S=7641$) & \textbf{3,188} ($1024{\times}2 + 512{\times}12,\, S=4992$) & $-2{,}472$ ($-43.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_227B} \\
-    $\le 2^8$ & \textbf{402 B} & $523$ ($48{\times}23,\, S=560$) & \textbf{377} ($64{\times}3 + 32{\times}22,\, S=496$) & $-146$ ($-27.9\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_402B} \\
-    $\le 2^8$ & \textbf{658 B} & $172$ ($12{\times}36,\, S=226$) & \textbf{133} ($16{\times}5 + 8{\times}36,\, S=196$) & $-39$ ($-22.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_658B} \\
-    $\le 2^{12}$ & \textbf{643 B} & $144$ ($12{\times}36,\, S=254$) & \textbf{120} ($16{\times}8 + 8{\times}32,\, S=226$) & $-24$ ($-16.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_643B} \\
-    $\le 2^8$ & \textbf{434 B} & $347$ ($32{\times}26,\, S=461$) & \textbf{308} ($32{\times}20 + 16{\times}7,\, S=419$) & $-39$ ($-11.2\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_434B} \\
-    $\le 2^8$ & \textbf{354 B} & $646$ ($64{\times}22,\, S=742$) & \textbf{576} ($64{\times}18 + 32{\times}4,\, S=684$) & $-70$ ($-10.8\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_354B} \\
-    $\le 2^{12}$ & \textbf{323 B} & $682$ ($96{\times}20,\, S=1220$) & \textbf{609} ($128{\times}8 + 64{\times}12,\, S=1165$) & $-73$ ($-10.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_323B} \\
-    $\le 2^8$ & \textbf{466 B} & $284$ ($24{\times}28,\, S=362$) & \textbf{259} ($24{\times}22 + 16{\times}7,\, S=354$) & $-25$ ($-8.8\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_466B} \\
+    $\le 2^{12}$ & \textbf{227 B} & $5{,}660$ ($1024{\times}13$, $211$~B, $S{=}7641$) & \textbf{3,188} ($1024{\times}2{+}512{\times}12$, $S{=}4992$) & $-43.7\%$ & $3{,}273$ ($593{\times}14$, $-2.6\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_227B} \\
+    $\le 2^8$ & \textbf{402 B} & $523$ ($48{\times}23$, $370$~B, $S{=}560$) & \textbf{377} ($64{\times}3{+}32{\times}22$, $S{=}496$) & $-27.9\%$ & $398$ ($35{\times}25$, $-5.3\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_402B} \\
+    $\le 2^8$ & \textbf{658 B} & $172$ ($12{\times}36$, $578$~B, $S{=}226$) & \textbf{133} ($16{\times}5{+}8{\times}36$, $S{=}196$) & $-22.7\%$ & $135$ ($9{\times}41$, $-1.5\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_658B} \\
+    $\le 2^{12}$ & \textbf{643 B} & $144$ ($12{\times}36$, $579$~B, $S{=}254$) & \textbf{120} ($16{\times}8{+}8{\times}32$, $S{=}226$) & $-16.7\%$ & $122$ ($9{\times}40, b_z{=}2$, $-1.6\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_643B} \\
+    $\le 2^8$ & \textbf{434 B} & $347$ ($32{\times}26$, $418$~B, $S{=}461$) & \textbf{308} ($32{\times}20{+}16{\times}7$, $S{=}419$) & $-11.2\%$ & $313$ ($27{\times}27$, $-1.6\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_434B} \\
+    $\le 2^8$ & \textbf{354 B} & $646$ ($64{\times}22$, $354$~B, $S{=}742$) & \textbf{576} ($64{\times}18{+}32{\times}4$, $S{=}684$) & $-10.8\%$ & $583$ ($58{\times}22$, $-1.2\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_354B} \\
+    $\le 2^{12}$ & \textbf{323 B} & $682$ ($96{\times}20$, $323$~B, $S{=}1220$) & \textbf{609} ($128{\times}8{+}64{\times}12$, $S{=}1165$) & $-10.7\%$ & \textbf{607}$^{\dagger}$ ($87{\times}20$, $+0.3\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_323B} \\
+    $\le 2^8$ & \textbf{466 B} & $284$ ($24{\times}28$, $450$~B, $S{=}362$) & \textbf{259} ($24{\times}22{+}16{\times}7$, $S{=}354$) & $-8.8\%$ & $269$ ($22{\times}29$, $-3.7\%$) & \texttt{hybrid\_strictly\_beats\_uniform\_466B} \\
     \bottomrule
   \end{tabular}}
+  \vspace{3pt}
+  \parbox{\textwidth}{\scriptsize $^{\dagger}$At $323$~B ($G \le 2^{12}$), the unrestricted integer uniform radix $w=87$ ($87^{20}$, $B=129$, $S=1{,}115$, outside $\mathcal{G}$) achieves $607$ $\OPSHA$, beating the $\mathcal{G}$-optimal hybrid $128^8{\cdot}64^{12}$ ($609$ ops) by $2$ ops; at the other $7$ byte caps, the power-of-two/hybrid schemes still strictly beat every unrestricted integer uniform radix $w \in \mathbb{N}_{\ge 2}$.}
 \end{table}
+
+\begin{remark}[Scope Limits: Finite-Grid $\mathcal{G}$ vs.\ Unrestricted Radices]
+\label{rem:grid_scope}
+The $1{,}439$ slice-level entries ($1{,}436$ distinct tuples) are exact \emph{strictly relative
+to the declared finite discrete search box $\mathcal{G}$}; global Pareto optimality over arbitrary
+unrestricted radix tuples $\mathbf{w} \in \mathbb{N}_{\ge 2}^\ell$ is \emph{not} claimed. As
+Table~\ref{tab:hybrid_dom} makes explicit, two distinct effects contribute to the grid-relative
+savings: (1)~coarse radix gaps in $W_{128}$ (e.g., no grid radix between $512$ and $1024$ forces
+the best $\mathcal{G}$-uniform baseline $\le 227$~B to be the smaller $211$~B $1024^{13}$ scheme,
+accounting for most of the $-43.7\%$ grid-relative drop), and (2)~genuine elimination of XOF
+rejection-sampling overhead ($2^B = W$ for power-of-two hybrids vs.\ $2^B > W$ for arbitrary
+non-power-of-two uniform radices), which preserves strict improvements of $1.2\%$--$5.3\%$ over
+\emph{every} unrestricted integer uniform radix at $7$ of the $8$ flagship caps (e.g., $402$~B:
+$377$ vs.\ $398$ ops; $227$~B: $3{,}188$ vs.\ $3{,}273$ ops; $466$~B: $259$ vs.\ $269$ ops),
+whereas unrestricted uniform $87^{20}$ ($607$ ops) slightly outperforms the $\mathcal{G}$-optimal
+hybrid $128^8{\cdot}64^{12}$ ($609$ ops) at $323$~B, and consecutive hybrids outside $\mathcal{G}$
+(profiles \texttt{0x05} and \texttt{0x06} in Section~\ref{sec:stars_and_bars}) outperform
+$\mathcal{G}$-restricted schemes at $196$~B and $243$~B.
+\end{remark}
 
 % ==============================================================================
 \section{Exact Rational Certification of Stateless \texorpdfstring{$\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$}{BTC-SLH-DSA-C}}
@@ -624,12 +677,15 @@ not NIST-approved FIPS~205 standards) against NIST FIPS~205~\cite{fips205},
 $\mathrm{SPHINCS{+}C}$~\cite{sphincsc}, Blockstream ePrint~2025/2203 ($\mathrm{PORS{+}FP}$)~\cite{blockstream2025},
 and draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363}. Note that signing budgets and security
 models are not identical across these schemes: $\mathrm{PORS{+}FP}$ targets faster
-$\sim 2^{18}$--$2^{20}$ signing budgets via octopus pruning, while current $\mathrm{SHRINCS}$
-(BIP-363, \texttt{SHRINCS/shrincs-bip}) combines a $48$~B public key and a $548$--$4{,}615$~B
-stateful FXMSS primary path ($w=16$, $32$ chains; revised upward from the August 2026 $324$~B
-draft to keep worst-case verification cost per signature byte aligned with its stateless
-component) with a $5{,}777$~B stateless fallback ($q = 2^{40}$) to protect against catastrophic
-state loss on wallet restore.
+$\sim 2^{18}$--$2^{20}$ signing budgets via octopus pruning, while draft BIP-363 v0.2.0
+$\mathrm{SHRINCS}$ (\texttt{bitcoin/bips} PR~\#2407 / \texttt{SHRINCS/shrincs-bip}, assigned
+December 2026) combines a $48$~B public key ($\mathrm{pk\_seed} \Vert \mathrm{sl\_root} \Vert
+\mathrm{sf\_root}$), a $548$--$4{,}615$~B stateful FXMSS component ($w=16$, $32$ chains,
+$255$--$509$ $\SHATWO$ verification compressions, max $0.465$ compressions/byte; revised upward
+from the earlier August 2026 $324$~B draft to align stateful and stateless worst-case verification
+cost per byte), and a $5{,}777$~B stateless SLH-DSA component ($q = 2^{40}$, $d=5, h'=9, a=13, k=10$,
+$467$--$2{,}792$ verification compressions, max $0.483$ compressions/byte) that remains usable even
+when signing state is unavailable or reset after seed recovery.
 
 \begin{figure}[t]
   \centering
@@ -638,8 +694,8 @@ state loss on wallet restore.
     across signing budgets $q_{\max} \in [1, 2^{64}]$ for our \texttt{balanced} ($\le 2^{20}$ ops),
     \texttt{compact} ($\le 2^{24}$ ops, $\sim 0.3$~s), and \texttt{ultra} ($\le 2^{27}$ ops, $\sim 2$~s)
     tiers, compared against NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($7{,}856$~B),
-    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, current BIP-363
-    $\mathrm{SHRINCS}$ stateless fallback ($q=2^{40}$, $5{,}777$~B)~\cite{bip363}, and ePrint~2025/2203
+    $\mathrm{SPHINCS{+}C\text{-}128s}$ ($6{,}304$~B)~\cite{sphincsc}, draft BIP-363 v0.2.0
+    $\mathrm{SHRINCS}$ stateless component ($q=2^{40}$, $5{,}777$~B)~\cite{bip363}, and ePrint~2025/2203
     ($\mathrm{PORS{+}FP}$, $\sim 2^{18}$--$2^{20}$ ops)~\cite{blockstream2025}.}
   \label{fig:slhdsa_pareto}
 \end{figure}
@@ -673,7 +729,7 @@ state loss on wallet restore.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\dagger}$Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). $^{\ddagger}$Current BIP-363 $\mathrm{SHRINCS}$ (\texttt{SHRINCS/shrincs-bip})~\cite{bip363} stateless fallback is $5{,}777$~B at $q=2^{40}$ ($48$~B PK, paired with a $548$--$4{,}615$~B stateful path revised from the August 2026 $324$~B draft).}
+  \parbox{\textwidth}{\scriptsize $^{\dagger}$Kudinov \& Nick (ePrint 2025/2203)~\cite{blockstream2025} use $\mathrm{PORS{+}FP}$ octopus pruning at a faster $\sim 2^{18}$--$2^{20}$ signing budget, directly comparable to our \texttt{balanced} ($\le 2^{20}$) pure-$\FORSC$ tier ($3{,}433$~B at $q=2^{20}$). $^{\ddagger}$Draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$ (\texttt{bitcoin/bips} PR~\#2407 / \texttt{SHRINCS/shrincs-bip})~\cite{bip363} stateless SLH-DSA component is $5{,}777$~B at $q=2^{40}$ ($48$~B PK, paired with a $548$--$4{,}615$~B stateful FXMSS component revised from the August 2026 $324$~B draft).}
 \end{table}
 
 All four official NIST FIPS~205 Table~2 baselines are likewise certified inside Lean~4's pure
@@ -722,8 +778,9 @@ parameter sets, excluding block-header/coinbase overhead and script CPU executio
     by $240$ and $335$~tx/block.
   \item \emph{Stateful and single-use $\WOTSC$ exceed $\mathrm{FALCON\text{-}512}$ by $2.32\times$--$2.71\times$:}
     $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q = 256$, $325$~B; $229~\vB$, $4{,}366$~tx/block; $+26.1\%$
-    over current BIP-363 $\mathrm{SHRINCS}$'s $548$~B stateful minimum + $48$~B PK at $289~\vB$ /
-    $3{,}463$~tx/block) and single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block,
+    over draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$'s $548$~B stateful minimum + $48$~B PK at $289~\vB$ /
+    $3{,}463$~tx/block, while noting SHRINCS's much lower $255$--$509$ verification compressions and
+    built-in $5{,}777$~B stateless path) and single-use UTXO $\WOTSC$ ($196$~B; $197~\vB$, $5{,}095$~tx/block,
     $78.5\%$ of current P2TR; $26.3\%$ smaller raw signature than AvilaLabs $\mathrm{P2QOP}$'s
     $266$~B W-leaf at $215~\vB$ / $4{,}667$~tx/block unified \texttt{P2MR} equivalent)
     exceed $\mathrm{FALCON\text{-}512}$ ($532~\vB$, $1{,}881$~tx/block) by $2.32\times$--$2.71\times$.
@@ -732,13 +789,14 @@ Moreover, adding a second script-tree leaf ($m=1$) adds exactly $32~\WU$ ($8~\vB
 \end{theorem}
 
 Figure~\ref{fig:bip360_econ} and Table~\ref{tab:bip360} display the complete exact comparison,
-including current BIP-363 $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless fallback at
-$626$~tx/block and $548$~B stateful minimum at $3{,}463$~tx/block, explicitly superseding the
-August 2026 $324$~B draft) and AvilaLabs $\mathrm{P2QOP}$ ($266$~B W-leaf at $4{,}667$~tx/block
+including draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless component at
+$1{,}596~\vB$ / $626$~tx/block and $548$~B stateful minimum at $289~\vB$ / $3{,}463$~tx/block,
+explicitly superseding the August 2026 $324$~B draft) and AvilaLabs $\mathrm{P2QOP}$ ($266$~B W-leaf at $4{,}667$~tx/block
 under the unified \texttt{P2MR} model). We emphasize that raw byte size alone does \emph{not}
 establish universal protocol superiority: $\mathrm{SHRINCS}$ deliberately trades larger stateful
-signatures ($w=16$, $32$ chains) for lower worst-case verification hashing per byte and a built-in
-$5{,}777$~B stateless recovery fallback, while $\mathrm{P2QOP}$ uses much lighter signing
+signatures ($w=16$, $32$ chains, $548$--$4{,}615$~B) for far lower verification hashing
+($255$--$509$ compressions, max $0.465$ C/B vs.\ $5{,}151$ ops for $325$~B $\mathrm{XMSS\text{-}WOTS{+}C}$)
+and a built-in $5{,}777$~B stateless signing path ($467$--$2{,}792$ compressions), while $\mathrm{P2QOP}$ uses much lighter signing
 grinding (${\sim}748$ vs.\ up to $2^{20}$ trials for $196$~B or $2^{12}$ for $211$~B), lower
 verification hashing (${\sim}2{,}060$ vs.\ $5{,}143$ compressions), native witness-v3
 $126.25~\vB$ W inputs with $41.75~\vB$ same-address follower inputs, a $66.00~\vB$ Schnorr
@@ -749,8 +807,8 @@ E-path, dated-key recovery, and an experimental Bitcoin Core branch.
   \includegraphics[width=0.95\textwidth]{fig_bip360_block_throughput.pdf}
   \caption{Idealized homogeneous $4{,}000{,}000~\WU$ block-weight throughput model for 1-in,
     2-out draft BIP-360 \texttt{P2MR} transactions ($m=0$, $128$-bit classical / $64$-bit
-    quantum security; not live Bitcoin Core validation benchmarks), including current BIP-363
-    $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless fallback and $548$~B stateful minimum,
+    quantum security; not live Bitcoin Core validation benchmarks), including draft BIP-363 v0.2.0
+    $\mathrm{SHRINCS}$ ($48$~B PK, $5{,}777$~B stateless component and $548$~B stateful minimum,
     revised from the Aug.~2026 $324$~B draft)~\cite{bip363} and AvilaLabs $\mathrm{P2QOP}$
     ($266$~B W-leaf, unified \texttt{P2MR} equivalent)~\cite{p2qop}.}
   \label{fig:bip360_econ}
@@ -772,7 +830,7 @@ E-path, dated-key recovery, and an experimental Bitcoin Core branch.
     Bitcoin P2TR Schnorr (Current) & $64$ & $0^{\ast}$ & $154$ & $6{,}493$ & $100.0\%$ & $154$ & \texttt{secp256k1} (Shor-broken) \\
     NIST FIPS~205 $\mathrm{SLH\text{-}DSA\text{-}128s}$ ($2^{64}$) & $7{,}856$ & $32$ & $2{,}112$ & $473$ & $7.3\%$ & $2{,}120$ & $\SHATWO$ (stateless) \\
     $\mathrm{SPHINCS{+}C\text{-}128s}$~\cite{sphincsc} ($2^{64}$) & $6{,}304$ & $32$ & $1{,}724$ & $580$ & $8.9\%$ & $1{,}732$ & $\SHATWO$ (stateless) \\
-    $\mathrm{SHRINCS}$ BIP-363 Fallback~\cite{bip363} & $5{,}777$ & $48$ & $1{,}596$ & $626$ & $9.6\%$ & $1{,}604$ & $\SHATWO$ (stateless, $q{=}2^{40}$) \\
+    $\mathrm{SHRINCS}$ BIP-363 Stateless~\cite{bip363} & $5{,}777$ & $48$ & $1{,}596$ & $626$ & $9.6\%$ & $1{,}604$ & $\SHATWO$ (stateless, $q{=}2^{40}$) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, compact)} & \textbf{4,912} & $32$ & \textbf{1,376} & \textbf{726} & $11.2\%$ & $1{,}384$ & $\SHATWO$ (stateless) \\
     \textbf{Ours: $\SLHDSAC$ ($2^{64}$, ultra)} & \textbf{4,204} & $32$ & \textbf{1,199} & \textbf{834} & $12.8\%$ & $1{,}207$ & $\SHATWO$ (stateless) \\
     NIST FIPS~204 $\mathrm{ML\text{-}DSA\text{-}44}$ & $2{,}420$ & $1{,}312$ & $1{,}074$ & $931$ & $14.3\%$ & $1{,}082$ & Module-LWE / SIS \\
@@ -791,7 +849,7 @@ E-path, dated-key recovery, and an experimental Bitcoin Core branch.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in \texttt{scriptPubKey}. $^{\dagger}$Current \texttt{SHRINCS/shrincs-bip} spec ($48$~B PK, $548$--$4{,}615$~B stateful, $w=16$, $32$ chains), superseding the Aug.~2026 $324$~B draft. $^{\ddagger}$Evaluated under the unified \texttt{P2MR} model for apples-to-apples witness comparison; native witness-v3 \texttt{P2QOP} ($h=2$ 4-key tree) is $126.25~\vB$/input (${\sim}222~\vB$ 1-in 2-out) with $66.00~\vB$ Schnorr E-path and $41.75~\vB$ follower inputs.}
+  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in \texttt{scriptPubKey}. $^{\dagger}$Draft BIP-363 v0.2.0 (\texttt{bitcoin/bips} PR~\#2407 / \texttt{SHRINCS/shrincs-bip}, assigned Dec.~2026): $48$~B PK, $548$--$4{,}615$~B stateful FXMSS ($w=16$, $32$ chains, $255$--$509$ compressions), $5{,}777$~B stateless SLH-DSA ($467$--$2{,}792$ compressions), superseding the Aug.~2026 $324$~B draft. $^{\ddagger}$Evaluated under the unified \texttt{P2MR} model for apples-to-apples witness comparison; native witness-v3 \texttt{P2QOP} ($h=2$ 4-key tree) is $126.25~\vB$/input (${\sim}222~\vB$ 1-in 2-out) with $66.00~\vB$ Schnorr E-path and $41.75~\vB$ follower inputs.}
 \end{table}
 
 \subsection{Bitcoin Consensus, Script Limits, and Operational Deployment Caveats}
@@ -1165,9 +1223,10 @@ Beyond Lean~4 and our zero-dependency Rust reference verifier (\texttt{rust\_ver
 all 5 end-to-end Bitcoin Core \texttt{P2MR} vectors, 9/9 negative tamper vectors, 5 CAVP, 2 BIP-350,
 3 interop, 5 exact-XOF vectors, profiles \texttt{0x01}--\texttt{0x07}/\texttt{259B}, and 24/24 BIP-360 economics rows), our strict C99 toolchain
 (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both \texttt{c99/reproduce\_pareto}
-(exhaustively reproducing all 1,439 hybrid-dominance Pareto points bit-for-bit in $\sim 1.4$~s,
-plus \texttt{-\/-no-prune-check} confirming bit-for-bit equivalence against a completely unpruned
-brute-force scan) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP vectors including
+(exhaustively reproducing all 1,439 slice-level hybrid-dominance entries / 1,436 distinct tuples
+on $\mathcal{G}$ bit-for-bit in $\sim 1.4$~s, plus \texttt{-\/-no-prune-check} confirming
+bit-for-bit equivalence across all four security levels against a completely unpruned
+brute-force scan over all 1,587 combined frontier points) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP vectors including
 $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3 BIP-341/BIP-360 interop vectors, 5/5 live
 exact-XOF $\WOTSC$ + \texttt{P2MR} vectors, 5/5 end-to-end Bitcoin Core \texttt{P2MR} vectors,
 24/24 BIP-360 economics rows, 46/46 Quantum EUF-CMA \& Classical ROM centibit accounting rows and
@@ -1197,8 +1256,8 @@ homogeneous 4~MWU block-weight model of draft BIP-360 \texttt{P2MR} ($128$-bit c
 $64$-bit quantum parameters), pure-$\SHATWO$ hash-based signatures outperform NIST's lattice
 standards on transaction capacity---statelessly ($1{,}014$--$1{,}266$~tx/block vs.\
 $\mathrm{ML\text{-}DSA\text{-}44}$'s $931$~tx/block), statefully ($4{,}366$~tx/block vs.\
-$\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block and current BIP-363 $\mathrm{SHRINCS}$'s
-$548$~B stateful minimum at $3{,}463$~tx/block), or as single-use UTXO commitments
+$\mathrm{FALCON\text{-}512}$'s $1{,}881$~tx/block and draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$'s
+$548$~B stateful minimum + $48$~B PK at $3{,}463$~tx/block), or as single-use UTXO commitments
 ($5{,}095$~tx/block, preserving $78.5\%$ of current Taproot capacity and fitting well within
 Tapscript's 520-byte stack limit). Anchoring every theorem, stars-and-bars information-theoretic lower bound, security reduction,
 exact QROM/ROM bit ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
@@ -1228,10 +1287,16 @@ H.~Beast, E.~Heilman, and I.~Foxen~Duke,
 Bitcoin Improvement Proposal Draft, 2025--2026.
 
 \bibitem{bip363}
-J.~Nick, M.~Kudinov, E.~Heilman, and conduition,
-\emph{BIP-363: SHRINCS: A Compact Hash-Based Signature Scheme},
-Bitcoin Improvement Proposal Draft (\texttt{SHRINCS/shrincs-bip}, current specification:
-48~B PK, 548--4,615~B stateful, 5,777~B stateless, superseding the Aug.~2026 324~B draft), 2026.
+M.~Casey, conduition, E.~Heilman, M.~Kudinov, O.~Kurbatov, B.~Nagaev, J.~Nick, and remix7531,
+\emph{BIP-363: SHRINCS: A Hash-Based Semi-Stateful Signature Scheme},
+Bitcoin Improvement Proposal Draft, Version~0.2.0 (assigned December~15, 2026;
+\texttt{bitcoin/bips} PR~\#2407 and \texttt{SHRINCS/shrincs-bip}:
+48~B PK, 548--4,615~B stateful FXMSS, 5,777~B stateless SLH-DSA, superseding the Aug.~2026 324~B draft), 2026.
+
+\bibitem{keilson1971}
+J.~Keilson and H.~Gerber,
+\emph{Some Results for Discrete Unimodality},
+Journal of the American Statistical Association, 66(334):386--389, 1971.
 
 \bibitem{p2mrwotsc}
 I.~Be\v{s}evi\'{c},
