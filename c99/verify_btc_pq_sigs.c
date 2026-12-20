@@ -251,6 +251,7 @@ static int p2mr_verify_control_block(const uint8_t expected_root[32],
                                      const uint8_t *leaf_script, size_t leaf_script_len,
                                      const uint8_t *cb, size_t cb_len) {
     if (cb_len < 1 || ((cb_len - 1) % 32) != 0) return 0;
+    if ((cb[0] & 0x01U) != 0U) return 0; /* BIP-360 P2MR requires zero parity bit */
     uint8_t leaf_version = (uint8_t)(cb[0] & 0xfeU);
     uint8_t cur[32];
     tap_leaf_hash(leaf_version, leaf_script, leaf_script_len, cur);
@@ -1363,17 +1364,49 @@ int main(void) {
             !hex_to_bytes(spk_hex, spk, sizeof(spk), &spk_len) ||
             !hex_to_bytes(sh_hex, sighash, sizeof(sighash), &sh_len) ||
             !hex_to_bytes(sig_hex, sig, sizeof(sig), &s_len) ||
-            l_len != 34U || leaf[0] != 0x20U || leaf[33] != 0xbcU ||
             r_len != 32U || spk_len != 34U || spk[0] != 0x52U || spk[1] != 0x20U ||
             memcmp(spk + 2, root, 32) != 0 || sh_len != 32U || s_len != (size_t)sig_b) {
             fprintf(stderr, "FAIL: malformed hex/framing in Bitcoin Core vector %s\n", name);
             free(core_json);
             return 1;
         }
+        int is_untagged = (l_len == 34U && leaf[0] == 0x20U && leaf[33] == 0xbcU);
+        int is_tagged = (l_len == 35U && leaf[0] == 0x21U && leaf[34] == 0xbcU &&
+                         leaf[1] >= 1U && leaf[1] <= 8U);
+        if (!is_untagged && !is_tagged) {
+            fprintf(stderr, "FAIL: invalid P2MR WOTS+C leaf script framing in %s\n", name);
+            free(core_json);
+            return 1;
+        }
+        if (is_tagged) {
+            static const size_t tag_sig_lens[9] = {0U, 196U, 211U, 243U, 325U, 196U, 243U, 258U, 259U};
+            if (s_len != tag_sig_lens[leaf[1]]) {
+                fprintf(stderr, "FAIL: tagged profile 0x%02x sig len mismatch on %s\n", leaf[1], name);
+                free(core_json);
+                return 1;
+            }
+        } else {
+            if (s_len != 196U && s_len != 211U && s_len != 243U && s_len != 259U && s_len != 325U) {
+                fprintf(stderr, "FAIL: untagged sig len %zu invalid on %s\n", s_len, name);
+                free(core_json);
+                return 1;
+            }
+        }
         if (!p2mr_verify_control_block(root, leaf, l_len, cb, cb_len)) {
             fprintf(stderr, "FAIL: P2MR control block failed on %s\n", name);
             free(core_json);
             return 1;
+        }
+        /* Negative tamper: non-zero BIP-360 parity bit (0xc1) MUST fail */
+        {
+            uint8_t bad_cb[64];
+            memcpy(bad_cb, cb, cb_len);
+            bad_cb[0] |= 0x01U;
+            if (p2mr_verify_control_block(root, leaf, l_len, bad_cb, cb_len)) {
+                fprintf(stderr, "FAIL: non-zero P2MR parity bit accepted on %s\n", name);
+                free(core_json);
+                return 1;
+            }
         }
         char bc1z_got[128];
         if (!bech32m_encode_segwit("bc", 2, root, 32, bc1z_got, sizeof(bc1z_got)) ||
@@ -1382,8 +1415,8 @@ int main(void) {
             free(core_json);
             return 1;
         }
-        const uint8_t *pk_seed = leaf + 1;
-        const uint8_t *pk_root = leaf + 17;
+        const uint8_t *pk_seed = is_tagged ? (leaf + 2) : (leaf + 1);
+        const uint8_t *pk_root = is_tagged ? (leaf + 18) : (leaf + 17);
         int ok = 0;
         if (s_len == 325U) {
             ok = verify_xmss_wotsc_q256_wire(pk_seed, pk_root, sighash, sig, s_len);
@@ -1420,11 +1453,11 @@ int main(void) {
         cur = oe + 1;
     }
     free(core_json);
-    if (core_count != 5) {
-        fprintf(stderr, "FAIL: expected 5 Bitcoin Core P2MR vectors, got %d\n", core_count);
+    if (core_count != 10) {
+        fprintf(stderr, "FAIL: expected 10 Bitcoin Core P2MR vectors, got %d\n", core_count);
         return 1;
     }
-    printf("[PASS] Chain 2E: All 5/5 end-to-end Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC vectors verified (196B/211B/243B/325B + tamper).\n");
+    printf("[PASS] Chain 2E: All 10/10 end-to-end Bitcoin Core BIP-360 P2MR OP_CHECKSIG_WOTSC vectors verified (all 8 profiles 0x01-0x08, 32B untagged + 33B tagged + tamper).\n");
 
     /* Part F: Exact 3,328-Bit Stars-and-Bars Lower Bounds & New Fast-Verify Profiles (0x05/0x06/0x07/259B) */
     {

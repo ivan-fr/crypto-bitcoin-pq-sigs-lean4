@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,438/1,435 Pareto Verifier, and LaTeX Table Checker (v1.6.1).
+Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,438/1,435 Pareto Verifier, and LaTeX Table Checker (v1.6.2).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -657,28 +657,67 @@ def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
             tips.append(x)
         return hashlib.sha256(b"WOTSC_PK" + pk_seed + b"".join(tips)).digest()[:16]
 
-    def verify_witness(spk: bytes, sig: bytes, leaf: bytes, cb: bytes, sighash: bytes,
-                       radices: list[int], bz: int, target_sum: int, ctr_bytes: int) -> None:
+    # Canonical 8-profile dispatch table matching bitcoin-p2mr-wotsc/src/script/wotsc.cpp & rust_verifier
+    tag_profiles = {
+        0x01: ("wotsc_128_196B_g20", [1024] * 12, 8, 7135, 4, 196),
+        0x02: ("wotsc_128_211B_g12", [1024] * 11 + [512] * 2, 0, 7136, 3, 211),
+        0x03: ("wotsc_128_strict_243B_g12", [1024] * 5 + [512] * 10, 0, 6084, 3, 243),
+        0x04: ("xmss_wotsc_128_q256_325B", [1024] * 12, 8, 7135, 4, 325),
+        0x05: ("wotsc_128_opt_196B_g20", [1626] * 6 + [1625] * 6, 0, 15033, 4, 196),
+        0x06: ("wotsc_128_fast_243B_g16", [371] * 8 + [370] * 7, 0, 3953, 3, 243),
+        0x07: ("wotsc_128_fast_258B_g10", [256] * 16, 0, 2278, 2, 258),
+        0x08: ("wotsc_128_fast_259B_g12", [256] * 16, 0, 2589, 3, 259),
+    }
+    untagged_len_to_tag = {196: 0x01, 211: 0x02, 243: 0x03, 259: 0x08, 325: 0x04}
+    valid_explicit_ht = {0x01, 0x02, 0x03, 0x81, 0x82, 0x83}
+
+    def verify_witness(spk: bytes, sig: bytes, leaf: bytes, cb: bytes, sighash: bytes) -> str:
         if len(spk) != 34 or spk[:2] != b"\x52\x20":
             raise ValueError("bad spk")
-        if len(cb) < 1 or (len(cb) - 1) % 32 != 0:
+        if len(cb) < 1 or (len(cb) - 1) % 32 != 0 or (cb[0] & 0x01) != 0 or cb[0] != 0xC0:
             raise ValueError("bad cb")
         cur = tap_leaf_hash(cb[0] & 0xFE, leaf)
         for i in range((len(cb) - 1) // 32):
             cur = tap_branch_hash(cur, cb[1 + 32 * i:1 + 32 * (i + 1)])
         if cur != spk[2:]:
             raise ValueError("P2MR root mismatch")
-        if len(leaf) != 34 or leaf[0] != 0x20 or leaf[33] != 0xBC:
+        if len(leaf) == 34 and leaf[0] == 0x20 and leaf[33] == 0xBC:
+            opt_tag = None
+            pk_seed = leaf[1:17]
+            pk_root = leaf[17:33]
+        elif len(leaf) == 35 and leaf[0] == 0x21 and leaf[34] == 0xBC and leaf[1] in tag_profiles:
+            opt_tag = leaf[1]
+            pk_seed = leaf[2:18]
+            pk_root = leaf[18:34]
+        else:
             raise ValueError("bad leaf script")
-        pk_seed = leaf[1:17]
-        pk_root = leaf[17:33]
-        if len(sig) == 325:
-            leaf_idx = sig[0]
-            wr = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, sig[1:197])
+
+        if opt_tag is not None:
+            pid, radices, bz, target_sum, ctr_bytes, exp_len = tag_profiles[opt_tag]
+            if len(sig) == exp_len:
+                raw_sig = sig
+            elif len(sig) == exp_len + 1 and sig[-1] in valid_explicit_ht:
+                raw_sig = sig[:-1]
+            else:
+                raise ValueError("bad sig length or hash_type for tagged pubkey")
+            tag = opt_tag
+        else:
+            if len(sig) in untagged_len_to_tag:
+                raw_sig = sig
+            elif len(sig) > 0 and (len(sig) - 1) in untagged_len_to_tag and sig[-1] in valid_explicit_ht:
+                raw_sig = sig[:-1]
+            else:
+                raise ValueError("bad sig length or hash_type for untagged pubkey")
+            tag = untagged_len_to_tag[len(raw_sig)]
+            pid, radices, bz, target_sum, ctr_bytes, _ = tag_profiles[tag]
+
+        if tag == 0x04:
+            leaf_idx = raw_sig[0]
+            wr = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, raw_sig[1:197])
             node = hashlib.sha256(b"XMSS_LEAF" + pk_seed + leaf_idx.to_bytes(4, "big") + wr).digest()[:16]
             idx = leaf_idx
             for lvl in range(1, 9):
-                sib = sig[197 + 16 * (lvl - 1):197 + 16 * lvl]
+                sib = raw_sig[197 + 16 * (lvl - 1):197 + 16 * lvl]
                 ppos = idx >> 1
                 left, right = (node, sib) if (idx & 1) == 0 else (sib, node)
                 node = hashlib.sha256(b"XMSS_NODE" + pk_seed + bytes([lvl]) + ppos.to_bytes(4, "big") + left + right).digest()[:16]
@@ -686,9 +725,10 @@ def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
             if node != pk_root:
                 raise ValueError("XMSS root mismatch")
         else:
-            comp = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, sig)
+            comp = verify_wotsc_root_wire(radices, bz, target_sum, ctr_bytes, pk_seed, sighash, raw_sig)
             if comp != pk_root:
                 raise ValueError("WOTS+C root mismatch")
+        return pid
 
     pos_by_name = {}
     for v in cdata["positive_vectors"]:
@@ -742,7 +782,9 @@ def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
         if sighash.hex() != v["tap_sighash_hex"]:
             raise AssertionError(f"Core vector TapSighash mismatch: {name}")
 
-        verify_witness(spk, sig, leaf, cb, sighash, v["radices"], v["b_z"], v["target_sum"], v["ctr_bytes"])
+        matched_pid = verify_witness(spk, sig, leaf, cb, sighash)
+        if matched_pid != v["profile_id"]:
+            raise AssertionError(f"Core vector profile_id mismatch: {name} ({matched_pid} != {v['profile_id']})")
         wit = 2 + 1 + compact_size_len(len(sig)) + len(sig) + compact_size_len(len(leaf)) + len(leaf) + compact_size_len(len(cb)) + len(cb)
         wu = 4 * len(nw) + wit
         vb = (wu + 3) // 4
@@ -792,12 +834,52 @@ def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
                 sh[idx] ^= mask
             rejected = False
             try:
-                verify_witness(spk, bytes(sig), bytes(leaf), bytes(cb), bytes(sh),
-                               base["radices"], base["b_z"], base["target_sum"], base["ctr_bytes"])
+                verify_witness(spk, bytes(sig), bytes(leaf), bytes(cb), bytes(sh))
             except ValueError:
                 rejected = True
             if not rejected:
                 raise AssertionError(f"Negative witness tamper accepted: {nv['name']}")
+        elif kind == "mutated_leaf_recommit":
+            base = pos_by_name[nv["base_vector"]]
+            sig = bytes.fromhex(base["signature_hex"])
+            leaf = bytearray(bytes.fromhex(base["leaf_script_hex"]))
+            cb = bytes.fromhex(base["control_block_hex"])
+            if len(leaf) != 35 or leaf[0] != 0x21:
+                raise AssertionError(f"Expected 35B tagged leaf in {nv['name']}")
+            leaf[1] = nv["new_profile_tag"]
+            new_leaf = bytes(leaf)
+            new_lh = tap_leaf_hash(cb[0] & 0xFE, new_leaf)
+            cur = new_lh
+            for i in range((len(cb) - 1) // 32):
+                cur = tap_branch_hash(cur, cb[1 + 32 * i:1 + 32 * (i + 1)])
+            new_spk = b"\x52\x20" + cur
+            tx = base["tx"]
+            prev_txid = bytes.fromhex(tx["prev_txid_le_hex"])
+            out_bytes = b"".join(
+                o["value_sats"].to_bytes(8, "little")
+                + encode_compact_size(len(bytes.fromhex(o["script_pubkey_hex"])))
+                + bytes.fromhex(o["script_pubkey_hex"])
+                for o in tx["outputs"]
+            )
+            sh_pre = (
+                b"\x00\x00"
+                + tx["version"].to_bytes(4, "little", signed=True)
+                + tx["locktime"].to_bytes(4, "little")
+                + hashlib.sha256(prev_txid + tx["prev_vout"].to_bytes(4, "little")).digest()
+                + hashlib.sha256(tx["spent_value_sats"].to_bytes(8, "little")).digest()
+                + hashlib.sha256(encode_compact_size(len(new_spk)) + new_spk).digest()
+                + hashlib.sha256(tx["sequence"].to_bytes(4, "little")).digest()
+                + hashlib.sha256(out_bytes).digest()
+                + b"\x02" + (0).to_bytes(4, "little") + new_lh + b"\x00" + (0xFFFFFFFF).to_bytes(4, "little")
+            )
+            new_sh = tagged_hash(b"TapSighash", sh_pre)
+            rejected = False
+            try:
+                verify_witness(new_spk, sig, new_leaf, cb, new_sh)
+            except ValueError:
+                rejected = True
+            if not rejected:
+                raise AssertionError(f"Negative mutated_leaf_recommit accepted: {nv['name']}")
         else:
             raise AssertionError(f"Unknown negative vector kind: {kind}")
 
@@ -1026,7 +1108,7 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("1804", "Profile 0x07 exact verify ops 1804"),
         ("2589", "259B fast-verify target sum S=2589"),
         ("1493", "259B fast-verify exact verify ops 1493"),
-        ("589fd5e", "Experimental Bitcoin Core v30.5 branch commit 589fd5e"),
+        ("p2mr-wotsc", "Experimental Bitcoin Core v30.5 branch p2mr-wotsc"),
         ("136.71", "Measured ARM64 verify latency 136.71 us for 0x05"),
         ("46.05", "Measured ARM64 verify latency 46.05 us for 259B fast"),
         ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
@@ -1045,7 +1127,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.1)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.2)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")

@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use btc_pq_sigs_verifier::{
-    verify_bip360_economics_json, verify_bitcoin_core_p2mr_vectors_json,
-    verify_p2mr_test_vectors_json,
+    hex_decode, hex_decode_32, verify_bip360_economics_json,
+    verify_bitcoin_core_p2mr_vectors_json, verify_p2mr_test_vectors_json,
+    verify_p2mr_wotsc_witness,
 };
 
 fn resolve_repo_root(explicit: Option<&str>) -> PathBuf {
@@ -63,6 +64,31 @@ fn run_verify_vectors(repo_root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn run_verify_witness(args: &[String]) -> Result<String, String> {
+    if args.len() < 7 || args.len() > 8 {
+        return Err(
+            "Usage: btc-pq-sigs-verifier verify-witness <spk_hex> <sig_hex> <leaf_script_hex> <control_block_hex> <sighash_hex> [expected_profile_id]"
+                .to_string(),
+        );
+    }
+    let spk = hex_decode(&args[2]).map_err(|e| format!("spk_hex: {e}"))?;
+    let sig = hex_decode(&args[3]).map_err(|e| format!("sig_hex: {e}"))?;
+    let leaf_script = hex_decode(&args[4]).map_err(|e| format!("leaf_script_hex: {e}"))?;
+    let control_block = hex_decode(&args[5]).map_err(|e| format!("control_block_hex: {e}"))?;
+    let sighash = hex_decode_32(&args[6]).map_err(|e| format!("sighash_hex: {e}"))?;
+
+    let matched = verify_p2mr_wotsc_witness(&spk, &[sig, leaf_script, control_block], &sighash)
+        .map_err(|e| format!("{e}"))?;
+    if let Some(expected) = args.get(7) {
+        if matched != expected {
+            return Err(format!(
+                "profile mismatch: expected {expected}, verified {matched}"
+            ));
+        }
+    }
+    Ok(matched.to_string())
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
@@ -81,8 +107,20 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("verify-witness") => match run_verify_witness(&args) {
+            Ok(profile) => {
+                println!("OK {profile}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("ERR {e}");
+                ExitCode::FAILURE
+            }
+        },
         _ => {
-            eprintln!("Usage: btc-pq-sigs-verifier verify-vectors [repo_root]");
+            eprintln!("Usage:");
+            eprintln!("  btc-pq-sigs-verifier verify-vectors [repo_root]");
+            eprintln!("  btc-pq-sigs-verifier verify-witness <spk_hex> <sig_hex> <leaf_script_hex> <control_block_hex> <sighash_hex> [expected_profile_id]");
             ExitCode::FAILURE
         }
     }

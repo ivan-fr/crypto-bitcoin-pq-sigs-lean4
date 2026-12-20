@@ -718,8 +718,95 @@ pub fn xof_bit_width(radices: &[u32]) -> usize {
 // 6. Hybrid-Radix WOTS+C & Stateful XMSS-WOTS+C Profiles, Signer & Verifier
 // ============================================================================
 
+/// Canonical 1-byte profile tags for 33-byte profile-tagged P2MR WOTS+C public keys
+/// (`0x21 || profile_tag || pk_seed(16) || pk_root(16) || 0xbc`), matching
+/// `bitcoin-p2mr-wotsc/src/script/wotsc.h` bit-for-bit.
+pub const PROFILE_TAG_196B: u8 = 0x01;
+pub const PROFILE_TAG_211B: u8 = 0x02;
+pub const PROFILE_TAG_243B_STRICT: u8 = 0x03;
+pub const PROFILE_TAG_XMSS_325B: u8 = 0x04;
+pub const PROFILE_TAG_196B_OPT: u8 = 0x05;
+pub const PROFILE_TAG_243B_FAST: u8 = 0x06;
+pub const PROFILE_TAG_258B_G10: u8 = 0x07;
+pub const PROFILE_TAG_259B_FAST: u8 = 0x08;
+
+/// Returns `true` iff `tag` is a recognized P2MR WOTS+C/XMSS profile tag (`0x01..=0x08`).
+pub const fn is_valid_profile_tag(tag: u8) -> bool {
+    tag >= PROFILE_TAG_196B && tag <= PROFILE_TAG_259B_FAST
+}
+
+/// Returns the expected raw wire signature length (without optional 1-byte sighash suffix)
+/// for a 33-byte profile-tagged public key tag in `0x01..=0x08`.
+pub const fn expected_raw_sig_size_for_tag(tag: u8) -> Option<usize> {
+    match tag {
+        PROFILE_TAG_196B => Some(196),
+        PROFILE_TAG_211B => Some(211),
+        PROFILE_TAG_243B_STRICT => Some(243),
+        PROFILE_TAG_XMSS_325B => Some(325),
+        PROFILE_TAG_196B_OPT => Some(196),
+        PROFILE_TAG_243B_FAST => Some(243),
+        PROFILE_TAG_258B_G10 => Some(258),
+        PROFILE_TAG_259B_FAST => Some(259),
+        _ => None,
+    }
+}
+
+/// Returns `true` iff `len` is one of the 5 length-dispatched raw signature sizes (32-byte untagged mode).
+pub const fn is_valid_untagged_raw_sig_size(len: usize) -> bool {
+    matches!(len, 196 | 211 | 243 | 259 | 325)
+}
+
+/// Returns `true` iff `ht` is a valid explicit (non-default) BIP-341 sighash type byte.
+pub const fn is_valid_explicit_bip341_sighash_type(ht: u8) -> bool {
+    matches!(ht, 0x01 | 0x02 | 0x03 | 0x81 | 0x82 | 0x83)
+}
+
+/// Splits a Tapscript `OP_CHECKSIG_WOTSC` signature into `(raw_sig, hash_type)`, matching
+/// `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` `SplitSigAndHashType` bit-for-bit.
+///
+/// - When `profile_tag` is `None` (32-byte untagged pubkey): length-dispatched over
+///   `{196, 211, 243, 259, 325}` (implicit `0x00`) or `+1 B` explicit non-default BIP-341 sighash byte.
+/// - When `profile_tag` is `Some(tag)` (33-byte tagged pubkey): enforces exact raw length for `tag`
+///   (`0x01..=0x08`) or `+1 B` explicit non-default BIP-341 sighash byte.
+/// - Explicit `0x00` (`SIGHASH_DEFAULT`) suffix is strictly rejected (`VerifyError::InvalidSighashType(0x00)`).
+pub fn split_sig_and_hash_type(sig: &[u8], profile_tag: Option<u8>) -> Result<(&[u8], u8), VerifyError> {
+    if let Some(tag) = profile_tag {
+        let expected = expected_raw_sig_size_for_tag(tag).ok_or(VerifyError::InvalidLeafScript)?;
+        if sig.len() == expected {
+            return Ok((sig, 0x00));
+        }
+        if sig.len() == expected + 1 {
+            let ht = sig[expected];
+            if !is_valid_explicit_bip341_sighash_type(ht) {
+                return Err(VerifyError::InvalidSighashType(ht));
+            }
+            return Ok((&sig[..expected], ht));
+        }
+        return Err(VerifyError::InvalidSignatureLength {
+            expected,
+            got: sig.len(),
+        });
+    }
+
+    if is_valid_untagged_raw_sig_size(sig.len()) {
+        return Ok((sig, 0x00));
+    }
+    if !sig.is_empty() && is_valid_untagged_raw_sig_size(sig.len() - 1) {
+        let ht = sig[sig.len() - 1];
+        if !is_valid_explicit_bip341_sighash_type(ht) {
+            return Err(VerifyError::InvalidSighashType(ht));
+        }
+        return Ok((&sig[..sig.len() - 1], ht));
+    }
+    Err(VerifyError::InvalidSignatureLength {
+        expected: 196,
+        got: sig.len(),
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WotsCProfile {
+    pub tag: u8,
     pub id: &'static str,
     pub n_bytes: usize,
     pub radices: &'static [u32],
@@ -764,6 +851,7 @@ const RADICES_258B_G10: [u32; 16] = [256; 16];
 
 /// Flagship 128/64-bit 1-time UTXO-bound `WOTS+C` (`196 B`, `G <= 2^20`, `5,143` verify ops).
 pub const PROFILE_WOTSC_196B: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_196B,
     id: "wotsc_128_196B_g20",
     n_bytes: 16,
     radices: &RADICES_196B,
@@ -774,6 +862,7 @@ pub const PROFILE_WOTSC_196B: WotsCProfile = WotsCProfile {
 
 /// Flagship 128/64-bit hybrid `WOTS+C` (`211 B`, `b_z = 0`, `G <= 2^12`, `5,141` verify ops).
 pub const PROFILE_WOTSC_211B: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_211B,
     id: "wotsc_128_211B_g12",
     n_bytes: 16,
     radices: &RADICES_211B,
@@ -784,6 +873,7 @@ pub const PROFILE_WOTSC_211B: WotsCProfile = WotsCProfile {
 
 /// Flagship 128/64-bit strict-antichain hybrid `WOTS+C` (`243 B`, `B = 140`, `b_z = 0`, `G <= 2^12`).
 pub const PROFILE_WOTSC_243B: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_243B_STRICT,
     id: "wotsc_128_strict_243B_g12",
     n_bytes: 16,
     radices: &RADICES_243B,
@@ -795,6 +885,7 @@ pub const PROFILE_WOTSC_243B: WotsCProfile = WotsCProfile {
 /// Fast-verify 128/64-bit consensus `WOTS+C` (`259 B`, `256x16`, `G <= 2^12`, `1,493` verify ops).
 /// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_259B_FAST` bit-for-bit.
 pub const PROFILE_WOTSC_259B_FAST: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_259B_FAST,
     id: "wotsc_128_fast_259B_g12",
     n_bytes: 16,
     radices: &RADICES_259B_FAST,
@@ -807,6 +898,7 @@ pub const PROFILE_WOTSC_259B_FAST: WotsCProfile = WotsCProfile {
 /// `4,461` chain hashes / `4,463` SHA-256, within `0.79%` of the universal stars-and-bars bound `4,426`).
 /// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_196B_OPT` bit-for-bit.
 pub const PROFILE_WOTSC_196B_OPT: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_196B_OPT,
     id: "wotsc_128_opt_196B_g20",
     n_bytes: 16,
     radices: &RADICES_196B_OPT,
@@ -819,6 +911,7 @@ pub const PROFILE_WOTSC_196B_OPT: WotsCProfile = WotsCProfile {
 /// `1,590` chain hashes / `1,592` SHA-256). Strictly dominates AvilaLabs `266 B / 2,060` on both metrics.
 /// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_243B_FAST` bit-for-bit.
 pub const PROFILE_WOTSC_243B_FAST: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_243B_FAST,
     id: "wotsc_128_fast_243B_g16",
     n_bytes: 16,
     radices: &RADICES_243B_FAST,
@@ -831,6 +924,7 @@ pub const PROFILE_WOTSC_243B_FAST: WotsCProfile = WotsCProfile {
 /// `ctr = 2 B`, `G <= 2^10 = 1,024`, `1,802` chain hashes / `1,804` SHA-256).
 /// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_258B_G10` bit-for-bit.
 pub const PROFILE_WOTSC_258B_G10: WotsCProfile = WotsCProfile {
+    tag: PROFILE_TAG_258B_G10,
     id: "wotsc_128_fast_258B_g10",
     n_bytes: 16,
     radices: &RADICES_258B_G10,
@@ -1258,7 +1352,7 @@ pub fn xmss_verify_q256(
 // 7. BIP-360 P2MR Script-Tree Validation, BIP-341 TapSighash & Weight Engine
 // ============================================================================
 
-/// Builds the 34-byte P2MR leaf script `<32B PK> OP_CHECKSIG_WOTSC`.
+/// Builds the 34-byte untagged P2MR leaf script `<32B PK> OP_CHECKSIG_WOTSC`.
 pub fn build_wotsc_leaf_script(pk_seed: &[u8; 16], pk_root: &[u8; 16]) -> [u8; 34] {
     let mut s = [0u8; 34];
     s[0] = 0x20;
@@ -1268,13 +1362,61 @@ pub fn build_wotsc_leaf_script(pk_seed: &[u8; 16], pk_root: &[u8; 16]) -> [u8; 3
     s
 }
 
+/// Builds the 35-byte profile-tagged P2MR leaf script `<33B tagged PK> OP_CHECKSIG_WOTSC`
+/// (`0x21 || profile_tag || pk_seed(16) || pk_root(16) || 0xbc`), matching `bitcoin-p2mr-wotsc`.
+pub fn build_wotsc_tagged_leaf_script(
+    profile_tag: u8,
+    pk_seed: &[u8; 16],
+    pk_root: &[u8; 16],
+) -> Result<[u8; 35], VerifyError> {
+    if !is_valid_profile_tag(profile_tag) {
+        return Err(VerifyError::InvalidLeafScript);
+    }
+    let mut s = [0u8; 35];
+    s[0] = 0x21;
+    s[1] = profile_tag;
+    s[2..18].copy_from_slice(pk_seed);
+    s[18..34].copy_from_slice(pk_root);
+    s[34] = OP_CHECKSIG_WOTSC;
+    Ok(s)
+}
+
+/// Parses either a 34-byte untagged leaf script (`0x20 || pk_seed || pk_root || 0xbc`)
+/// or a 35-byte profile-tagged leaf script (`0x21 || tag || pk_seed || pk_root || 0xbc`),
+/// validating `tag ∈ {0x01..=0x08}` when present.
+pub fn parse_wotsc_leaf_script(
+    leaf_script: &[u8],
+) -> Result<(Option<u8>, [u8; 16], [u8; 16]), VerifyError> {
+    let mut pk_seed = [0u8; 16];
+    let mut pk_root = [0u8; 16];
+    if leaf_script.len() == 34 && leaf_script[0] == 0x20 && leaf_script[33] == OP_CHECKSIG_WOTSC {
+        pk_seed.copy_from_slice(&leaf_script[1..17]);
+        pk_root.copy_from_slice(&leaf_script[17..33]);
+        Ok((None, pk_seed, pk_root))
+    } else if leaf_script.len() == 35
+        && leaf_script[0] == 0x21
+        && leaf_script[34] == OP_CHECKSIG_WOTSC
+        && is_valid_profile_tag(leaf_script[1])
+    {
+        pk_seed.copy_from_slice(&leaf_script[2..18]);
+        pk_root.copy_from_slice(&leaf_script[18..34]);
+        Ok((Some(leaf_script[1]), pk_seed, pk_root))
+    } else {
+        Err(VerifyError::InvalidLeafScript)
+    }
+}
+
 /// Verifies a BIP-360 P2MR control block against `expected_root` and `leaf_script`.
+/// Enforces BIP-360's zero-parity-bit rule (`(control_block[0] & 0x01) == 0`, matching `interpreter.cpp`).
 pub fn verify_p2mr_control_block(
     expected_root: &[u8; 32],
     leaf_script: &[u8],
     control_block: &[u8],
 ) -> Result<[u8; 32], VerifyError> {
     if control_block.is_empty() || (control_block.len() - 1) % 32 != 0 {
+        return Err(VerifyError::InvalidControlBlock);
+    }
+    if (control_block[0] & 0x01) != 0 {
         return Err(VerifyError::InvalidControlBlock);
     }
     let depth = (control_block.len() - 1) / 32;
@@ -1340,14 +1482,15 @@ impl P2mrTx {
         out
     }
 
-    /// Computes exact BIP-341 / BIP-342 / BIP-360 script-path `TapSighash` (`ext_flag = 1`, `hash_type = 0x00`).
+    /// Computes exact BIP-341 / BIP-342 / BIP-360 script-path `TapSighash` (`ext_flag = 1`,
+    /// `hash_type ∈ {0x00 (SIGHASH_DEFAULT), 0x01 (SIGHASH_ALL)}`).
     pub fn compute_tap_sighash_script_path(
         &self,
         input_index: usize,
         tapleaf_hash: &[u8; 32],
         hash_type: u8,
     ) -> Result<[u8; 32], VerifyError> {
-        if hash_type != 0x00 {
+        if hash_type != 0x00 && hash_type != 0x01 {
             return Err(VerifyError::InvalidSighashType(hash_type));
         }
         let mut h_prev = Sha256::new();
@@ -1405,8 +1548,12 @@ pub fn tx_weight_and_vbytes(non_witness_bytes: usize, witness_bytes: usize) -> (
 }
 
 /// End-to-end BIP-360 P2MR + `OP_CHECKSIG_WOTSC` witness validation.
-/// Dispatches cleanly across `196 B`, `211 B`, `243 B`, `259 B` `WOTS+C` and `325 B` `XMSS-WOTS+C`
-/// by exact length (matching `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` `VerifyRawSignature`).
+/// Matches `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` (`SplitSigAndHashType` + `VerifySignature`)
+/// across ALL 8 profiles (`0x01`–`0x08`):
+/// - 34-byte leaf script (`0x20 || pk_seed(16) || pk_root(16) || 0xbc`): length-based dispatch over
+///   `{196, 211, 243, 259, 325}` B (plus optional `+1 B` non-default BIP-341 sighash suffix).
+/// - 35-byte leaf script (`0x21 || profile_tag(1) || pk_seed(16) || pk_root(16) || 0xbc`): explicit
+///   profile-tag dispatch across `0x01..=0x08` (plus optional `+1 B` non-default BIP-341 sighash suffix).
 pub fn verify_p2mr_wotsc_witness(
     script_pubkey: &[u8],
     witness_stack: &[Vec<u8>],
@@ -1426,45 +1573,81 @@ pub fn verify_p2mr_wotsc_witness(
     let control_block = &witness_stack[2];
 
     let _leaf_hash = verify_p2mr_control_block(&expected_root, leaf_script, control_block)?;
-
-    if leaf_script.len() != 34 || leaf_script[0] != 0x20 || leaf_script[33] != OP_CHECKSIG_WOTSC {
-        return Err(VerifyError::InvalidLeafScript);
+    if control_block[0] != TAPSCRIPT_LEAF_VERSION {
+        return Err(VerifyError::InvalidControlBlock);
     }
-    let mut pk_seed = [0u8; 16];
-    let mut pk_root = [0u8; 16];
-    pk_seed.copy_from_slice(&leaf_script[1..17]);
-    pk_root.copy_from_slice(&leaf_script[17..33]);
 
-    match sig.len() {
-        196 => {
-            wotsc_verify_wire(&PROFILE_WOTSC_196B, &pk_seed, &pk_root, sighash, sig)?;
-            Ok(PROFILE_WOTSC_196B.id)
+    let (opt_tag, pk_seed, pk_root) = parse_wotsc_leaf_script(leaf_script)?;
+    let (raw_sig, _hash_type) = split_sig_and_hash_type(sig, opt_tag)?;
+
+    if let Some(tag) = opt_tag {
+        match tag {
+            PROFILE_TAG_196B => {
+                wotsc_verify_wire(&PROFILE_WOTSC_196B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_196B.id)
+            }
+            PROFILE_TAG_211B => {
+                wotsc_verify_wire(&PROFILE_WOTSC_211B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_211B.id)
+            }
+            PROFILE_TAG_243B_STRICT => {
+                wotsc_verify_wire(&PROFILE_WOTSC_243B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_243B.id)
+            }
+            PROFILE_TAG_XMSS_325B => {
+                xmss_verify_q256(&pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok("xmss_wotsc_128_q256_325B")
+            }
+            PROFILE_TAG_196B_OPT => {
+                wotsc_verify_wire(&PROFILE_WOTSC_196B_OPT, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_196B_OPT.id)
+            }
+            PROFILE_TAG_243B_FAST => {
+                wotsc_verify_wire(&PROFILE_WOTSC_243B_FAST, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_243B_FAST.id)
+            }
+            PROFILE_TAG_258B_G10 => {
+                wotsc_verify_wire(&PROFILE_WOTSC_258B_G10, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_258B_G10.id)
+            }
+            PROFILE_TAG_259B_FAST => {
+                wotsc_verify_wire(&PROFILE_WOTSC_259B_FAST, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_259B_FAST.id)
+            }
+            _ => Err(VerifyError::InvalidLeafScript),
         }
-        211 => {
-            wotsc_verify_wire(&PROFILE_WOTSC_211B, &pk_seed, &pk_root, sighash, sig)?;
-            Ok(PROFILE_WOTSC_211B.id)
+    } else {
+        match raw_sig.len() {
+            196 => {
+                wotsc_verify_wire(&PROFILE_WOTSC_196B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_196B.id)
+            }
+            211 => {
+                wotsc_verify_wire(&PROFILE_WOTSC_211B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_211B.id)
+            }
+            243 => {
+                wotsc_verify_wire(&PROFILE_WOTSC_243B, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_243B.id)
+            }
+            259 => {
+                wotsc_verify_wire(&PROFILE_WOTSC_259B_FAST, &pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok(PROFILE_WOTSC_259B_FAST.id)
+            }
+            325 => {
+                xmss_verify_q256(&pk_seed, &pk_root, sighash, raw_sig)?;
+                Ok("xmss_wotsc_128_q256_325B")
+            }
+            other => Err(VerifyError::InvalidSignatureLength {
+                expected: 196,
+                got: other,
+            }),
         }
-        243 => {
-            wotsc_verify_wire(&PROFILE_WOTSC_243B, &pk_seed, &pk_root, sighash, sig)?;
-            Ok(PROFILE_WOTSC_243B.id)
-        }
-        259 => {
-            wotsc_verify_wire(&PROFILE_WOTSC_259B_FAST, &pk_seed, &pk_root, sighash, sig)?;
-            Ok(PROFILE_WOTSC_259B_FAST.id)
-        }
-        325 => {
-            xmss_verify_q256(&pk_seed, &pk_root, sighash, sig)?;
-            Ok("xmss_wotsc_128_q256_325B")
-        }
-        other => Err(VerifyError::InvalidSignatureLength {
-            expected: 196,
-            got: other,
-        }),
     }
 }
 
-/// Explicit-profile BIP-360 P2MR witness verification (for profiles `0x05`, `0x06`, `0x07`,
-/// matching `bitcoin-p2mr-wotsc/src/script/wotsc.cpp` `VerifyProfile`).
+/// Explicit-profile BIP-360 P2MR witness verification (supports both 34-byte untagged and
+/// matching 35-byte profile-tagged leaf scripts, matching `bitcoin-p2mr-wotsc` `VerifyProfile`).
 pub fn verify_p2mr_wotsc_witness_profile(
     profile: &WotsCProfile,
     script_pubkey: &[u8],
@@ -1485,16 +1668,19 @@ pub fn verify_p2mr_wotsc_witness_profile(
     let control_block = &witness_stack[2];
 
     let _leaf_hash = verify_p2mr_control_block(&expected_root, leaf_script, control_block)?;
-
-    if leaf_script.len() != 34 || leaf_script[0] != 0x20 || leaf_script[33] != OP_CHECKSIG_WOTSC {
-        return Err(VerifyError::InvalidLeafScript);
+    if control_block[0] != TAPSCRIPT_LEAF_VERSION {
+        return Err(VerifyError::InvalidControlBlock);
     }
-    let mut pk_seed = [0u8; 16];
-    let mut pk_root = [0u8; 16];
-    pk_seed.copy_from_slice(&leaf_script[1..17]);
-    pk_root.copy_from_slice(&leaf_script[17..33]);
 
-    wotsc_verify_wire(profile, &pk_seed, &pk_root, sighash, sig)?;
+    let (opt_tag, pk_seed, pk_root) = parse_wotsc_leaf_script(leaf_script)?;
+    if let Some(tag) = opt_tag {
+        if tag != profile.tag {
+            return Err(VerifyError::InvalidLeafScript);
+        }
+    }
+    let (raw_sig, _hash_type) = split_sig_and_hash_type(sig, Some(profile.tag))?;
+
+    wotsc_verify_wire(profile, &pk_seed, &pk_root, sighash, raw_sig)?;
     Ok(profile.id)
 }
 
@@ -1963,6 +2149,74 @@ pub fn verify_bitcoin_core_p2mr_vectors_json(src: &str) -> Result<(usize, usize)
                     return Err(VerifyError::VectorMismatch(format!(
                         "{name}: tampered witness was accepted!"
                     )));
+                }
+            }
+            "mutated_leaf_recommit" => {
+                let base_name = nv.get("base_vector")?.as_str()?;
+                let base = pos_by_name.get(base_name).ok_or_else(|| {
+                    VerifyError::VectorMismatch(format!("{name}: unknown base vector {base_name}"))
+                })?;
+                let sig = hex_decode(base.get("signature_hex")?.as_str()?)?;
+                let mut leaf = hex_decode(base.get("leaf_script_hex")?.as_str()?)?;
+                let cb = hex_decode(base.get("control_block_hex")?.as_str()?)?;
+                let new_tag = nv.get("new_profile_tag")?.as_u64()? as u8;
+                let expected_err = nv.get("expected_error")?.as_str()?;
+
+                if leaf.len() != 35 || leaf[0] != 0x21 {
+                    return Err(VerifyError::VectorMismatch(format!(
+                        "{name}: base vector is not a 35-byte tagged leaf script"
+                    )));
+                }
+                leaf[1] = new_tag;
+                let new_leaf_hash = tap_leaf_hash(cb[0] & 0xfe, &leaf);
+                let mut new_root = new_leaf_hash;
+                let depth = (cb.len() - 1) / 32;
+                for d in 0..depth {
+                    let mut sib = [0u8; 32];
+                    sib.copy_from_slice(&cb[1 + 32 * d..1 + 32 * (d + 1)]);
+                    new_root = tap_branch_hash(&new_root, &sib);
+                }
+                let new_spk = p2mr_script_pubkey(&new_root);
+
+                let tx_obj = base.get("tx")?;
+                let new_tx = P2mrTx {
+                    version: tx_obj.get("version")?.as_i64()? as i32,
+                    locktime: tx_obj.get("locktime")?.as_u64()? as u32,
+                    inputs: vec![TxIn {
+                        prev_txid_le: hex_decode_32(tx_obj.get("prev_txid_le_hex")?.as_str()?)?,
+                        prev_vout: tx_obj.get("prev_vout")?.as_u64()? as u32,
+                        sequence: tx_obj.get("sequence")?.as_u64()? as u32,
+                        spent_value_sats: tx_obj.get("spent_value_sats")?.as_u64()?,
+                        spent_script_pubkey: new_spk.to_vec(),
+                    }],
+                    outputs: tx_obj
+                        .get("outputs")?
+                        .as_arr()?
+                        .iter()
+                        .map(|o| {
+                            Ok(TxOut {
+                                value_sats: o.get("value_sats")?.as_u64()?,
+                                script_pubkey: hex_decode(o.get("script_pubkey_hex")?.as_str()?)?,
+                            })
+                        })
+                        .collect::<Result<Vec<_>, VerifyError>>()?,
+                };
+                let new_sighash = new_tx.compute_tap_sighash_script_path(0, &new_leaf_hash, 0x00)?;
+                let stack = vec![sig, leaf, cb];
+                let res = verify_p2mr_wotsc_witness(&new_spk, &stack, &new_sighash);
+                match (expected_err, res) {
+                    ("pubkey_invalid", Err(VerifyError::InvalidLeafScript)) => {}
+                    ("sig_invalid", Err(_)) => {}
+                    (_, Ok(p)) => {
+                        return Err(VerifyError::VectorMismatch(format!(
+                            "{name}: mutated leaf recommit was accepted as {p}!"
+                        )));
+                    }
+                    (exp, Err(e)) => {
+                        return Err(VerifyError::VectorMismatch(format!(
+                            "{name}: expected {exp} rejection, got {e}"
+                        )));
+                    }
                 }
             }
             other => {
@@ -2442,5 +2696,125 @@ mod tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn test_tagged_33b_pubkeys_all_8_profiles_and_sighash_suffix() {
+        let sk_seed = [0x91u8; 16];
+        let pk_seed = [0x92u8; 16];
+        let msg = sha256(b"Bitcoin BIP-360 Tagged 33B PubKey Interop Test All 8 Profiles");
+
+        // 1. All 7 WOTS+C profiles (0x01, 0x02, 0x03, 0x05, 0x06, 0x07, 0x08) via 35B tagged leaf script
+        let wots_profiles = [
+            &PROFILE_WOTSC_196B,
+            &PROFILE_WOTSC_211B,
+            &PROFILE_WOTSC_243B,
+            &PROFILE_WOTSC_196B_OPT,
+            &PROFILE_WOTSC_243B_FAST,
+            &PROFILE_WOTSC_258B_G10,
+            &PROFILE_WOTSC_259B_FAST,
+        ];
+        for profile in wots_profiles {
+            let pk_root_vec = wotsc_keygen(profile.radices, 16, &sk_seed, &pk_seed);
+            let mut pk_root = [0u8; 16];
+            pk_root.copy_from_slice(&pk_root_vec);
+            let (sig, _, _) = wotsc_sign_wire(profile, &sk_seed, &pk_seed, &msg).unwrap();
+
+            let leaf = build_wotsc_tagged_leaf_script(profile.tag, &pk_seed, &pk_root).unwrap();
+            assert_eq!(leaf.len(), 35);
+            let lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &leaf);
+            let spk = p2mr_script_pubkey(&lh);
+            let cb = vec![TAPSCRIPT_LEAF_VERSION];
+
+            // Default (implicit SIGHASH_DEFAULT 0x00) succeeds and returns exact profile.id
+            assert_eq!(
+                verify_p2mr_wotsc_witness(&spk, &[sig.clone(), leaf.to_vec(), cb.clone()], &msg).unwrap(),
+                profile.id
+            );
+            assert_eq!(
+                verify_p2mr_wotsc_witness_profile(profile, &spk, &[sig.clone(), leaf.to_vec(), cb.clone()], &msg).unwrap(),
+                profile.id
+            );
+
+            // Explicit SIGHASH_ALL (0x01) suffix succeeds
+            let mut sig_all = sig.clone();
+            sig_all.push(0x01);
+            assert_eq!(
+                verify_p2mr_wotsc_witness(&spk, &[sig_all, leaf.to_vec(), cb.clone()], &msg).unwrap(),
+                profile.id
+            );
+
+            // Negative: explicit SIGHASH_DEFAULT (0x00) suffix MUST fail with InvalidSighashType(0x00)
+            let mut sig_bad_ht0 = sig.clone();
+            sig_bad_ht0.push(0x00);
+            assert_eq!(
+                verify_p2mr_wotsc_witness(&spk, &[sig_bad_ht0, leaf.to_vec(), cb.clone()], &msg),
+                Err(VerifyError::InvalidSighashType(0x00))
+            );
+
+            // Negative: undefined sighash suffix (0x04) MUST fail
+            let mut sig_bad_ht4 = sig.clone();
+            sig_bad_ht4.push(0x04);
+            assert_eq!(
+                verify_p2mr_wotsc_witness(&spk, &[sig_bad_ht4, leaf.to_vec(), cb.clone()], &msg),
+                Err(VerifyError::InvalidSighashType(0x04))
+            );
+
+            // Negative: non-zero P2MR control-block parity bit (0xc1) MUST fail
+            assert_eq!(
+                verify_p2mr_wotsc_witness(&spk, &[sig.clone(), leaf.to_vec(), vec![0xc1]], &msg),
+                Err(VerifyError::InvalidControlBlock)
+            );
+
+            // Negative: unknown tag (0x00, 0x09, 0xff) MUST fail with InvalidLeafScript
+            for bad_tag in [0x00u8, 0x09u8, 0xffu8] {
+                let mut bad_leaf = leaf;
+                bad_leaf[1] = bad_tag;
+                let bad_lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &bad_leaf);
+                let bad_spk = p2mr_script_pubkey(&bad_lh);
+                assert_eq!(
+                    verify_p2mr_wotsc_witness(&bad_spk, &[sig.clone(), bad_leaf.to_vec(), cb.clone()], &msg),
+                    Err(VerifyError::InvalidLeafScript)
+                );
+            }
+        }
+
+        // 2. Profile 0x04 (stateful XMSS-WOTS+C 325 B) via 35B tagged leaf script
+        let leaf_idx: u8 = 5;
+        let leaf_sk = xmss_leaf_sk_seed(&sk_seed, &pk_seed, leaf_idx as u32);
+        let wr_vec = wotsc_keygen(PROFILE_WOTSC_196B.radices, 16, &leaf_sk, &pk_seed);
+        let mut wr = [0u8; 16];
+        wr.copy_from_slice(&wr_vec);
+        let mut auth_path = [[0u8; 16]; XMSS_Q256_HEIGHT];
+        for (l, node) in auth_path.iter_mut().enumerate() {
+            let d = sha256(&[b'T', b'X', l as u8]);
+            node.copy_from_slice(&d[..16]);
+        }
+        let xmss_root = xmss_fold_auth_path(&pk_seed, leaf_idx as u32, &wr, &auth_path);
+        let (wots_sig, _, _) = wotsc_sign_wire(&PROFILE_WOTSC_196B, &leaf_sk, &pk_seed, &msg).unwrap();
+        let mut xmss_sig = Vec::with_capacity(XMSS_Q256_SIG_BYTES);
+        xmss_sig.push(leaf_idx);
+        xmss_sig.extend_from_slice(&wots_sig);
+        for node in &auth_path {
+            xmss_sig.extend_from_slice(node);
+        }
+        let xmss_leaf = build_wotsc_tagged_leaf_script(PROFILE_TAG_XMSS_325B, &pk_seed, &xmss_root).unwrap();
+        let xmss_lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &xmss_leaf);
+        let xmss_spk = p2mr_script_pubkey(&xmss_lh);
+        let cb = vec![TAPSCRIPT_LEAF_VERSION];
+        assert_eq!(
+            verify_p2mr_wotsc_witness(&xmss_spk, &[xmss_sig.clone(), xmss_leaf.to_vec(), cb.clone()], &msg).unwrap(),
+            "xmss_wotsc_128_q256_325B"
+        );
+
+        // 3. Cross-tag mismatch: 0x05 (196 B opt) signature verified under 0x01 (196 B) tag MUST fail
+        let pk05_vec = wotsc_keygen(PROFILE_WOTSC_196B_OPT.radices, 16, &sk_seed, &pk_seed);
+        let mut pk05 = [0u8; 16];
+        pk05.copy_from_slice(&pk05_vec);
+        let (sig05, _, _) = wotsc_sign_wire(&PROFILE_WOTSC_196B_OPT, &sk_seed, &pk_seed, &msg).unwrap();
+        let wrong_leaf = build_wotsc_tagged_leaf_script(PROFILE_TAG_196B, &pk_seed, &pk05).unwrap();
+        let wrong_lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &wrong_leaf);
+        let wrong_spk = p2mr_script_pubkey(&wrong_lh);
+        assert!(verify_p2mr_wotsc_witness(&wrong_spk, &[sig05, wrong_leaf.to_vec(), cb], &msg).is_err());
     }
 }

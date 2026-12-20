@@ -1,4 +1,4 @@
-name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.6.1)
+name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.6.2)
 
 on:
   push:

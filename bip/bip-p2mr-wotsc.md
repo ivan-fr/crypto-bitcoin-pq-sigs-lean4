@@ -11,7 +11,7 @@
 
 ## Abstract
 
-This document specifies `OP_CHECKSIG_WOTSC` (`0xbc`, redefining Tapscript `OP_SUCCESS188`), a post-quantum hash-based signature verification opcode operating inside Bitcoin BIP-360 Pay-to-Merkle-Root (`P2MR`, witness version 2, `bc1z`) script-path spends. Relying exclusively on FIPS 180-4 `SHA-256`, it defines five length-dispatched consensus signature profiles—all strictly below Tapscript's existing 520-byte `MAX_SCRIPT_ELEMENT_SIZE` limit: four single-use `WOTS+C` profiles (`196 B`, `211 B`, `243 B` strict antichain, and `259 B` fast-verify at `1,493` SHA-256 calls / `46.05 µs` on ARM64) and one stateful 256-leaf `XMSS-WOTS+C` profile (`325 B`), plus three explicitly profiled stars-and-bars near-optimal / fast-verify extensions (`0x05` `196 B` at `4,463` ops, `0x06` `243 B` at `1,592` ops, and `0x07` `258 B` at `1,804` ops / `G <= 2^10`), each authenticated by a 32-byte public-key commitment (`16 B pk_seed || 16 B pk_root`). All mathematical invariants, universal inclusion-exclusion-to-DP equivalence (`ieCountHybrid_eq_dpCount`), universal stars-and-bars information-theoretic lower bounds, exact counter-mode XOF bijection, exact instrumented `SHA-256` invocation counting (`verifyWotsCCounted_snd_exact_of_accept`), and stylized QROM/ROM accounting bounds across all 46 profiles are formally certified in pure-kernel Lean 4.37.0 (**259/259 audited public theorems — 100% coverage**), cross-verified across zero-dependency Rust (`rust_verifier/`), strict C99 (`c99/`), Julia (`julia/`), and zero-float Python (`python/`), and implemented in a live experimental Bitcoin Core `v30.5` branch ([`ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc), branch `p2mr-wotsc`, commit `589fd5e`, CI run `50385158006`).
+This document specifies `OP_CHECKSIG_WOTSC` (`0xbc`, redefining Tapscript `OP_SUCCESS188`), a post-quantum hash-based signature verification opcode operating inside Bitcoin BIP-360 Pay-to-Merkle-Root (`P2MR`, witness version 2, `bc1z`) script-path spends. Relying exclusively on FIPS 180-4 `SHA-256`, it defines eight consensus signature profiles (`0x01`–`0x08`)—all strictly below Tapscript's existing 520-byte `MAX_SCRIPT_ELEMENT_SIZE` limit: five length-dispatched primary profiles (`0x01` `196 B`, `0x02` `211 B`, `0x03` `243 B` strict antichain, `0x08` `259 B` fast-verify at `1,493` SHA-256 calls / `46.05 µs` on ARM64, and `0x04` stateful 256-leaf `XMSS-WOTS+C` at `325 B`) authenticated by 32-byte untagged public-key commitments (`16 B pk_seed || 16 B pk_root`), plus explicit 33-byte profile-tagged public-key commitments (`1 B profile_tag || 16 B pk_seed || 16 B pk_root`, `profile_tag ∈ {0x01..0x08}`) that wire three stars-and-bars near-optimal / fast-verify extensions (`0x05` `196 B` at `4,463` ops, `0x06` `243 B` at `1,592` ops, and `0x07` `258 B` at `1,804` ops / `G <= 2^10`) directly into `OP_CHECKSIG_WOTSC` with zero wire-length ambiguity and only `+1 WU` witness overhead. All mathematical invariants, universal inclusion-exclusion-to-DP equivalence (`ieCountHybrid_eq_dpCount`), universal stars-and-bars information-theoretic lower bounds, exact counter-mode XOF bijection, exact instrumented `SHA-256` invocation counting (`verifyWotsCCounted_snd_exact_of_accept`), and stylized QROM/ROM accounting bounds across all 46 profiles are formally certified in pure-kernel Lean 4.37.0 (**259/259 audited public theorems — 100% coverage**), cross-verified across zero-dependency Rust (`rust_verifier/`), strict C99 (`c99/`), Julia (`julia/`), and zero-float Python (`python/`), and implemented in a live experimental Bitcoin Core `v30.5` branch ([`ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc), branch `p2mr-wotsc`) with automated 10/10 live `regtest`-to-Rust cross-verification in CI.
 
 ## Motivation
 
@@ -29,25 +29,38 @@ This proposal builds directly on BIP-341, BIP-342, BIP-350, and draft BIP-360 (`
 - **Address encoding:** BIP-350 Bech32m with witness version `2` (`bc1z...` on mainnet).
 - **Leaf hash:** `TapLeaf(v, script) = TaggedHash("TapLeaf", v || CompactSize(len(script)) || script)`, using canonical Bitcoin `CompactSize` (non-minimal encodings are invalid).
 - **Branch hash:** `TapBranch(a, b) = TaggedHash("TapBranch", min(a, b) || max(a, b))`, with bytewise lexicographic ordering.
-- **Witness stack:** `[sig, leaf_script, control_block]` (after optional BIP-341 annex stripping), where `control_block = (leaf_version | 0x00) || sib_0 || ... || sib_{m-1}` has length `1 + 32 * m` (`0 <= m <= 128`, no 32-byte internal key).
+- **Witness stack:** `[sig, leaf_script, control_block]` (after optional BIP-341 annex stripping), where `control_block = (leaf_version | 0x00) || sib_0 || ... || sib_{m-1}` has length `1 + 32 * m` (`0 <= m <= 128`, parity bit `(control_block[0] & 0x01)` strictly `0`, no 32-byte internal key).
 
 ### 2. Tapscript Leaf Version and `OP_CHECKSIG_WOTSC` (`0xbc`)
 
-- **Leaf version:** Standard Tapscript `0xc0` (all five primary profiles below—as well as the `0x05`–`0x07` extensions—are `<= 325 B <= 520 B`, requiring no change to `MAX_SCRIPT_ELEMENT_SIZE`). Future stateless `BTC-SLH-DSA-C` profiles (`> 520 B`) are deferred to a separate leaf version (e.g., `0xc2`) that lifts the 520-byte element limit.
+- **Leaf version:** Standard Tapscript `0xc0` (all eight profiles `0x01`–`0x08` are `<= 325 B <= 520 B`, requiring no change to `MAX_SCRIPT_ELEMENT_SIZE`). Future stateless `BTC-SLH-DSA-C` profiles (`> 520 B`) are deferred to a separate leaf version (e.g., `0xc2`) that lifts the 520-byte element limit.
 - **Opcode:** `0xbc` (previously `OP_SUCCESS188` in BIP-342 Tapscript `0xc0`) is redefined as `OP_CHECKSIG_WOTSC`.
-- **Canonical leaf script (34 bytes):**
-  ```text
-  PUSH32 (0x20) || pk_seed (16 B) || pk_root (16 B) || OP_CHECKSIG_WOTSC (0xbc)
-  ```
+- **Canonical leaf scripts:**
+  - **Untagged 32-byte public key (34-byte leaf script, backward-compatible length dispatch over `0x01`, `0x02`, `0x03`, `0x04`, `0x08`):**
+    ```text
+    PUSH32 (0x20) || pk_seed (16 B) || pk_root (16 B) || OP_CHECKSIG_WOTSC (0xbc)
+    ```
+  - **Profile-tagged 33-byte public key (35-byte leaf script, explicit tag dispatch over ALL 8 profiles `0x01`–`0x08`, `+1 WU` witness overhead):**
+    ```text
+    PUSH33 (0x21) || profile_tag (1 B) || pk_seed (16 B) || pk_root (16 B) || OP_CHECKSIG_WOTSC (0xbc)
+    ```
 - **Stack semantics:** `OP_CHECKSIG_WOTSC` pops `pubkey` (top of stack) and `sig` (second item):
   1. If `sig` is empty (`0 B`), push `0x00` (empty byte vector, standard Tapscript failed-checksig behavior) and continue.
-  2. Fail script execution if `len(pubkey) != 32`. Split `pk_seed = pubkey[0..16]`, `pk_root = pubkey[16..32]`.
+  2. Parse `pubkey`:
+     - If `len(pubkey) == 32`: `opt_tag = None`, `pk_seed = pubkey[0..16]`, `pk_root = pubkey[16..32]`.
+     - Else if `len(pubkey) == 33` and `pubkey[0] ∈ {0x01..0x08}`: `opt_tag = Some(pubkey[0])`, `pk_seed = pubkey[1..17]`, `pk_root = pubkey[17..33]`.
+     - Else: fail script execution (`SCRIPT_ERR_PUBKEYTYPE`).
   3. Determine `(profile, hash_type, raw_sig)`:
-     - If `len(sig) ∈ {196, 211, 243, 259, 325}`: `hash_type = 0x00` (`SIGHASH_DEFAULT`), `raw_sig = sig`.
-     - Else if `len(sig) ∈ {197, 212, 244, 260, 326}`: `hash_type = sig[len(sig)-1]`, fail if `hash_type == 0x00` or undefined per BIP-341; `raw_sig = sig[0..len(sig)-1]`.
-     - Else: fail script execution.
+     - **Untagged mode (`opt_tag == None`):**
+       - If `len(sig) ∈ {196, 211, 243, 259, 325}`: `hash_type = 0x00` (`SIGHASH_DEFAULT`), `raw_sig = sig`, profile dispatched by exact length (`196 -> 0x01`, `211 -> 0x02`, `243 -> 0x03`, `259 -> 0x08`, `325 -> 0x04`).
+       - Else if `len(sig) ∈ {197, 212, 244, 260, 326}`: `hash_type = sig[len(sig)-1]`, fail if `hash_type == 0x00` or undefined per BIP-341 (`∉ {0x01, 0x02, 0x03, 0x81, 0x82, 0x83}`); `raw_sig = sig[0..len(sig)-1]`.
+       - Else: fail script execution (`SCRIPT_ERR_WOTSC_SIG_SIZE`).
+     - **Tagged mode (`opt_tag == Some(tag)`):** let `expected_len` be the exact raw signature length for `tag` (`0x01 -> 196`, `0x02 -> 211`, `0x03 -> 243`, `0x04 -> 325`, `0x05 -> 196`, `0x06 -> 243`, `0x07 -> 258`, `0x08 -> 259`).
+       - If `len(sig) == expected_len`: `hash_type = 0x00` (`SIGHASH_DEFAULT`), `raw_sig = sig`.
+       - Else if `len(sig) == expected_len + 1`: `hash_type = sig[expected_len]`, fail if `hash_type == 0x00` or undefined per BIP-341; `raw_sig = sig[0..expected_len]`.
+       - Else: fail script execution (`SCRIPT_ERR_WOTSC_SIG_SIZE`).
   4. Compute the 32-byte BIP-341/BIP-342 script-path `TapSighash` `m` (`epoch = 0x00`, `ext_flag = 1`, `tapleaf_hash`, `key_version = 0x00`, `codesep_pos`).
-  5. Run the profile verification algorithm below on `(pk_seed, pk_root, m, raw_sig)`. If verification succeeds, push `0x01`; otherwise fail script execution immediately.
+  5. Run the selected profile verification algorithm below on `(pk_seed, pk_root, m, raw_sig)`. If verification succeeds, push `0x01`; otherwise fail script execution immediately (`SCRIPT_ERR_WOTSC_SIG`).
 
 ### 3. Certified Profiles and Exact Wire Serialization
 
@@ -58,7 +71,7 @@ All five primary consensus signature lengths (`196`, `211`, `243`, `259`, `325` 
 | `wotsc_128_196B_g20` (`0x01`) | 1-time UTXO (`G <= 2^20`) | `1024×12` | 120 | 8 | `7,135` | 4 | **196** | `5,143` | `153.53 µs` / `356.05 µs` |
 | `wotsc_128_211B_g12` (`0x02`) | 1-time Hybrid (`G <= 2^12`) | `1024×11 + 512×2` | 128 | 0 | `7,136` | 3 | **211** | `5,141` | `152.9 µs` / — |
 | `wotsc_128_strict_243B_g12` (`0x03`) | 1-time Strict Antichain (`G <= 2^12`) | `1024×5 + 512×10` | 140 | 0 | `6,084` | 3 | **243** | `4,143` | `123.2 µs` / — |
-| `wotsc_128_fast_259B_g12` | 1-time Fast-Verify (`G <= 2^12`) | `256×16` | 128 | 0 | `2,589` | 3 | **259** | **1,493** | **46.05 µs** (`21,717/s`) / **103.27 µs** (`9,683/s`) |
+| `wotsc_128_fast_259B_g12` (`0x08`) | 1-time Fast-Verify (`G <= 2^12`) | `256×16` | 128 | 0 | `2,589` | 3 | **259** | **1,493** | **46.05 µs** (`21,717/s`) / **103.27 µs** (`9,683/s`) |
 | `xmss_wotsc_128_q256_325B` (`0x04`) | Stateful XMSS (`q = 256`, `h = 8`) | `1024×12` + 8-level tree | 120 | 8 | `7,135` | 4 | **325** | `5,151` | `152.6 µs` / — |
 
 #### Additional Stars-and-Bars Near-Optimal & Fast-Verify Profiles (`0x05`, `0x06`, `0x07`)
@@ -111,42 +124,50 @@ raw_sig = leaf_idx (1 B) || wotsc_196B_sig (196 B) || auth_0 (16 B) || ... || au
 
 For a standard 1-input (`P2MR`), 2-output (`P2MR`) transaction (`non_witness = 137 B`, `548 WU`):
 
-| Profile | Sig (B) | `m = 0` Wit (B) | `m = 0` WU / vB | `m = 1` Wit (B) | `m = 1` WU / vB | Max `SHA-256` Calls | Calls / Witness Byte (`m = 0`) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `wotsc_128_196B_g20` | 196 | 237 | `785 WU` / **197 vB** | 269 | `817 WU` / **205 vB** | `5,143` | `21.70` |
-| `wotsc_128_211B_g12` | 211 | 252 | `800 WU` / **200 vB** | 284 | `832 WU` / **208 vB** | `5,141` | `20.40` |
-| `wotsc_128_strict_243B_g12` | 243 | 284 | `832 WU` / **208 vB** | 316 | `864 WU` / **216 vB** | `4,143` | `14.59` |
-| `wotsc_128_fast_243B_g16` (`0x06`) | 243 | 284 | `832 WU` / **208 vB** | 316 | `864 WU` / **216 vB** | **1,592** | **5.61** |
-| `wotsc_128_fast_258B_g10` (`0x07`) | 258 | 301 | `849 WU` / **213 vB** | 333 | `881 WU` / **221 vB** | **1,804** | **5.99** |
-| `wotsc_128_fast_259B_g12` | 259 | 302 | `850 WU` / **213 vB** | 334 | `882 WU` / **221 vB** | **1,493** | **4.94** |
-| `xmss_wotsc_128_q256_325B` | 325 | 368 | `916 WU` / **229 vB** | 400 | `948 WU` / **237 vB** | `5,151` | `14.00` |
+| Profile | PK Mode | Sig (B) | `m = 0` Wit (B) | `m = 0` WU / vB | `m = 1` Wit (B) | `m = 1` WU / vB | Max `SHA-256` Calls | Calls / Witness Byte (`m = 0`) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `wotsc_128_196B_g20` (`0x01`) | 32 B untagged | 196 | 237 | `785 WU` / **197 vB** | 269 | `817 WU` / **205 vB** | `5,143` | `21.70` |
+| `wotsc_128_opt_196B_g20` (`0x05`) | 33 B tagged (`+1 WU`) | 196 | 238 | `786 WU` / **197 vB** | 270 | `818 WU` / **205 vB** | **4,463** | `18.75` |
+| `wotsc_128_211B_g12` (`0x02`) | 32 B untagged | 211 | 252 | `800 WU` / **200 vB** | 284 | `832 WU` / **208 vB** | `5,141` | `20.40` |
+| `wotsc_128_strict_243B_g12` (`0x03`) | 32 B untagged | 243 | 284 | `832 WU` / **208 vB** | 316 | `864 WU` / **216 vB** | `4,143` | `14.59` |
+| `wotsc_128_fast_243B_g16` (`0x06`) | 33 B tagged (`+1 WU`) | 243 | 285 | `833 WU` / **209 vB** | 317 | `865 WU` / **217 vB** | **1,592** | **5.59** |
+| `wotsc_128_fast_258B_g10` (`0x07`) | 33 B tagged (`+1 WU`) | 258 | 302 | `850 WU` / **213 vB** | 334 | `882 WU` / **221 vB** | **1,804** | **5.97** |
+| `wotsc_128_fast_259B_g12` (`0x08`) | 32 B untagged | 259 | 302 | `850 WU` / **213 vB** | 334 | `882 WU` / **221 vB** | **1,493** | **4.94** |
+| `xmss_wotsc_128_q256_325B` (`0x04`) | 32 B untagged | 325 | 368 | `916 WU` / **229 vB** | 400 | `948 WU` / **237 vB** | `5,151` | `14.00` |
 
-**Experimental Bitcoin Core `v30.5` Implementation & Live `bitcoind -regtest` Verification:**
-A live C++20 implementation of BIP-360 `P2MR` (`OP_2`) + `OP_CHECKSIG_WOTSC` (`0xbc`) is published at [`https://github.com/ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc) (branch `p2mr-wotsc`, commit `589fd5e`, CI run `50385158006` GREEN):
-- `test_bitcoin --run_test=wotsc_tests`: **5/5** unit/vector/tagged-profile/benchmark suites pass; a targeted subset of **70** Bitcoin Core consensus/script regression suites passes with 0 regressions (**75** targeted Boost cases total).
-- `test/functional/feature_p2mr_wotsc.py` on live `bitcoind -regtest`: mines **10** valid P2MR spends covering all 8 profiles (`0x01`–`0x08`, including 33-byte tagged `0x05`–`0x07`) into blocks, rejects adversarial tamper classes, and confirms exact `getrawtransaction` weight/vsize (`196 B m=0`: `785 WU / 197 vB`; `259 B fast m=0`: `850 WU / 213 vB`; `325 B XMSS m=1`: `948 WU / 237 vB`).
+**Experimental Bitcoin Core `v30.5` Implementation & Live `bitcoind -regtest` Cross-Verification:**
+A live C++20 implementation of BIP-360 `P2MR` (`OP_2`) + `OP_CHECKSIG_WOTSC` (`0xbc`) is published at [`https://github.com/ivan-fr/bitcoin-p2mr-wotsc`](https://github.com/ivan-fr/bitcoin-p2mr-wotsc) (branch `p2mr-wotsc`):
+- `test_bitcoin --run_test=wotsc_tests`: **5/5** unit/vector/tagged-profile/benchmark suites pass (validating all **10/10** positive + **16/16** negative vectors from the byte-for-byte identical shared JSON); a targeted subset of **70** Bitcoin Core consensus/script regression suites passes with 0 regressions (**75** targeted Boost cases total).
+- `test/functional/feature_p2mr_wotsc.py` on live `bitcoind -regtest`: mines **10** valid P2MR spends covering all 8 profiles (`0x01`–`0x08`, including 33-byte tagged `0x05`–`0x07`) into blocks, rejects adversarial tamper classes, confirms exact `getrawtransaction` weight/vsize (`196 B m=0`: `785 WU / 197 vB`; `259 B fast m=0`: `850 WU / 213 vB`; `325 B XMSS m=1`: `948 WU / 237 vB`; 33-byte tagged `0x05`/`0x06`/`0x07`: `786`/`833`/`850 WU`), and passes all **10/10** confirmed on-chain `txinwitness` stacks (plus 40/40 tampered rejections) directly into the compiled zero-dependency Rust CLI (`btc-pq-sigs-verifier verify-witness`) in CI.
 - Measured C++ `CSHA256` wall-clock verification latency (`test_bitcoin`): **`46.05 µs`** (`21,717/s` ARM64) / **`103.27 µs`** (`9,683/s` x86\_64) for `259 B` fast; **`48.26 µs`** / **`119.53 µs`** for `0x06` (`243 B`); **`55.58 µs`** / **`135.18 µs`** for `0x07` (`258 B`); **`136.71 µs`** / **`319.90 µs`** for `0x05` (`196 B` opt, `-11%` real CPU time vs `0x01`'s `153.53 µs` / `356.05 µs`).
 
 **Validation-weight (sigop) accounting:** Under BIP-342, each Tapscript signature check consumes `50` from the transaction's `validation_weight = 50 + witness_size` budget (enforced in consensus in `bitcoin-p2mr-wotsc`). Because every valid `OP_CHECKSIG_WOTSC` signature executes a **strictly constant, message-independent** number of `SHA-256` compressions (`1,493`–`5,151` compressions, `46`–`154 µs` on ARM64 SHA-NI and `103`–`356 µs` on x86\_64; malformed digests fail after a single `SHA-256` call), even a full 4 MWU block of fast-verify `259 B` spends validates in `< 0.22 s` single-threaded on ARM64!
 
 ### 5. Deterministic End-to-End Test Vectors
 
-Full machine-verifiable JSON test vectors (including serialized 137-byte non-witness transactions, BIP-341 script-path `TapSighash`, exact `bc1z` addresses, `TapLeaf`/`TapBranch` Merkle proofs, real signed `196 B`, `211 B`, `243 B`, and `325 B` witnesses, and 9 negative tamper vectors) live in [`data/bitcoin_core_p2mr_vectors.json`](../data/bitcoin_core_p2mr_vectors.json) and are verified bit-for-bit by:
+Full machine-verifiable JSON test vectors (including serialized 137-byte non-witness transactions, BIP-341 script-path `TapSighash`, exact `bc1z` addresses, `TapLeaf`/`TapBranch` Merkle proofs, real signed witnesses across **all 8 profiles `0x01`–`0x08`** for both 32-byte untagged and 33-byte profile-tagged public keys, and **16** negative tamper vectors covering CompactSize, Bech32m, tagged hashes, counter/chain/sibling/sighash mutations, non-zero P2MR parity `0xc1`, cross-tag mismatch `0x05->0x01`, and unknown tag `0x09`) live in [`data/bitcoin_core_p2mr_vectors.json`](../data/bitcoin_core_p2mr_vectors.json) (byte-for-byte identical to `src/test/data/p2mr_wotsc_vectors.json` in `bitcoin-p2mr-wotsc`) and are verified bit-for-bit by:
 
 ```bash
 RUSTFLAGS="-D warnings" cargo test --release --manifest-path rust_verifier/Cargo.toml
 RUSTFLAGS="-D warnings" cargo run --release --manifest-path rust_verifier/Cargo.toml -- verify-vectors
+# Direct single-witness verification (used by bitcoin-p2mr-wotsc regtest CI for 10/10 live cross-verification):
+./rust_verifier/target/release/btc-pq-sigs-verifier verify-witness <spk_hex> <sig_hex> <leaf_script_hex> <control_block_hex> <sighash_hex> [expected_profile_id]
 ```
 
-Summary of the five positive end-to-end Bitcoin Core vectors:
+Summary of all ten positive end-to-end Bitcoin Core vectors (covering all 8 profiles `0x01`–`0x08`):
 
-| Vector Name | `bc1z` P2MR Address | `ctr` | Sig (B) | Wit (B) | WU | vB |
-|---|---|---:|---:|---:|---:|---:|
-| `P2MR_WOTSC_196B_m0_SingleLeaf` | `bc1zfyxcyv9qt8lhy9ard89nyafude9suga6ra9ufje4dw3qpc988mfq276eax` | `2137309` | 196 | 237 | 785 | 197 |
-| `P2MR_WOTSC_196B_m1_TwoLeaf` | `bc1z6tavfyam0chqgq3px2efk32jc9kf0nvsqhvrnws2suspzjm4trws79gfwr` | `366145` | 196 | 269 | 817 | 205 |
-| `P2MR_WOTSC_211B_m1_TwoLeaf` | `bc1z3wlnwxx5uvrmplh0z2wp056tut3ty4fhyk84w8f9mc2zd47l6adqdswvqv` | `8229` | 211 | 284 | 832 | 208 |
-| `P2MR_WOTSC_243B_StrictAntichain_m1` | `bc1zrzfft8qcsngq5e6egrmcwnhupy4nnme2ft8quthykug7sm8c9t6s4af07l` | `13592` | 243 | 316 | 864 | 216 |
-| `P2MR_XMSS_WOTSC_325B_q256_m1` | `bc1zz8z5gennlsrvtuh92tnyxss6g8e8nt5etul6wndyypdd03d7vxyq3ywtq5` | `315033` | 325 | 400 | 948 | 237 |
+| Vector Name | Tag / PK Mode | `bc1z` P2MR Address | `ctr` | Sig (B) | Wit (B) | WU | vB |
+|---|---|---|---:|---:|---:|---:|---:|
+| `P2MR_WOTSC_196B_m0_SingleLeaf` | `0x01` (32 B) | `bc1zfyxcyv9qt8lhy9ard89nyafude9suga6ra9ufje4dw3qpc988mfq276eax` | `2137309` | 196 | 237 | 785 | 197 |
+| `P2MR_WOTSC_196B_m1_TwoLeaf` | `0x01` (32 B) | `bc1z6tavfyam0chqgq3px2efk32jc9kf0nvsqhvrnws2suspzjm4trws79gfwr` | `366145` | 196 | 269 | 817 | 205 |
+| `P2MR_WOTSC_211B_m1_TwoLeaf` | `0x02` (32 B) | `bc1z3wlnwxx5uvrmplh0z2wp056tut3ty4fhyk84w8f9mc2zd47l6adqdswvqv` | `8229` | 211 | 284 | 832 | 208 |
+| `P2MR_WOTSC_243B_StrictAntichain_m1` | `0x03` (32 B) | `bc1zrzfft8qcsngq5e6egrmcwnhupy4nnme2ft8quthykug7sm8c9t6s4af07l` | `13592` | 243 | 316 | 864 | 216 |
+| `P2MR_XMSS_WOTSC_325B_q256_m1` | `0x04` (32 B) | `bc1zz8z5gennlsrvtuh92tnyxss6g8e8nt5etul6wndyypdd03d7vxyq3ywtq5` | `315033` | 325 | 400 | 948 | 237 |
+| `P2MR_WOTSC_259B_Fast_m0_SingleLeaf` | `0x08` (32 B) | `bc1zcxrajync5xz88yvvern70p4jsa89095etk8df55m4kgfcs0cw2nq0u72xe` | `1773` | 259 | 302 | 850 | 213 |
+| `P2MR_WOTSC_259B_Fast_m1_TwoLeaf` | `0x08` (32 B) | `bc1zdjht6s3xarl2yacmnp3vv3rqdt0nra0l97xmkylu54s8764ngwcss8mjfe` | `4982` | 259 | 334 | 882 | 221 |
+| `P2MR_WOTSC_196B_Opt_0x05_Tagged_m0` | `0x05` (33 B) | `bc1zanrfsv64sfu9cq4jp8h4wjaww5h0nvhfug2jp8vlczf96d2pz8esfh5h4g` | `1356074` | 196 | 238 | 786 | 197 |
+| `P2MR_WOTSC_243B_Fast_0x06_Tagged_m0` | `0x06` (33 B) | `bc1zcrgjhns06dqgj0555wvtas2xyad68qwl4n4yu6tlvlpjglu8ng9qdgmxtf` | `19275` | 243 | 285 | 833 | 209 |
+| `P2MR_WOTSC_258B_LowGrind_0x07_Tagged_m0` | `0x07` (33 B) | `bc1z4vuf9stegcqnt98m8fsyzjt7dacmkwdylvcrg7tv4kgmsnv2srtqxe2ec6` | `344` | 258 | 302 | 850 | 213 |
 
 ### 6. Honest Comparison with Contemporary Post-Quantum Bitcoin Proposals
 
