@@ -1,4 +1,4 @@
-# Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based Post-Quantum Signatures for Bitcoin BIP-360
+# Pure-Kernel Lean 4 Certification and Exact Finite-Grid Pareto Analysis of Hash-Based Post-Quantum Signatures for Bitcoin BIP-360
 
 [![Author](https://img.shields.io/badge/Author-Ivan%20Be%C5%A1evi%C4%87-blue.svg)](https://orcid.org/0009-0004-4124-1465)
 [![Affiliation](https://img.shields.io/badge/Affiliation-Independent%20Researcher-informational.svg)]()
@@ -161,7 +161,7 @@ If you use this formalization, parameter certificates, or BIP-360 economics anal
 ```bibtex
 @misc{besevic2026btcpqsigs,
   author       = {Be{\v{s}}evi{\'c}, Ivan},
-  title        = {Pure-Kernel Lean 4 Certification and Exact Pareto-Optimal Hash-Based Post-Quantum Signatures for Bitcoin BIP-360},
+  title        = {Pure-Kernel Lean 4 Certification and Exact Finite-Grid Pareto Analysis of Hash-Based Post-Quantum Signatures for Bitcoin BIP-360},
   year         = {2026},
   howpublished = {Preprint and Lean 4.37.0 formalization, v1.5.1},
   note         = {Independent Researcher, ORCID: 0009-0004-4124-1465}
