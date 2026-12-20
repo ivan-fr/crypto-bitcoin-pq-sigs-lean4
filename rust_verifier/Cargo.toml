@@ -1,6 +1,6 @@
 [package]
 name = "btc-pq-sigs-verifier"
-version = "1.6.3"
+version = "1.6.4"
 edition = "2021"
 authors = ["Ivan Bešević <b.ivan.fr@gmail.com>"]
 license = "MIT"

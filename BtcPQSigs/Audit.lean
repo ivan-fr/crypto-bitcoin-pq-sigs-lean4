@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on ALL 261/261 Public Theorems — 100% Coverage Across All 9 Modules)
+# Pure-Kernel Axiom Audit (`#print axioms` on ALL 262/262 Public Theorems — 100% Coverage Across All 9 Modules)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -121,6 +121,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.ForsCRationalBound.dyadicPow2UpperLoop_sound
 #print axioms BtcPQSigs.ForsCRationalBound.dyadicPow2Upper_sound
 #print axioms BtcPQSigs.ForsCRationalBound.bernoulli_nat_lower
+#print axioms BtcPQSigs.ForsCRationalBound.certifyForsC_sound
 #print axioms BtcPQSigs.ForsCRationalBound.cert_fips205_128s
 #print axioms BtcPQSigs.ForsCRationalBound.cert_fips205_128f
 #print axioms BtcPQSigs.ForsCRationalBound.cert_fips205_192s

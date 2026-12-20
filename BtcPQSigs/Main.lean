@@ -8,7 +8,7 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.3`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.4`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
 stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,
@@ -75,25 +75,26 @@ theorem master_wotsc_flagship_and_dominance :
    hybrid_strictly_beats_uniform_466B.2.2.2.2.2.1⟩
 
 /-- **Master Theorem 3 (Stateless `BTC-SLH-DSA-C` & FIPS 205 Exact Security Certification)**:
-Certifies exact byte lengths and `P_forge ≤ 2^(-λ)` across 128-bit (`q = 2^64, 2^40, 2^32, 2^30, 2^20`),
-192-bit, 256-bit, and NIST FIPS 205 baselines. -/
+Certifies exact byte lengths AND end-to-end exact rational `FORS+C` bounds
+`forsCExactProb qLog2 h k a bFc ≤ 2^(-λ)` (via universal `certifyForsC_sound`) across
+128-bit (`q = 2^64, 2^32, 2^20`), 192-bit, 256-bit, and NIST FIPS 205 baselines. -/
 theorem master_slhdsa_c_certified_records :
-    (slhDsaCSigBytes 16 66 8 7 16 15 2 = 4912 ∧ certifyForsC 64 66 7 16 20 128 24 = true) ∧
-    (slhDsaCSigBytes 16 71 7 7 14 12 4 = 4204 ∧ certifyForsC 64 71 7 14 24 128 13 = true) ∧
-    (slhDsaCSigBytes 16 36 4 7 15 15 2 = 3352 ∧ certifyForsC 32 36 7 15 22 128 18 = true) ∧
-    (slhDsaCSigBytes 16 22 2 7 16 17 3 = 2822 ∧ certifyForsC 20 22 7 16 20 128 24 = true) ∧
-    (slhDsaCSigBytes 16 23 2 7 15 12 4 = 2568 ∧ certifyForsC 20 23 7 15 24 128 21 = true) ∧
-    (slhDsaCSigBytes 24 65 8 13 15 23 3 = 11016 ∧ certifyForsC 64 65 13 15 18 192 39 = true) ∧
-    (slhDsaCSigBytes 32 70 9 15 16 33 3 = 19963 ∧ certifyForsC 64 70 15 16 20 256 27 = true) ∧
-    (fips205SigBytes 16 63 7 14 12 35 = 7856 ∧ certifyForsC 64 63 14 12 0 128 46 = true) :=
-  ⟨cert_slh_128_q64_compact_4912B,
-   cert_slh_128_q64_ultra_4204B,
-   cert_slh_128_q32_compact_3352B,
-   cert_slh_128_q20_compact_2822B,
-   cert_slh_128_q20_ultra_2568B,
-   cert_slh_192_q64_compact_11016B,
-   cert_slh_256_q64_compact_19963B,
-   cert_fips205_128s⟩
+    (slhDsaCSigBytes 16 66 8 7 16 15 2 = 4912 ∧ RatQ.le (forsCExactProb 64 66 7 16 20) (RatQ.invTwoPow 128)) ∧
+    (slhDsaCSigBytes 16 71 7 7 14 12 4 = 4204 ∧ RatQ.le (forsCExactProb 64 71 7 14 24) (RatQ.invTwoPow 128)) ∧
+    (slhDsaCSigBytes 16 36 4 7 15 15 2 = 3352 ∧ RatQ.le (forsCExactProb 32 36 7 15 22) (RatQ.invTwoPow 128)) ∧
+    (slhDsaCSigBytes 16 22 2 7 16 17 3 = 2822 ∧ RatQ.le (forsCExactProb 20 22 7 16 20) (RatQ.invTwoPow 128)) ∧
+    (slhDsaCSigBytes 16 23 2 7 15 12 4 = 2568 ∧ RatQ.le (forsCExactProb 20 23 7 15 24) (RatQ.invTwoPow 128)) ∧
+    (slhDsaCSigBytes 24 65 8 13 15 23 3 = 11016 ∧ RatQ.le (forsCExactProb 64 65 13 15 18) (RatQ.invTwoPow 192)) ∧
+    (slhDsaCSigBytes 32 70 9 15 16 33 3 = 19963 ∧ RatQ.le (forsCExactProb 64 70 15 16 20) (RatQ.invTwoPow 256)) ∧
+    (fips205SigBytes 16 63 7 14 12 35 = 7856 ∧ RatQ.le (forsCExactProb 64 63 14 12 0) (RatQ.invTwoPow 128)) :=
+  ⟨⟨cert_slh_128_q64_compact_4912B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_128_q64_compact_4912B.2⟩,
+   ⟨cert_slh_128_q64_ultra_4204B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_128_q64_ultra_4204B.2⟩,
+   ⟨cert_slh_128_q32_compact_3352B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_128_q32_compact_3352B.2⟩,
+   ⟨cert_slh_128_q20_compact_2822B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_128_q20_compact_2822B.2⟩,
+   ⟨cert_slh_128_q20_ultra_2568B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_128_q20_ultra_2568B.2⟩,
+   ⟨cert_slh_192_q64_compact_11016B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_192_q64_compact_11016B.2⟩,
+   ⟨cert_slh_256_q64_compact_19963B.1, certifyForsC_sound _ _ _ _ _ _ _ cert_slh_256_q64_compact_19963B.2⟩,
+   ⟨cert_fips205_128s.1, certifyForsC_sound _ _ _ _ _ _ _ cert_fips205_128s.2⟩⟩
 
 /-- **Master Theorem 4 (BIP-360 Witness-Economics Inversion & SHRINCS BIP-363 Comparison)**:
 Proves that under BIP-360 P2MR, pure-SHA-256 hash-based signatures outperform

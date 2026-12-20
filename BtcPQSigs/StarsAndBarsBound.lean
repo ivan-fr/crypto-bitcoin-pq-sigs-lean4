@@ -490,9 +490,10 @@ private theorem sb_thresh_g24 :
 private theorem sb_thresh_avilalabs_2060_g32 :
     choose (2060 + 11) 11 * 2 ^ 32 < 2 ^ 128 := by decide +kernel
 
-/-- **Exact 128-bit `196 B` (`ℓ = 12`) Universal Lower Bound at `G ≤ 2^20`**:
+/-- **Universal 128-bit `196 B` (`ℓ = 12`) Lower Bound at `G ≤ 2^20`**:
 `C(4425 + 11, 11) * 2^20 < 2^128 ≤ C(4426 + 11, 11) * 2^20`, hence EVERY 12-chain 128-bit
-fixed-sum `WOTS+C` scheme with grinding `G ≤ 2^20` requires at least `V_min = 4,426` chain hashes! -/
+fixed-sum `WOTS+C` scheme with grinding `G ≤ 2^20` requires at least `V ≥ V_SB = 4,426` chain hashes
+(sharp threshold of the relaxed binomial lower bound, not claimed attained by finite radices). -/
 theorem impossibility_128bit_l12_g20 :
     choose (4425 + 11) 11 * 2 ^ 20 < 2 ^ 128 ∧
     2 ^ 128 ≤ choose (4426 + 11) 11 * 2 ^ 20 ∧
@@ -505,9 +506,10 @@ theorem impossibility_128bit_l12_g20 :
     (by omega) hpos hle hsec (by rw [hlen]; exact sb_thresh_g20.1)
   omega
 
-/-- **Exact 128-bit `196 B` (`ℓ = 12`) Universal Lower Bound at `G ≤ 2^24`**:
+/-- **Universal 128-bit `196 B` (`ℓ = 12`) Lower Bound at `G ≤ 2^24`**:
 `C(3438 + 11, 11) * 2^24 < 2^128 ≤ C(3439 + 11, 11) * 2^24`, hence EVERY 12-chain 128-bit
-fixed-sum `WOTS+C` scheme with grinding `G ≤ 2^24` requires at least `V_min = 3,439` chain hashes! -/
+fixed-sum `WOTS+C` scheme with grinding `G ≤ 2^24` requires at least `V ≥ V_SB = 3,439` chain hashes
+(sharp threshold of the relaxed binomial lower bound, not claimed attained by finite radices). -/
 theorem impossibility_128bit_l12_g24 :
     choose (3438 + 11) 11 * 2 ^ 24 < 2 ^ 128 ∧
     2 ^ 128 ≤ choose (3439 + 11) 11 * 2 ^ 24 ∧

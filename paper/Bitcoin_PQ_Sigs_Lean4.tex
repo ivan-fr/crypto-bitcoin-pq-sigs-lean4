@@ -41,13 +41,13 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 261/261 public theorems audited),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 262/262 public theorems audited),
   Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), live experimental Bitcoin Core \texttt{v30.5}
   branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}),
   zero-dependency Rust reference verifier, official BIP-360~v0.13.0 and Bitcoin Core P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.3}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.4}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -61,12 +61,13 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits outputs solely to a 32-byte Merkle root, every spend reveals its
 public key inside the witness leaf script alongside the signature. We present a pure-kernel
 Lean~4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
-\texttt{native\_decide}, \textbf{261/261 kernel-audited public theorems}) and exact zero-float combinatorial
+\texttt{native\_decide}, \textbf{262/262 kernel-audited public theorems}) and exact zero-float combinatorial
 optimization of pure-$\SHATWO$ hash-based signatures. Our Lean~4 proofs certify mixed-radix
 antichain immunity, exact DP cardinality and universal inclusion-exclusion-to-DP equivalence
 (\texttt{ieCountHybrid\_eq\_dpCount}), universal stars-and-bars information-theoretic lower
 bounds, exact deterministic counter-mode XOF bijection and instrumented verifier $\SHATWO$
-invocation counting (\texttt{verifyWotsCCounted\_snd\_exact\_of\_accept}), zero-float rational $\FORSC$ bounds,
+invocation counting (\texttt{verifyWotsCCounted\_snd\_exact\_of\_accept}), end-to-end sound zero-float
+rational $\FORSC$ bounds (\texttt{certifyForsC\_sound}),
 official BIP-341/350/360~v0.13.0 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
 and mandatory control-byte LSB (\texttt{0xc1}/\texttt{0xfb}) semantics, idealized BIP-141/360
 block-weight accounting, deterministic structural 1-time $\WOTSC$ and \texttt{TapBranch} witness
@@ -83,7 +84,7 @@ prove the universal \textbf{Stars-and-Bars Lower Bound} $N(\mathbf{w}, S) \le \b
 for verification chain-hash budget $V = S_{\max}(\mathbf{w}) - S$ (yielding universal 128-bit
 $\ell{=}12$ lower bounds $V \ge V_{\mathrm{SB}} = 4{,}426$ at $G \le 2^{20}$ and
 $V \ge V_{\mathrm{SB}} = 3{,}439$ at $G \le 2^{24}$---the sharp integer thresholds of the relaxed
-binomial inequality $\binom{V+11}{11} 2^G \ge 2^{128}$, not claimed to be attained by finite mixed
+binomial inequality $\binom{V+11}{11} G \ge 2^{128}$, not claimed to be attained by finite mixed
 radices---together with impossibility of $V \le 2{,}060$ at $G \le 2^{32}$), and prove exact bijection
 (\texttt{decodeDigestXOF\_iff}) of a counter-mode $\SHATWO$ XOF domain over $\{0,\dots,2^{B+b_z}-1\}$. Over an explicitly declared
 15/12-radix finite search box $\mathcal{G}$ with zero premature pruning and exact message-level
@@ -103,8 +104,8 @@ reach $4{,}461$ chain hashes ($4{,}463$ $\SHATWO$ invocations, within $0.79\%$ o
 $V_{\mathrm{SB}} = 4{,}426$ lower bound) at
 $196$~B and $1{,}493$--$1{,}804$ invocations at $243$--$259$~B.
 
-Second, we prove universal soundness of directed-rounding dyadic arithmetic and geometric tail
-bounds to certify stateless $\SLHDSAC$ across $q_{\max} \in [1, 2^{64}]$, reaching
+Second, we prove universal soundness of directed-rounding dyadic arithmetic, geometric tail
+bounds, and the end-to-end $\FORSC$ checker (\texttt{certifyForsC\_sound}) to certify stateless $\SLHDSAC$ across $q_{\max} \in [1, 2^{64}]$, reaching
 \textbf{4,912~B} / \textbf{4,204~B} ($q = 2^{64}$), \textbf{3,352~B} ($q = 2^{32}$), and
 \textbf{2,822~B} / \textbf{2,568~B} ($q = 2^{20}$) at $128/64$-bit security, benchmarked alongside
 FIPS~205, $\mathrm{SPHINCS{+}C}$, ePrint~2025/2203, draft BIP-363 v0.2.0 $\mathrm{SHRINCS}$
@@ -226,9 +227,12 @@ We address these gaps with five verifiable contributions:
     where power-of-two hybrids eliminate XOF rejection sampling.
   \item \textbf{Exact Rational / Dyadic-Envelope Certification of Stateless $\SLHDSAC$
     (Section~\ref{sec:slhdsa}).} We prove universal soundness of directed-rounding dyadic
-    repeated squaring (Theorem~\ref{thm:dyadic_sound}) and geometric tail bounds
-    (Theorem~\ref{thm:tail}) in Lean~4 to certify 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
-    profiles and all 4 official NIST FIPS~205 baselines, reaching $4{,}912$~B / $4{,}204$~B at
+    repeated squaring (Theorem~\ref{thm:dyadic_sound}), geometric tail bounds
+    (Theorem~\ref{thm:tail}), and the complete end-to-end checker
+    (\texttt{certifyForsC\_sound}, proving \texttt{certifyForsC = true} implies
+    $P_{\mathrm{forge}} \le 2^{-\lambda}$ in exact $\mathrm{RatQ}$) in Lean~4 to certify 22
+    stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles and all 4 official NIST
+    FIPS~205 baselines, reaching $4{,}912$~B / $4{,}204$~B at
     $q = 2^{64}$, $3{,}352$~B / $3{,}036$~B at $q = 2^{32}$, and $2{,}822$~B / $2{,}568$~B at
     $q = 2^{20}$ ($128/64$-bit classical/quantum), compared transparently with
     $\mathrm{PORS{+}FP}$~\cite{blockstream2025} and draft BIP-363 $\mathrm{SHRINCS}$~\cite{bip363}.
@@ -257,7 +261,7 @@ We address these gaps with five verifiable contributions:
     probabilistic/QROM adversary semantics and executable $\mathrm{XMSS}$/$\FORSC$ verification
     remain external).
   \item \textbf{Official BIP-341/BIP-350/BIP-360~v0.13.0 Conformance, Draft BIP, Live Bitcoin Core
-    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{261/261 public theorems}
+    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{262/262 public theorems}
     in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
     \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
     including pure-kernel verification of official \texttt{bitcoin/bips} BIP-360~v0.13.0
@@ -459,7 +463,7 @@ $V = S_{\max}(\mathbf{w}) - S$:
   \qquad\text{(\texttt{stars\_and\_bars\_cardinality\_bound}).}
 \end{equation}
 Consequently, if any 12-chain ($\ell = 12$, $196$~B) 128-bit fixed-sum $\WOTSC$ scheme satisfies
-$2^{128} \le 2^G \cdot N(\mathbf{w}, S)$:
+$2^{128} \le G \cdot N(\mathbf{w}, S)$:
 \begin{enumerate}
   \item At $G \le 2^{20}$ (\texttt{impossibility\_128bit\_l12\_g20}):
     $\binom{4425 + 11}{11} \cdot 2^{20} < 2^{128} \le \binom{4426 + 11}{11} \cdot 2^{20}$,
@@ -477,7 +481,7 @@ $2^{128} \le 2^G \cdot N(\mathbf{w}, S)$:
 
 Theorem~\ref{thm:stars_and_bars} establishes necessary lower bounds---$V_{\mathrm{SB}} = 4{,}426$ and
 $V_{\mathrm{SB}} = 3{,}439$ are the sharp integer thresholds of the relaxed binomial inequality
-$\binom{V+11}{11} \cdot 2^G \ge 2^{128}$, not claimed to be attained by any finite mixed-radix tuple
+$\binom{V+11}{11} \cdot G \ge 2^{128}$, not claimed to be attained by any finite mixed-radix tuple
 $\mathbf{w}$---and motivates four Lean-certified breakthrough profiles
 (\texttt{WotsCExactDP.lean}, with explicit \texttt{dpCount}/\texttt{countValidSum} continuity
 corollaries and \texttt{bitcoin-p2mr-wotsc/src/script/wotsc.cpp}), explicitly distinguishing
@@ -741,7 +745,11 @@ Then for every finite horizon $m \in \mathbb{N}$, $\sum_{j=0}^{m-1} T(j) \le 2\,
 Applying Theorem~\ref{thm:dyadic_sound} to $(1 - 2^{-h})^{2^{q_{\log 2}}} \le U_0 / 2^B$,
 evaluating $T_r = T_{r-1} \cdot \frac{q - r + 1}{r(2^h - 1)}$ up to a verified geometric cutoff
 $R$ satisfying $2(q - R) \le (R + 1)(2^h - 1)$, and applying Theorem~\ref{thm:tail} to bound
-$\sum_{r=R+1}^q T_r \le 2\,T_{R+1}$ yields a pure-kernel certificate of $P_{\mathrm{forge}} \le 2^{-\lambda}$.
+$\sum_{r=R+1}^q T_r \le 2\,T_{R+1}$ is mechanized end-to-end inside Lean~4 via the universal
+soundness theorem \texttt{certifyForsC\_sound}: for all $(q_{\log 2}, h, k, a, b_{\mathrm{fc}}, \lambda, R)$,
+$\texttt{certifyForsC}(q_{\log 2}, h, k, a, b_{\mathrm{fc}}, \lambda, R) = \texttt{true}$ formally
+implies $P_{\mathrm{forge}}(2^{q_{\log 2}}; h, k, a, b_{\mathrm{fc}}) \le 2^{-\lambda}$ in exact
+$\mathrm{RatQ}$ (directly linking all 26 pure-kernel profile certificates to~\eqref{eq:forsc}).
 
 \subsection{Certified Stateless Frontiers and Comparison with \texorpdfstring{$\mathrm{SHRINCS}$}{SHRINCS} (BIP-363)}
 
@@ -926,7 +934,7 @@ E-path, dated-key recovery, and an experimental Bitcoin Core branch.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in \texttt{scriptPubKey}. $^{\dagger}$Draft BIP-363 v0.2.0 (\texttt{bitcoin/bips} PR~\#2407 / \texttt{SHRINCS/shrincs-bip}, assigned Dec.~2026): $48$~B PK, $548$--$4{,}615$~B stateful FXMSS ($w=16$, $32$ chains, $255$--$509$ compressions), $5{,}777$~B stateless SLH-DSA ($467$--$2{,}792$ compressions), superseding the Aug.~2026 $324$~B draft. $^{\ddagger}$Evaluated under the unified \texttt{P2MR} model for apples-to-apples witness comparison; native witness-v3 \texttt{P2QOP} ($h=2$ 4-key tree) is $126.25~\vB$/input (${\sim}222~\vB$ 1-in 2-out) with $66.00~\vB$ Schnorr E-path and $41.75~\vB$ follower inputs.}
+  \parbox{\textwidth}{\scriptsize $^{\ast}$Taproot \texttt{P2TR} places its $32$-byte x-only public key in \texttt{scriptPubKey}. $^{\dagger}$Draft BIP-363 v0.2.0 (\texttt{bitcoin/bips} PR~\#2407 / \texttt{SHRINCS/shrincs-bip}, assigned Dec.~2026): $48$~B PK, $548$--$4{,}615$~B stateful FXMSS ($w=16$, $32$ chains, $255$--$509$ compressions), $5{,}777$~B stateless SLH-DSA ($467$--$2{,}792$ compressions), superseding the Aug.~2026 $324$~B draft. $^{\ddagger}$Evaluated under the unified \texttt{P2MR} model ($32$-byte untagged PKs for all our $\WOTSC$ rows; explicit $33$-byte profile-tagged dispatch for \texttt{0x05}--\texttt{0x07} in \texttt{OP\_CHECKSIG\_WOTSC} adds $+1~\WU$, giving \texttt{0x06} $209~\vB$ and \texttt{0x07} $213~\vB$ in Table~\ref{tab:core_vectors}); native witness-v3 \texttt{P2QOP} ($h=2$ 4-key tree) is $126.25~\vB$/input (${\sim}222~\vB$ 1-in 2-out) with $66.00~\vB$ Schnorr E-path and $41.75~\vB$ follower inputs.}
 \end{table}
 
 \subsection{Bitcoin Consensus, Script Limits, and Operational Deployment Caveats}
@@ -1231,7 +1239,7 @@ mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{261/261} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 6/6 tamper; 100\% audit \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{262/262} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 6/6 tamper; 100\% audit \\
     Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 10 Core P2MR, 5 XOF, 46 QROM, 1,438 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
     Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 46 QROM, 1,438 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
     Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 10 Core P2MR, SB bounds, 46 QROM, 1,438 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper + 16/16 Core neg.\ vectors \\
@@ -1274,7 +1282,9 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     $V \le 2{,}060$ impossible at $G \le 2^{32}$; Theorem~\ref{thm:stars_and_bars}).
   \item \texttt{ForsCRationalBound.lean}: Universal soundness proofs for $\mathrm{RatQ}$
     monotonicity, dyadic repeated squaring (Theorem~\ref{thm:dyadic_sound}), Bernoulli's
-    inequality, and geometric tail summation (Theorem~\ref{thm:tail}), plus certifications of
+    inequality, geometric tail summation (Theorem~\ref{thm:tail}), and end-to-end checker soundness
+    (\texttt{certifyForsC\_sound}, formally linking \texttt{certifyForsC = true} to exact rational
+    $P_{\mathrm{forge}} \le 2^{-\lambda}$ in~\eqref{eq:forsc}), plus certifications of
     all 4 NIST FIPS~205 baselines and 22 stateless $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$ profiles.
   \item \texttt{Bip360Economics.lean}: Exact BIP-141/BIP-360 weight and idealized 4~MWU
     throughput monotonicity, current BIP-363 $\mathrm{SHRINCS}$ ($548$~B / $48$~B PK) and
@@ -1304,7 +1314,7 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     stylized coefficient model (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Seven master synthesis theorems (including
     \texttt{master\ub stars\ub and\ub bars\ub and\ub fast\ub verify}) and \texttt{\#print axioms} over all
-    \textbf{261/261 public theorems} (100\% coverage enforced in CI), verified by a multi-line
+    \textbf{262/262 public theorems} (100\% coverage enforced in CI), verified by a multi-line
     parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
@@ -1457,7 +1467,7 @@ $548$~B stateful minimum + $48$~B PK at $3{,}463$~tx/block), or as single-use UT
 Tapscript's 520-byte stack limit). Anchoring every combinatorial invariant, stars-and-bars
 information-theoretic lower bound, deterministic structural witness-extraction theorem, stylized
 ROM/QROM accounting ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
-\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 261/261 pure-kernel
+\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 262/262 pure-kernel
 Lean~4.37.0 proofs and five independent verification chains (including a zero-dependency Rust
 reference verifier) provides a transparent, audit-ready research foundation for post-quantum
 Bitcoin script design.

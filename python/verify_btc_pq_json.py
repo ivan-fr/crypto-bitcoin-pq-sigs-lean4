@@ -1116,7 +1116,8 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
         ("55.58", "Measured ARM64 verify latency 55.58 us for 0x07"),
         ("ieCountHybrid", "Universal IE=DP continuity theorem ieCountHybrid_eq_dpCount"),
-        ("261", "261/261 audited Lean 4.37.0 public theorems"),
+        ("262", "262/262 audited Lean 4.37.0 public theorems"),
+        ("certifyForsC", "End-to-end pure-kernel FORS+C soundness theorem certifyForsC_sound"),
         ("46", "46 certified QROM/ROM accounting profiles"),
         ("1435", "1,435 distinct hybrid parameter tuples across 1,438 slice entries"),
     ]
@@ -1129,7 +1130,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.3)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.4)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
