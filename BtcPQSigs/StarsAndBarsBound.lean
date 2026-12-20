@@ -16,8 +16,11 @@ zero `native_decide`):
    `ℓ = ws.length > 0` with verification chain-hash budget `V = maxSum ws - S` satisfies
    `N(ws, S) ≤ choose (V + ℓ - 1) (ℓ - 1)`.
 4. **Universal Impossibility Corollaries for 128-bit `196 B` (`ℓ = 12`)**:
-   - At grinding `G ≤ 2^20`: `V_min = 4,426` (`C(4425 + 11, 11) * 2^20 < 2^128 ≤ C(4426 + 11, 11) * 2^20`).
-   - At grinding `G ≤ 2^24`: `V_min = 3,439` (`C(3438 + 11, 11) * 2^24 < 2^128 ≤ C(3439 + 11, 11) * 2^24`).
+   - At grinding `G ≤ 2^20`: sharp relaxed binomial lower-bound threshold `V_SB = 4,426`
+     (`C(4425 + 11, 11) * 2^20 < 2^128 ≤ C(4426 + 11, 11) * 2^20`, forcing `V ≥ 4,426` universally;
+     not claimed to be attained by finite mixed radices).
+   - At grinding `G ≤ 2^24`: sharp relaxed binomial lower-bound threshold `V_SB = 3,439`
+     (`C(3438 + 11, 11) * 2^24 < 2^128 ≤ C(3439 + 11, 11) * 2^24`, forcing `V ≥ 3,439` universally).
    - At AvilaLabs's verification budget `V = 2,060`: `C(2060 + 11, 11) * 2^32 < 2^128`,
      proving NO 12-chain 128-bit fixed-sum `WOTS+C` scheme can achieve `V ≤ 2,060` with `G ≤ 2^32`!
 -/

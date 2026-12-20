@@ -527,6 +527,8 @@ def verify_p2mr_vectors(repo_dir: Path) -> tuple[int, int, int]:
         leaf0 = bytes.fromhex(vec["leaf0_script_hex"])
         leaf1 = bytes.fromhex(vec["leaf1_script_hex"])
         cb = bytes.fromhex(vec["control_block_hex"])
+        if len(cb) < 1 or (cb[0] & 0x01) != 1:
+            raise AssertionError(f"BIP-360 v0.13.0 requires c[0] & 1 == 1 in {vec['name']}")
         expected_p2mr = bytes.fromhex(vec["p2mr_root_hex"])
         h0 = tap_leaf_hash(cb[0] & 0xFE, leaf0)
         h1 = tap_leaf_hash(cb[0] & 0xFE, leaf1)
@@ -674,7 +676,7 @@ def verify_bitcoin_core_p2mr_vectors(repo_dir: Path) -> tuple[int, int]:
     def verify_witness(spk: bytes, sig: bytes, leaf: bytes, cb: bytes, sighash: bytes) -> str:
         if len(spk) != 34 or spk[:2] != b"\x52\x20":
             raise ValueError("bad spk")
-        if len(cb) < 1 or (len(cb) - 1) % 32 != 0 or (cb[0] & 0x01) != 0 or cb[0] != 0xC0:
+        if len(cb) < 1 or (len(cb) - 1) % 32 != 0 or (cb[0] & 0x01) != 1 or (cb[0] & 0xFE) != 0xC0:
             raise ValueError("bad cb")
         cur = tap_leaf_hash(cb[0] & 0xFE, leaf)
         for i in range((len(cb) - 1) // 32):
@@ -1097,8 +1099,8 @@ def check_paper_sync(repo_dir: Path) -> int:
 
     # Verify v1.5.0 Stars-and-Bars bounds, new fast-verify profiles (0x05/0x06/0x07/259B) & live bitcoind benchmarks
     v150_tokens = [
-        ("4426", "Stars-and-Bars G<=2^20 lower bound V_min=4426"),
-        ("3439", "Stars-and-Bars G<=2^24 lower bound V_min=3439"),
+        ("4426", "Stars-and-Bars G<=2^20 lower bound V_SB=4426"),
+        ("3439", "Stars-and-Bars G<=2^24 lower bound V_SB=3439"),
         ("2060", "AvilaLabs V=2060 impossibility at l=12, G<=2^32"),
         ("15033", "Profile 0x05 target sum S=15033"),
         ("4463", "Profile 0x05 exact verify ops 4463"),
@@ -1114,7 +1116,7 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
         ("55.58", "Measured ARM64 verify latency 55.58 us for 0x07"),
         ("ieCountHybrid", "Universal IE=DP continuity theorem ieCountHybrid_eq_dpCount"),
-        ("259", "259/259 audited Lean 4.37.0 public theorems"),
+        ("261", "261/261 audited Lean 4.37.0 public theorems"),
         ("46", "46 certified QROM/ROM accounting profiles"),
         ("1435", "1,435 distinct hybrid parameter tuples across 1,438 slice entries"),
     ]
@@ -1127,7 +1129,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.2)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.3)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")

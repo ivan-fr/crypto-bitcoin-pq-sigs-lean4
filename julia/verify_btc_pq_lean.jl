@@ -338,7 +338,7 @@ function verify_stars_and_bars_and_fast_verify()
     n259 = dp_count_hybrid(256, 16, 256, 0, 2589)
     @assert two128 <= (big(1) << 12) * n259 && 4080 - 2589 == 1491
 
-    println("[PASS] Chain 3E: Verified all 3 exact Stars-and-Bars impossibility thresholds (V_min=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B in exact BigInt!")
+    println("[PASS] Chain 3E: Verified all 3 Stars-and-Bars relaxed lower-bound thresholds (V_SB=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B in exact BigInt!")
 end
 
 function fors_upper_scaled_big(q_log2::Int, h::Int, k::Int, a::Int,

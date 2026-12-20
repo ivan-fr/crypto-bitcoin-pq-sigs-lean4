@@ -19,6 +19,10 @@ use std::fmt;
 pub const OP_CHECKSIG_WOTSC: u8 = 0xbc;
 /// Standard BIP-342 / BIP-360 Tapscript leaf version (`0xc0`).
 pub const TAPSCRIPT_LEAF_VERSION: u8 = 0xc0;
+
+/// Official BIP-360 v0.13.0 P2MR Tapscript control byte (`0xc0 | 0x01 = 0xc1`;
+/// BIP-360 mandates `(control_block[0] & 0x01) == 1` and `leaf_version = control_block[0] & 0xfe`).
+pub const P2MR_TAPSCRIPT_CONTROL_BYTE: u8 = TAPSCRIPT_LEAF_VERSION | 0x01;
 /// BIP-350 Bech32m checksum constant.
 const BECH32M_CONST: u32 = 0x2bc8_30a3;
 const BECH32_CHARSET: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -895,7 +899,7 @@ pub const PROFILE_WOTSC_259B_FAST: WotsCProfile = WotsCProfile {
 };
 
 /// Profile `0x05`: Near-optimal 128/64-bit `196 B` hybrid (`1626x6 + 1625x6`, `b_z = 0`, `S = 15,033`,
-/// `4,461` chain hashes / `4,463` SHA-256, within `0.79%` of the universal stars-and-bars bound `4,426`).
+/// `4,461` chain hashes / `4,463` SHA-256, within `0.79%` of the universal stars-and-bars lower bound `V_SB = 4,426`).
 /// Matches `bitcoin-p2mr-wotsc` `PROFILE_WOTSC_196B_OPT` bit-for-bit.
 pub const PROFILE_WOTSC_196B_OPT: WotsCProfile = WotsCProfile {
     tag: PROFILE_TAG_196B_OPT,
@@ -1406,8 +1410,9 @@ pub fn parse_wotsc_leaf_script(
     }
 }
 
-/// Verifies a BIP-360 P2MR control block against `expected_root` and `leaf_script`.
-/// Enforces BIP-360's zero-parity-bit rule (`(control_block[0] & 0x01) == 0`, matching `interpreter.cpp`).
+/// Verifies an official BIP-360 v0.13.0 P2MR control block against `expected_root` and `leaf_script`.
+/// Enforces BIP-360 v0.13.0's mandatory control-byte LSB rule (`(control_block[0] & 0x01) == 1`,
+/// e.g. `0xc1` for Tapscript leaf version `0xc0`, matching `bitcoin/bips` `bip-0360.mediawiki` and `interpreter.cpp`).
 pub fn verify_p2mr_control_block(
     expected_root: &[u8; 32],
     leaf_script: &[u8],
@@ -1416,7 +1421,7 @@ pub fn verify_p2mr_control_block(
     if control_block.is_empty() || (control_block.len() - 1) % 32 != 0 {
         return Err(VerifyError::InvalidControlBlock);
     }
-    if (control_block[0] & 0x01) != 0 {
+    if (control_block[0] & 0x01) != 1 {
         return Err(VerifyError::InvalidControlBlock);
     }
     let depth = (control_block.len() - 1) / 32;
@@ -1573,7 +1578,7 @@ pub fn verify_p2mr_wotsc_witness(
     let control_block = &witness_stack[2];
 
     let _leaf_hash = verify_p2mr_control_block(&expected_root, leaf_script, control_block)?;
-    if control_block[0] != TAPSCRIPT_LEAF_VERSION {
+    if (control_block[0] & 0xfe) != TAPSCRIPT_LEAF_VERSION {
         return Err(VerifyError::InvalidControlBlock);
     }
 
@@ -1668,7 +1673,7 @@ pub fn verify_p2mr_wotsc_witness_profile(
     let control_block = &witness_stack[2];
 
     let _leaf_hash = verify_p2mr_control_block(&expected_root, leaf_script, control_block)?;
-    if control_block[0] != TAPSCRIPT_LEAF_VERSION {
+    if (control_block[0] & 0xfe) != TAPSCRIPT_LEAF_VERSION {
         return Err(VerifyError::InvalidControlBlock);
     }
 
@@ -2544,7 +2549,7 @@ mod tests {
         let sib_leaf = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &[0x02, 0x90, 0x01, 0xb2, 0x75, 0x51]);
         let p2mr_root = tap_branch_hash(&leaf_hash, &sib_leaf);
         let spk = p2mr_script_pubkey(&p2mr_root);
-        let mut cb = vec![TAPSCRIPT_LEAF_VERSION];
+        let mut cb = vec![P2MR_TAPSCRIPT_CONTROL_BYTE];
         cb.extend_from_slice(&sib_leaf);
 
         let witness = vec![xmss_sig.clone(), leaf_script.to_vec(), cb.clone()];
@@ -2659,7 +2664,7 @@ mod tests {
             let leaf_script = build_wotsc_leaf_script(&pk_seed, &pk_root);
             let leaf_hash = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &leaf_script);
             let spk = p2mr_script_pubkey(&leaf_hash);
-            let cb = vec![TAPSCRIPT_LEAF_VERSION];
+            let cb = vec![P2MR_TAPSCRIPT_CONTROL_BYTE];
             let witness = vec![sig.clone(), leaf_script.to_vec(), cb.clone()];
 
             if profile.sig_bytes() == 259 {
@@ -2724,7 +2729,7 @@ mod tests {
             assert_eq!(leaf.len(), 35);
             let lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &leaf);
             let spk = p2mr_script_pubkey(&lh);
-            let cb = vec![TAPSCRIPT_LEAF_VERSION];
+            let cb = vec![P2MR_TAPSCRIPT_CONTROL_BYTE];
 
             // Default (implicit SIGHASH_DEFAULT 0x00) succeeds and returns exact profile.id
             assert_eq!(
@@ -2760,9 +2765,9 @@ mod tests {
                 Err(VerifyError::InvalidSighashType(0x04))
             );
 
-            // Negative: non-zero P2MR control-block parity bit (0xc1) MUST fail
+            // Negative: zero P2MR control-block parity bit (0xc0) MUST fail per BIP-360 v0.13.0
             assert_eq!(
-                verify_p2mr_wotsc_witness(&spk, &[sig.clone(), leaf.to_vec(), vec![0xc1]], &msg),
+                verify_p2mr_wotsc_witness(&spk, &[sig.clone(), leaf.to_vec(), vec![0xc0]], &msg),
                 Err(VerifyError::InvalidControlBlock)
             );
 
@@ -2801,7 +2806,7 @@ mod tests {
         let xmss_leaf = build_wotsc_tagged_leaf_script(PROFILE_TAG_XMSS_325B, &pk_seed, &xmss_root).unwrap();
         let xmss_lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &xmss_leaf);
         let xmss_spk = p2mr_script_pubkey(&xmss_lh);
-        let cb = vec![TAPSCRIPT_LEAF_VERSION];
+        let cb = vec![P2MR_TAPSCRIPT_CONTROL_BYTE];
         assert_eq!(
             verify_p2mr_wotsc_witness(&xmss_spk, &[xmss_sig.clone(), xmss_leaf.to_vec(), cb.clone()], &msg).unwrap(),
             "xmss_wotsc_128_q256_325B"
@@ -2816,5 +2821,34 @@ mod tests {
         let wrong_lh = tap_leaf_hash(TAPSCRIPT_LEAF_VERSION, &wrong_leaf);
         let wrong_spk = p2mr_script_pubkey(&wrong_lh);
         assert!(verify_p2mr_wotsc_witness(&wrong_spk, &[sig05, wrong_leaf.to_vec(), cb], &msg).is_err());
+
+        // 4. Official bitcoin/bips BIP-360 v0.13.0 p2mr_construction.json test vectors (0xc1 & 0xfb)
+        let s_single = hex_decode("20b617298552a72ade070667e86ca63b8f5789a9fe8731ef91202a91c9f3459007ac").unwrap();
+        let r_single_v = hex_decode("c525714a7f49c28aedbbba78c005931a81c234b2f6c99a73e4d06082adc8bf2b").unwrap();
+        let mut r_single = [0u8; 32];
+        r_single.copy_from_slice(&r_single_v);
+        assert!(verify_p2mr_control_block(&r_single, &s_single, &[0xc1]).is_ok());
+        assert!(verify_p2mr_control_block(&r_single, &s_single, &[0xc0]).is_err());
+        assert_eq!(
+            encode_bech32m("bc", 2, &r_single).unwrap(),
+            "bc1zc5jhzjnlf8pg4mdmhfuvqpvnr2quyd9j7mye5uly6psg9twghu4ssr0v9k"
+        );
+
+        let s_dv0 = hex_decode("20387671353e273264c495656e27e39ba899ea8fee3bb69fb2a680e22093447d48ac").unwrap();
+        let s_dv1 = hex_decode("06424950333431").unwrap();
+        let cb_dv0 = hex_decode("c1f224a923cd0021ab202ab139cc56802ddb92dcfc172b9212261a539df79a112a").unwrap();
+        let cb_dv1 = hex_decode("fb8ad69ec7cf41c2a4001fd1f738bf1e505ce2277acdcaa63fe4765192497f47a7").unwrap();
+        let r_dv_v = hex_decode("6c2dc106ab816b73f9d07e3cd1ef2c8c1256f519748e0813e4edd2405d277bef").unwrap();
+        let mut r_dv = [0u8; 32];
+        r_dv.copy_from_slice(&r_dv_v);
+        assert!(verify_p2mr_control_block(&r_dv, &s_dv0, &cb_dv0).is_ok());
+        assert!(verify_p2mr_control_block(&r_dv, &s_dv1, &cb_dv1).is_ok());
+        let mut bad_cb_dv1 = cb_dv1;
+        bad_cb_dv1[0] = 0xfa;
+        assert!(verify_p2mr_control_block(&r_dv, &s_dv1, &bad_cb_dv1).is_err());
+        assert_eq!(
+            encode_bech32m("bc", 2, &r_dv).unwrap(),
+            "bc1zdskuzp4ts94h87ws0c7drmev3sf9dagewj8qsylyahfyqhf800hsam4d6e"
+        );
     }
 }

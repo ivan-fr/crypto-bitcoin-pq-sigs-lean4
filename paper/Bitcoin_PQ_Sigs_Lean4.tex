@@ -41,13 +41,13 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 259/259 public theorems audited),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 261/261 public theorems audited),
   Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), live experimental Bitcoin Core \texttt{v30.5}
   branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}),
-  zero-dependency Rust reference verifier, end-to-end Bitcoin Core BIP-360 P2MR vectors,
+  zero-dependency Rust reference verifier, official BIP-360~v0.13.0 and Bitcoin Core P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.2}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.3}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -61,27 +61,31 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits outputs solely to a 32-byte Merkle root, every spend reveals its
 public key inside the witness leaf script alongside the signature. We present a pure-kernel
 Lean~4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
-\texttt{native\_decide}, \textbf{259/259 kernel-audited public theorems}) and exact zero-float combinatorial
+\texttt{native\_decide}, \textbf{261/261 kernel-audited public theorems}) and exact zero-float combinatorial
 optimization of pure-$\SHATWO$ hash-based signatures. Our Lean~4 proofs certify mixed-radix
 antichain immunity, exact DP cardinality and universal inclusion-exclusion-to-DP equivalence
 (\texttt{ieCountHybrid\_eq\_dpCount}), universal stars-and-bars information-theoretic lower
 bounds, exact deterministic counter-mode XOF bijection and instrumented verifier $\SHATWO$
 invocation counting (\texttt{verifyWotsCCounted\_snd\_exact\_of\_accept}), zero-float rational $\FORSC$ bounds,
-official BIP-341/350/360 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
-semantics, idealized BIP-141/360 block-weight accounting, deterministic structural forgery-to-hash-break
-witness extraction over executable verification, non-vacuous symbolic $\mathrm{RatQ}$ ROM/QROM
-advantage-composition and work-factor arithmetic, and exact $0.01$-bit integer accounting across
-all 46 profiles under a declared stylized per-primitive coefficient model (full probabilistic and
-QROM game-hopping reductions, concrete multi-target constants, concrete $\SHATWO$ cryptanalysis,
-and Bitcoin consensus opcodes remain external assumptions).
+official BIP-341/350/360~v0.13.0 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
+and mandatory control-byte LSB (\texttt{0xc1}/\texttt{0xfb}) semantics, idealized BIP-141/360
+block-weight accounting, deterministic structural 1-time $\WOTSC$ and \texttt{TapBranch} witness
+extraction plus abstract fixed-index Merkle/hypertree structural dichotomies, non-vacuous symbolic
+$\mathrm{RatQ}$ ROM/QROM advantage-composition and work-factor arithmetic, and exact $0.01$-bit
+integer accounting across all 46 profiles under a declared stylized per-primitive coefficient model
+(full probabilistic and QROM game-hopping reductions, concrete multi-target constants, concrete
+$\SHATWO$ cryptanalysis, executable $\mathrm{XMSS}$/$\FORSC$ verification, and Bitcoin consensus
+opcodes remain external assumptions).
 
 First, we prove universally that every fixed-sum slice $\mathcal{A}_S$ of a mixed-radix space
 forms a strict antichain, prove verifier-cost conservation for asymmetric sums $S > S_{\mathrm{mid}}$,
 prove the universal \textbf{Stars-and-Bars Lower Bound} $N(\mathbf{w}, S) \le \binom{V+\ell-1}{\ell-1}$
-for verification chain-hash budget $V = S_{\max}(\mathbf{w}) - S$ (giving exact 128-bit $\ell{=}12$ minimums
-$V_{\min}=4{,}426$ at $G \le 2^{20}$, $V_{\min}=3{,}439$ at $G \le 2^{24}$, and impossibility of
-$V \le 2{,}060$ at $G \le 2^{32}$), and prove exact bijection (\texttt{decodeDigestXOF\_iff}) of
-a counter-mode $\SHATWO$ XOF domain over $\{0,\dots,2^{B+b_z}-1\}$. Over an explicitly declared
+for verification chain-hash budget $V = S_{\max}(\mathbf{w}) - S$ (yielding universal 128-bit
+$\ell{=}12$ lower bounds $V \ge V_{\mathrm{SB}} = 4{,}426$ at $G \le 2^{20}$ and
+$V \ge V_{\mathrm{SB}} = 3{,}439$ at $G \le 2^{24}$---the sharp integer thresholds of the relaxed
+binomial inequality $\binom{V+11}{11} 2^G \ge 2^{128}$, not claimed to be attained by finite mixed
+radices---together with impossibility of $V \le 2{,}060$ at $G \le 2^{32}$), and prove exact bijection
+(\texttt{decodeDigestXOF\_iff}) of a counter-mode $\SHATWO$ XOF domain over $\{0,\dots,2^{B+b_z}-1\}$. Over an explicitly declared
 15/12-radix finite search box $\mathcal{G}$ with zero premature pruning and exact message-level
 $\SHATWO$ invocation objective $\mathrm{verif\_ops} = (S_{\max} - S) + \lceil (B + b_z)/256 \rceil + 1$
 (distinguished explicitly from raw 64-byte compression blocks, which yield $1{,}407$ entries on
@@ -95,7 +99,8 @@ $43.7\%$ at $227$~B ($G \le 2^{12}$); against \emph{all unrestricted integer uni
 $w \ge 2$ (not restricted to $\mathcal{G}$), power-of-two hybrids still achieve strict reductions
 of $5.3\%$ at $402$~B ($377$ vs.\ $398$ ops) and $2.6\%$ at $227$~B ($3{,}188$ vs.\ $3{,}273$ ops)
 by eliminating XOF rejection sampling ($2^B = W$), while consecutive hybrids outside $\mathcal{G}$
-reach $4{,}461$ chain hashes ($4{,}463$ $\SHATWO$ invocations, within $0.79\%$ of $V_{\min}$) at
+reach $4{,}461$ chain hashes ($4{,}463$ $\SHATWO$ invocations, within $0.79\%$ of the
+$V_{\mathrm{SB}} = 4{,}426$ lower bound) at
 $196$~B and $1{,}493$--$1{,}804$ invocations at $243$--$259$~B.
 
 Second, we prove universal soundness of directed-rounding dyadic arithmetic and geometric tail
@@ -114,8 +119,9 @@ stateful $\mathrm{XMSS\text{-}WOTS{+}C}$ ($q{=}256$, $325$~B) reaches $4{,}366$~
 $5{,}095$~tx/block ($78.5\%$ of P2TR). Under our declared stylized ROM/QROM accounting model,
 pure-kernel arithmetic certifies $61.00$--$61.50$ tight / $57.16$--$61.50$ conservative bits at
 $n{=}16$ across all 46 profiles, paired with a Draft BIP (\texttt{OP\_CHECKSIG\_WOTSC}),
-zero-dependency Rust verifier, five-chain verification (39/39 tamper rejections), and a live
-experimental Bitcoin Core~\texttt{v30.5} branch (\texttt{p2mr-wotsc})
+zero-dependency Rust verifier, five-chain verification (45/45 tamper rejections), and a live
+experimental Bitcoin Core~\texttt{v30.5} branch (\texttt{p2mr-wotsc}, aligned with BIP-360~v0.13.0
+P2MR validation rules plus explicit experimental \texttt{OP\_CHECKSIG\_WOTSC} and relay-policy extensions)
 confirming exact \texttt{regtest} weights, 10/10 live witness cross-verification in Rust, and
 $46.05$--$153.53~\mu\mathrm{s}$ ARM64 C++~\texttt{CSHA256} verification latency.
 \end{abstract}
@@ -235,32 +241,38 @@ We address these gaps with five verifiable contributions:
     $\mathrm{FALCON\text{-}512}$ ($1{,}881$~tx/block) by $2.32\times$--$2.71\times$, alongside a
     candid treatment of Tapscript's 520-byte stack limit, RBF and wallet-backup state discipline,
     and BIP-360 draft consensus status.
-  \item \textbf{Deterministic Structural Forgery Extraction and Symbolic ROM/QROM Accounting
+  \item \textbf{Deterministic Structural Witness Extraction and Symbolic ROM/QROM Accounting
     (Section~\ref{sec:quantum_eufcma}).} In \texttt{QuantumEUFCMA.lean} (zero custom Lean
-    \texttt{axiom}s), we prove universal deterministic forgery-to-hash-break witness extraction over
-    executable \texttt{verifyWotsC}, \texttt{TapBranch}/Merkle trees, stateful
-    $\mathrm{XMSS\text{-}WOTS{+}C}$, and $d$-layer $\mathrm{BTC\text{-}SLH\text{-}DSA\text{-}C}$
-    hypertrees along fixed target leaf-index paths (Theorem~\ref{thm:eufcma_struct}(1)--(2)),
-    certify symbolic $\mathrm{RatQ}$ advantage telescoping, scalar factoring, and work-factor
-    scaling over externally supplied hop and ROM/QROM query-bound hypotheses (proved non-vacuous
-    via explicit inhabitants; Theorem~\ref{thm:eufcma_struct}(3) and
-    Theorem~\ref{thm:eufcma_accounting}(1)), and certify exact $0.01$-bit tight and conservative
-    chain-hybrid security levels across all 46 profiles under a declared stylized coefficient model
-    (Theorem~\ref{thm:eufcma_accounting}(2); probabilistic/QROM adversary semantics remain external).
-  \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance, Draft BIP, Live Bitcoin Core
-    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{259/259 public theorems}
+    \texttt{axiom}s), we prove deterministic 1-time $\WOTSC$ forgery-to-hash-break witness
+    extraction directly over executable \texttt{verifyWotsC} (including distinct-input
+    \texttt{WOTSC\_PK} byte-string collisions), BIP-341/360 \texttt{TapBranch} same-path collision
+    and equal-length sibling-merge/collision dichotomies, and abstract fixed-index Merkle+$\WOTSC$ /
+    $d$-layer hypertree structural dichotomies parameterized by an abstract node hash~$H$
+    (Theorem~\ref{thm:eufcma_struct}(1)--(2)); certify symbolic $\mathrm{RatQ}$ advantage
+    telescoping, scalar factoring, and work-factor scaling over externally supplied hop and
+    ROM/QROM query-bound hypotheses (proved non-vacuous via explicit inhabitants;
+    Theorem~\ref{thm:eufcma_struct}(3) and Theorem~\ref{thm:eufcma_accounting}(1)); and certify
+    exact $0.01$-bit tight and conservative chain-hybrid security levels across all 46 profiles
+    under a declared stylized coefficient model (Theorem~\ref{thm:eufcma_accounting}(2);
+    probabilistic/QROM adversary semantics and executable $\mathrm{XMSS}$/$\FORSC$ verification
+    remain external).
+  \item \textbf{Official BIP-341/BIP-350/BIP-360~v0.13.0 Conformance, Draft BIP, Live Bitcoin Core
+    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{261/261 public theorems}
     in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
     \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
-    paired with a Bitcoin-Core-ready Draft BIP (\texttt{bip/bip-p2mr-wotsc.md},
+    including pure-kernel verification of official \texttt{bitcoin/bips} BIP-360~v0.13.0
+    \texttt{p2mr\_construction.json} vectors (\texttt{0xc1}/\texttt{0xfb}) and zero-parity
+    (\texttt{0xc0}/\texttt{0xfa}) rejection, paired with a Draft BIP (\texttt{bip/bip-p2mr-wotsc.md},
     \texttt{OP\_CHECKSIG\_WOTSC} = \texttt{0xbc}), a public experimental Bitcoin Core \texttt{v30.5}
-    branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch~\texttt{p2mr-wotsc}, live \texttt{regtest}
-    mining, 10/10 Rust witness cross-verification, and C++~\texttt{CSHA256} latency benchmarks),
-    end-to-end Bitcoin Core \texttt{P2MR} transaction and witness vectors
-    (\texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json}, 10 positive / 16 negative covering
-    all 8 profiles \texttt{0x01}--\texttt{0x08}), and five independent verification chains
-    (Lean~4.37.0, strict C99 \texttt{-Werror}, pure-stdlib Julia, AST-audited zero-float Python,
-    and a zero-dependency \texttt{\#![forbid(unsafe\_code)]} Rust reference verifier) with
-    \textbf{39/39 negative tamper rejections}.
+    branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch~\texttt{p2mr-wotsc}, aligned with
+    BIP-360~v0.13.0 P2MR consensus rules plus explicitly documented experimental opcode and
+    relay-policy extensions, live \texttt{regtest} mining, 10/10 Rust witness cross-verification,
+    and C++~\texttt{CSHA256} latency benchmarks), end-to-end Bitcoin Core \texttt{P2MR} transaction
+    and witness vectors (\texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json}, 10 positive / 16
+    negative covering all 8 profiles \texttt{0x01}--\texttt{0x08}), and five independent verification
+    chains (Lean~4.37.0, strict C99 \texttt{-Werror}, pure-stdlib Julia, AST-audited zero-float
+    Python, and a zero-dependency \texttt{\#![forbid(unsafe\_code)]} Rust reference verifier) with
+    \textbf{45/45 negative tamper rejections} (6~Lean + 11~C99 + 12~Python + 16~shared Rust/Core).
 \end{enumerate}
 
 \begin{remark}[Formal Security Boundary and Classical vs.\ Quantum Security]
@@ -273,16 +285,18 @@ enumeration over $\mathcal{G}$ is computed and brute-force-verified in standalon
 and independently validity-checked per point in Julia and Python, rather than proved exhaustive
 inside Lean~4), (c)~exact zero-float
 rational $\FORSC$ $r$-forgery probability upper bounds (with universally proved dyadic, Bernoulli,
-and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360 \texttt{TapLeaf},
-\texttt{TapBranch}, \texttt{CompactSize}, and \texttt{bc1z} hashing, exact deterministic XOF
-bijection, exact message-level $\SHATWO$ invocation counting, and verifier completeness,
-(e)~exact BIP-141 and draft BIP-360 weight and idealized homogeneous 4~MWU throughput accounting,
-and (f)~deterministic point-wise forgery-to-hash-break witness extraction over executable
-verification along fixed leaf-index paths, non-vacuous symbolic $\mathrm{RatQ}$ advantage
-telescoping and work-factor arithmetic, and exact $0.01$-bit integer accounting across all 46
-profiles under a declared stylized coefficient model. Crucially, Lean~4 does \emph{not} formalize
-probabilistic/quantum adversary semantics, oracle reprogramming, Zhandry compressed-oracle proofs,
-or a machine-checked bridge from Layer~A deterministic witnesses to probabilistic EUF-CMA advantage;
+and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360~v0.13.0 \texttt{TapLeaf},
+\texttt{TapBranch}, \texttt{CompactSize}, \texttt{bc1z}, and control-byte LSB (\texttt{c[0] \& 1 == 1})
+hashing/validation, exact deterministic XOF bijection, exact message-level $\SHATWO$ invocation
+counting, and verifier completeness, (e)~exact BIP-141 and draft BIP-360 weight and idealized
+homogeneous 4~MWU throughput accounting, and (f)~deterministic 1-time $\WOTSC$ and
+\texttt{TapBranch} witness extraction, abstract fixed-index Merkle/hypertree structural
+dichotomies, non-vacuous symbolic $\mathrm{RatQ}$ advantage telescoping and work-factor arithmetic,
+and exact $0.01$-bit integer accounting across all 46 profiles under a declared stylized coefficient
+model. Crucially, Lean~4 does \emph{not} formalize probabilistic/quantum adversary semantics,
+oracle reprogramming, Zhandry compressed-oracle proofs, executable wire-level
+$\mathrm{XMSS}$/$\FORSC$ verification, or a machine-checked bridge from Layer~A deterministic
+witnesses to probabilistic EUF-CMA advantage;
 those probabilistic game-hopping reductions, concrete multi-target and fixed-sum message-grinding
 constants, cryptographic uniformity of concrete $\SHATWO$ outputs, and Bitcoin consensus opcode
 standardization remain external assumptions grounded in the hash-based signature
@@ -449,10 +463,10 @@ $2^{128} \le 2^G \cdot N(\mathbf{w}, S)$:
 \begin{enumerate}
   \item At $G \le 2^{20}$ (\texttt{impossibility\_128bit\_l12\_g20}):
     $\binom{4425 + 11}{11} \cdot 2^{20} < 2^{128} \le \binom{4426 + 11}{11} \cdot 2^{20}$,
-    forcing $V \ge V_{\min} = 4{,}426$ universally.
+    forcing $V \ge V_{\mathrm{SB}} = 4{,}426$ universally.
   \item At $G \le 2^{24}$ (\texttt{impossibility\_128bit\_l12\_g24}):
     $\binom{3438 + 11}{11} \cdot 2^{24} < 2^{128} \le \binom{3439 + 11}{11} \cdot 2^{24}$,
-    forcing $V \ge V_{\min} = 3{,}439$ universally.
+    forcing $V \ge V_{\mathrm{SB}} = 3{,}439$ universally.
   \item At AvilaLabs's verification budget $V = 2{,}060$
     (\texttt{impossibility\ub 128bit\ub l12\ub avilalabs\ub 2060\ub g32}):
     $\binom{2060 + 11}{11} \cdot 2^{32} < 2^{128}$, proving that \textbf{no} 12-chain 128-bit
@@ -461,8 +475,10 @@ $2^{128} \le 2^G \cdot N(\mathbf{w}, S)$:
 \end{enumerate}
 \end{theorem}
 
-Theorem~\ref{thm:stars_and_bars} (an inequality under $2^{128} \le 2^G \cdot N$, not an existence
-claim for an achieving tuple) motivates four Lean-certified breakthrough profiles
+Theorem~\ref{thm:stars_and_bars} establishes necessary lower bounds---$V_{\mathrm{SB}} = 4{,}426$ and
+$V_{\mathrm{SB}} = 3{,}439$ are the sharp integer thresholds of the relaxed binomial inequality
+$\binom{V+11}{11} \cdot 2^G \ge 2^{128}$, not claimed to be attained by any finite mixed-radix tuple
+$\mathbf{w}$---and motivates four Lean-certified breakthrough profiles
 (\texttt{WotsCExactDP.lean}, with explicit \texttt{dpCount}/\texttt{countValidSum} continuity
 corollaries and \texttt{bitcoin-p2mr-wotsc/src/script/wotsc.cpp}), explicitly distinguishing
 \emph{domain-uniform grinding} $W/N$ from \emph{raw single-draw XOF rejection-sampling grinding}
@@ -473,7 +489,7 @@ $2^B/N$ (before counter truncation):
     $S_{\max} = 19{,}494$, $c = 4$~B) requires only \textbf{4,461 chain hashes}
     (\textbf{4,463} $\SHATWO$ calls / $4{,}467$ compressions)---cutting $680$ ops ($-13.2\%$)
     vs.\ $1024^{12}$ ($5{,}143$ ops) at identical $196$~B and landing within \textbf{0.79\%} of the
-    universal stars-and-bars limit $V_{\min} = 4{,}426$ (domain-uniform
+    universal stars-and-bars lower bound $V_{\mathrm{SB}} = 4{,}426$ (domain-uniform
     $W/N = 1{,}047{,}952.75 \le 2^{20}$; raw single-draw $2^{129}$ XOF
     $2^{129}/N = 2{,}095{,}886.23 \le 2^{21}$).
   \item \textbf{Profile \texttt{0x06} (\texttt{wots\_128\_fast\_g16\_243B}, $243$~B):}
@@ -627,7 +643,7 @@ integer uniform baselines.
     \bottomrule
   \end{tabular}}
   \vspace{3pt}
-  \parbox{\textwidth}{\scriptsize $^{\ast}$Profiles \texttt{0x05} ($1626^6{\cdot}1625^6$, $V{=}4{,}461$ within $0.79\%$ of $V_{\min}{=}4{,}426$) and \texttt{0x06} ($371^8{\cdot}370^7$, $V{=}1{,}590$) satisfy domain-uniform $W/N \le 2^{20}$ and $\le 2^{16}$ respectively, and exact single-draw $B{=}129$ XOF rejection sampling $2^{129}/N \le 2^{21}$ and $\le 2^{17}$.}
+  \parbox{\textwidth}{\scriptsize $^{\ast}$Profiles \texttt{0x05} ($1626^6{\cdot}1625^6$, $V{=}4{,}461$ within $0.79\%$ of the relaxed stars-and-bars lower bound $V_{\mathrm{SB}}{=}4{,}426$) and \texttt{0x06} ($371^8{\cdot}370^7$, $V{=}1{,}590$) satisfy domain-uniform $W/N \le 2^{20}$ and $\le 2^{16}$ respectively, and exact single-draw $B{=}129$ XOF rejection sampling $2^{129}/N \le 2^{21}$ and $\le 2^{17}$.}
 \end{table}
 
 \begin{table}[t]
@@ -970,20 +986,52 @@ $\mathrm{RatQ}$ composition theorems hold universally:
     explicit tweakable-hash preimage of $\sigma_{1,j}$ at tweak $d_{1,j}-1$ or an explicit
     same-tweak collision $(k, a, b)$ with $d_{1,j} \le k < w_j - 1$, $a \neq b$, and
     $\mathrm{Th}_k(a) = \mathrm{Th}_k(b)$.
-  \item \emph{Deterministic 1-time $\WOTSC$, \texttt{TapBranch}/Merkle, fixed-index $\mathrm{XMSS}$,
-    and fixed-index $d$-layer hypertree witness extraction} (theorems
-    \texttt{\small wotsc\ub forgery\ub implies\ub hash\ub break},
-    \texttt{\small merkle\ub diff\ub leaf\ub implies\ub tapbranch\ub collision},
-    \texttt{\small xmss\ub p2mr\ub forgery\ub implies\ub break}, and
-    \texttt{\small hypertree\ub forgery\ub implies\ub break}):
-    Directly over \texttt{\small P2MRVerifier.\discretionary{}{}{}verifyWotsC}, any distinct-message
-    forgery pair yields an explicit XOF target collision, a \texttt{WOTSC\_PK} compression
-    collision, or a backward-chain preimage/collision. Along a fixed target leaf-index path
-    (\texttt{dirOf idxStar} / \texttt{honestDir k}), induction on Merkle depth $m$ and hypertree
-    depth $d$ constructively extracts an explicit positional Merkle / \texttt{TapBranch} collision,
-    a queried-leaf \texttt{WotsCBreakWitness}, a valid unqueried-leaf $\WOTSC$ forgery, or
-    (for $d$-layer hypertrees) an explicit bottom-layer $\FORSC$ public-key match
-    $\mathrm{forgedRoot}(0) = \mathrm{honestRoot}(0)$.
+  \item \emph{Deterministic 1-time $\WOTSC$ witness extraction, \texttt{TapBranch} collision/merge
+    dichotomy, and abstract fixed-index Merkle/hypertree structural dichotomies:}
+    \begin{itemize}
+      \item \emph{Executable 1-time $\WOTSC$} (\texttt{\small wotsc\ub forgery\ub implies\ub hash\ub break}):
+        Directly over executable \texttt{\small P2MRVerifier.\discretionary{}{}{}verifyWotsC}
+        (which enforces fixed $n$-byte chain elements), for any positive radices $\mathbf{w}$ with
+        $\prod w_i \le 2^B$, $n \le 32$, and any two valid signatures $(m_1, \mathrm{ctr}_1, \sigma_1)$
+        and $(m^\ast, \mathrm{ctr}^\ast, \sigma^\ast)$ with $m^\ast \ne m_1$ under the same
+        $(\mathrm{pk\_seed}, \mathrm{pk\_root})$, Lean~4 constructs an explicit
+        \texttt{WotsCBreakWitness}: an XOF target collision ($m^\ast \ne m_1$ with identical
+        \texttt{xofMsgNat}), a genuine distinct-input \texttt{WOTSC\_PK} byte-string collision
+        (\texttt{tipsStar.flatten} $\ne$ \texttt{tips1.flatten} with identical \texttt{compressPk}),
+        or an index $j$ with $d^\ast_j < d_{1,j}$ and a \texttt{chainStep} preimage of $\sigma_{1,j}$
+        or same-tweak \texttt{chainStep} collision.
+      \item \emph{BIP-341/360 \texttt{TapBranch} and abstract positional Merkle}
+        (\texttt{\small tapbranch\ub same\ub path\ub implies\ub collision},
+        \texttt{\small merkle\ub diff\ub leaf\ub implies\ub tapbranch\ub collision},
+        \texttt{\small merkle\ub positional\ub diff\ub leaf\ub implies\ub collision}):
+        Over executable commutative \texttt{\small fold\discretionary{}{}{}MerklePath}
+        (\texttt{\small tap\discretionary{}{}{}BranchHash}), distinct leaves
+        $\mathrm{leaf}_1 \ne \mathrm{leaf}_2$ matching the same root along the \emph{same}
+        authentication path yield a canonical \texttt{TapBranchCollision}; along \emph{two arbitrary
+        equal-length paths}, they satisfy the exact dichotomy
+        \texttt{\small TapBranch\discretionary{}{}{}SiblingMerge} $\lor$
+        \texttt{\small TapBranch\discretionary{}{}{}Collision} (either the two paths merge
+        as legitimate sibling subtrees of the same committed tree, or a canonical \texttt{TapBranch}
+        collision occurs). Separately, over an \emph{abstract} level-indexed positional node hash
+        $H : \mathbb{N} \to \alpha \to \alpha \to \alpha$ (\texttt{merklePosEval}), distinct leaves
+        sharing a fixed bit-path \texttt{dir} and matching the same root yield an explicit
+        \texttt{\small Positional\discretionary{}{}{}MerkleCollision} for~$H$.
+      \item \emph{Abstract fixed-index Merkle+$\WOTSC$ tree and $d$-layer hypertree dichotomies}
+        (\texttt{\small xmss\ub p2mr\ub forgery\ub implies\ub break},
+        \texttt{\small hypertree\ub forgery\ub implies\ub break}):
+        Parameterized by an \emph{abstract} positional node hash $H$ and externally supplied
+        leaf/layer sequences sharing fixed positional directions (\texttt{dirOf idxStar} /
+        \texttt{honestDir k}), induction establishes a structural case split: either a
+        \texttt{\small Positional\discretionary{}{}{}MerkleCollision} for~$H$, a queried-key \texttt{WotsCBreakWitness} via
+        \texttt{wotsc\ub forgery\ub implies\ub hash\ub break}, an isolated valid executable
+        \texttt{verifyWotsC} transcript under an \emph{unqueried} honest leaf key
+        (\texttt{\small unqueried\discretionary{}{}{}KeyForgery} /
+        \texttt{\small layer\discretionary{}{}{}UnqueriedWots}, not reduced to a hash break
+        inside Lean~4), or (for the $d$-layer sequence) bottom-layer root equality
+        $\mathrm{forgedRoot}(0) = \mathrm{honestRoot}(0)$ (where $\mathrm{honestRoot}(0)$ is an
+        unconstrained abstract byte list; concrete wire-level \texttt{XMSS\_LEAF}/\texttt{XMSS\_NODE}
+        hashing and executable $\FORSC$ verification are not formalized inside Lean~4).
+    \end{itemize}
   \item \emph{Symbolic $\mathrm{RatQ}$ advantage telescoping}
     (\texttt{wotsc\ub 1time\ub euf\ub cma\ub bound}, \texttt{xmss\ub wotsc\ub euf\ub cma\ub bound},
     \texttt{slhdsa\ub c\ub euf\ub cma\ub bound}):
@@ -1080,9 +1128,13 @@ formalization and are explicitly disclaimed as machine-checked theorems:
 oracle-access Turing/quantum machines, oracle reprogramming, or Zhandry's compressed-oracle
 technique, so there is no machine-checked bridge inside Lean~4 from Layer~A's deterministic
 witness-extraction theorems to the probabilistic EUF-CMA advantage in~\eqref{eq:eufcma_master};
-(2)~\emph{Adaptive multi-query and grinding reductions:} Layer~A extracts witnesses along a fixed
-target leaf index (\texttt{dirOf idxStar} / \texttt{honestDir k}), and does not mechanize adaptive
-multi-leaf simulation, $\mathrm{PRF}/\mathrm{PRF}_{\mathrm{msg}}$ game hops, or fixed-sum
+(2)~\emph{Adaptive multi-query, unqueried-leaf, and executable tree/$\FORSC$ boundaries:}
+Layer~A's Merkle+$\WOTSC$ and $d$-layer hypertree theorems take an abstract positional node
+hash~$H$ and externally supplied sequences along fixed directions (\texttt{dirOf idxStar} /
+\texttt{honestDir k}), isolate unqueried-key $\WOTSC$ transcripts without reducing them to a hash
+preimage inside Lean~4, treat $\mathrm{honestRoot}(0)$ as an abstract byte list without formalizing
+executable \texttt{XMSS\_LEAF}/\texttt{XMSS\_NODE} or $\FORSC$ verification, and do not mechanize
+adaptive multi-leaf simulation, $\mathrm{PRF}/\mathrm{PRF}_{\mathrm{msg}}$ game hops, or fixed-sum
 $\WOTSC$ message-grinding subtleties from $\mathrm{SPHINCS{+}C}$~\cite{sphincsc};
 (3)~\emph{Stylized vs.\ concrete reduction constants:} Layer~C's unit weights ($M_{\mathrm{tight}}$)
 and $(w_{\max}-1)$ chain-hybrid weights ($M_{\mathrm{cons}}$) under uniform $(Q+1)$ / $8(Q+1)^2$
@@ -1179,11 +1231,11 @@ mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{259/259} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 100\% audit \\
-    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 5 Core P2MR, 5 XOF, 46 QROM, 1,438 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{261/261} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 6/6 tamper; 100\% audit \\
+    Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 10 Core P2MR, 5 XOF, 46 QROM, 1,438 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
     Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 46 QROM, 1,438 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
-    Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 5 Core P2MR, SB bounds, 46 QROM, 1,438 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper rejections \\
-    Chain 5 & Zero-dep.\ Rust (\texttt{-D warnings}) & \texttt{SHA-256}, \texttt{CompactSize}, \texttt{bc1z}, \texttt{0x01}--\texttt{0x07}/\texttt{259B}/\texttt{XMSS}, 5 Core P2MR & Empty \texttt{[dependencies]}; \texttt{\#![forbid(unsafe\_code)]}; 9/9 neg.\ vectors \\
+    Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 10 Core P2MR, SB bounds, 46 QROM, 1,438 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper + 16/16 Core neg.\ vectors \\
+    Chain 5 & Zero-dep.\ Rust (\texttt{-D warnings}) & \texttt{SHA-256}, \texttt{CompactSize}, \texttt{bc1z}, BIP-360~v0.13.0, 10 Core P2MR (\texttt{0x01}--\texttt{0x08}) & Empty \texttt{[dependencies]}; \texttt{\#![forbid(unsafe\_code)]}; 16/16 neg.\ vectors \\
     \bottomrule
   \end{tabular}}
 \end{table}
@@ -1216,8 +1268,9 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     domain $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$ and exact counter failure bound.
   \item \texttt{StarsAndBarsBound.lean}: Universal binomial equivalence (\texttt{choose\ub eq\ub binom}),
     mixed-radix palindrome symmetry (\texttt{dpCount\ub symm}), structural coefficient domination
-    (\texttt{stars\ub and\ub bars\ub cardinality\ub bound}), and exact 128-bit $\ell{=}12$ impossibility
-    corollaries ($V_{\min}=4{,}426$ at $G \le 2^{20}$, $V_{\min}=3{,}439$ at $G \le 2^{24}$, and
+    (\texttt{stars\ub and\ub bars\ub cardinality\ub bound}), and universal 128-bit $\ell{=}12$
+    relaxed binomial lower-bound corollaries ($V \ge V_{\mathrm{SB}} = 4{,}426$ at $G \le 2^{20}$,
+    $V \ge V_{\mathrm{SB}} = 3{,}439$ at $G \le 2^{24}$, and
     $V \le 2{,}060$ impossible at $G \le 2^{32}$; Theorem~\ref{thm:stars_and_bars}).
   \item \texttt{ForsCRationalBound.lean}: Universal soundness proofs for $\mathrm{RatQ}$
     monotonicity, dyadic repeated squaring (Theorem~\ref{thm:dyadic_sound}), Bernoulli's
@@ -1227,26 +1280,31 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     throughput monotonicity, current BIP-363 $\mathrm{SHRINCS}$ ($548$~B / $48$~B PK) and
     AvilaLabs $\mathrm{P2QOP}$ ($266$~B) baselines, and all six Witness-Economics Inversion
     theorems (Theorem~\ref{thm:inversion}).
-  \item \texttt{P2MRVerifier.lean}: Exact counter-mode $\SHATWO$ XOF digest verification,
-    universal mixed-radix deterministic bijection proof (Theorem~\ref{thm:xof_bijection}, yielding
-    exact uniformity under an idealized uniform random oracle), exact message-level $\SHATWO$
-    invocation counting both as a cost model (\texttt{\small verifyWotsC\ub sha256\ub invocations\ub exact})
-    and via a functionally identical call-counting instrumented execution
-    (\texttt{\small verifyWotsCCounted\ub fst\ub eq\ub verifyWotsC},
+  \item \texttt{P2MRVerifier.lean}: Exact counter-mode $\SHATWO$ XOF digest verification (enforcing
+    fixed $n$-byte chain elements), universal mixed-radix deterministic bijection proof
+    (Theorem~\ref{thm:xof_bijection}, yielding exact uniformity under an idealized uniform random
+    oracle), exact message-level $\SHATWO$ invocation counting both as a cost model
+    (\texttt{\small verifyWotsC\ub sha256\ub invocations\ub exact}) and via a functionally identical
+    call-counting instrumented execution (\texttt{\small verifyWotsCCounted\ub fst\ub eq\ub verifyWotsC},
     \texttt{\small verifyWotsCCounted\ub snd\ub exact\ub of\ub accept}), universal chain-splitting
-    and two-leaf \texttt{P2MR} completeness, live pure-kernel verification of exact-XOF hybrid
-    $\WOTSC$, 2-leaf \texttt{P2MR}, 260-byte long-script, and Bitcoin Core \texttt{P2MR} $196$~B
-    vectors, plus 5/5 pure-kernel negative tamper rejections (including rejecting the non-standard
-    \texttt{P2MRLeaf} tag).
-  \item \texttt{QuantumEUFCMA.lean}: Deterministic structural forgery-to-hash-break witness
-    extraction over executable verification along fixed leaf-index paths
+    and two-leaf \texttt{P2MR} completeness, official BIP-360~v0.13.0 control-block validation
+    (\texttt{verifyP2MRControlBlock}, enforcing mandatory LSB \texttt{c[0] \& 1 == 1}), live
+    pure-kernel verification of exact-XOF hybrid $\WOTSC$, 2-leaf \texttt{P2MR}, 260-byte
+    long-script, Bitcoin Core \texttt{P2MR} $196$~B vectors, and official \texttt{bitcoin/bips}
+    BIP-360~v0.13.0 \texttt{p2mr\ub construction.json} vectors (\texttt{0xc1}/\texttt{0xfb},
+    \texttt{\small official\ub bip360\ub v013\ub test\ub vectors\ub verify}), plus 6/6 pure-kernel negative tamper
+    rejections (including rejecting zero-parity control bytes \texttt{0xc0}/\texttt{0xfa} and the
+    non-standard \texttt{P2MRLeaf} tag).
+  \item \texttt{QuantumEUFCMA.lean}: Deterministic 1-time $\WOTSC$ (with distinct-input
+    \texttt{WOTSC\_PK} byte-string collision) and \texttt{TapBranch} witness extraction plus
+    abstract fixed-index Merkle/hypertree structural dichotomies
     (Theorem~\ref{thm:eufcma_struct}(1)--(2)), non-vacuous symbolic $\mathrm{RatQ}$ ROM/QROM
     advantage composition and centibit work-factor scaling (tight and conservative, zero custom
     axioms), and pure-kernel $0.01$-bit accounting across all 46 profiles under our declared
     stylized coefficient model (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Seven master synthesis theorems (including
     \texttt{master\ub stars\ub and\ub bars\ub and\ub fast\ub verify}) and \texttt{\#print axioms} over all
-    \textbf{259/259 public theorems} (100\% coverage enforced in CI), verified by a multi-line
+    \textbf{261/261 public theorems} (100\% coverage enforced in CI), verified by a multi-line
     parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
@@ -1262,13 +1320,16 @@ public keys, while 33-byte profile-tagged public keys (\texttt{0x21 || tag || pk
 \texttt{tag} $\in \{\texttt{0x01},\dots,\texttt{0x08}\}$) wire all eight profiles (including \texttt{0x05}--\texttt{0x07})
 into \texttt{OP\ub CHECKSIG\ub WOTSC} with zero wire-length ambiguity and $+1~\WU$ witness overhead. Ten complete
 1-in, 2-out SegWit~v2 \texttt{P2MR} transaction and witness test vectors covering all eight profiles
-(with exact BIP-341 script-path \texttt{TapSighash}, canonical \texttt{CompactSize}, \texttt{bc1z} Bech32m addresses,
-\texttt{TapLeaf}/\texttt{TapBranch} Merkle proofs, and sixteen negative tamper cases including non-zero P2MR
-parity~\texttt{0xc1}, cross-tag mismatch \texttt{0x05}$\to$\texttt{0x01}, and unknown tag~\texttt{0x09}) are archived
+(conforming strictly to draft BIP-360~v0.13.0~\cite{bip360}, including mandatory control-byte LSB
+\texttt{c[0] \& 1 == 1} giving \texttt{0xc1} for Tapscript leaf version \texttt{v = c[0] \& 0xfe = 0xc0},
+exact BIP-341/342 script-path \texttt{TapSighash}, canonical \texttt{CompactSize}, \texttt{bc1z} Bech32m
+addresses, \texttt{TapLeaf}/\texttt{TapBranch} Merkle proofs, and sixteen negative tamper cases including
+zero-parity control byte~\texttt{0xc0}, cross-tag mismatch \texttt{0x05}$\to$\texttt{0x01}, and unknown
+tag~\texttt{0x09}) are archived
 in \texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json} (Table~\ref{tab:core_vectors}, byte-for-byte identical to
 \texttt{src/test/data/p2mr\ub wotsc\ub vectors.json} in \texttt{bitcoin-p2mr-wotsc}) and validated bit-for-bit across
-Bitcoin Core~C++, Rust, strict~C99, and zero-float Python (with pure-kernel \texttt{bc1z} and \texttt{P2MR}
-commitment checks in \texttt{P2MRVerifier.lean}).
+Bitcoin Core~C++, Rust, strict~C99, and zero-float Python (with pure-kernel \texttt{bc1z}, \texttt{0xc1}/\texttt{0xfb}
+official BIP-360~v0.13.0 \texttt{p2mr\_construction.json}, and \texttt{P2MR} commitment checks in \texttt{P2MRVerifier.lean}).
 
 \begin{table}[htbp]
   \centering
@@ -1302,12 +1363,17 @@ commitment checks in \texttt{P2MRVerifier.lean}).
 
 To validate consensus-level interoperability and measure real hardware verification latency beyond
 idealized weight formulas, we published an experimental Bitcoin Core~\texttt{v30.5} branch
-implementing BIP-360 \texttt{P2MR} (\texttt{OP\_2}, \texttt{bc1z}/\texttt{bcrt1z}) and
-\texttt{OP\_CHECKSIG\_WOTSC} (\texttt{0xbc}) in native C++20 using Bitcoin Core's
-hardware-accelerated \texttt{CSHA256}~\cite{p2mrwotsc} (\texttt{ivan-fr/bitcoin-p2mr-wotsc},
-branch \texttt{p2mr-wotsc}, wiring all
-8 profiles \texttt{0x01}--\texttt{0x08} directly into \texttt{OP\_CHECKSIG\_WOTSC} via backward-compatible
-32-byte untagged and 33-byte profile-tagged public keys). All 5 \texttt{wotsc\_tests} Boost suites
+implementing draft BIP-360~v0.13.0~\cite{bip360} \texttt{P2MR} (\texttt{OP\_2}, \texttt{bc1z}/\texttt{bcrt1z},
+script-path-only validation, normal depth-zero script execution, mandatory control-byte LSB
+\texttt{(control[0] \& 1) == 1}, and BIP-341/342 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{TapSighash})
+together with two explicitly delimited experimental extensions \emph{outside} BIP-360 itself:
+(i)~redefining Tapscript \texttt{OP\_SUCCESS188} (\texttt{0xbc}) as \texttt{OP\_CHECKSIG\_WOTSC} in
+native C++20 using Bitcoin Core's hardware-accelerated \texttt{CSHA256}~\cite{p2mrwotsc}
+(\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}, wiring all 8 profiles
+\texttt{0x01}--\texttt{0x08} via backward-compatible 32-byte untagged and 33-byte profile-tagged
+public keys), and (ii)~raising the mempool relay-policy stack-item cap for P2MR leaf version
+\texttt{0xc0} from upstream Tapscript's $80$~B to consensus \texttt{MAX\_SCRIPT\_ELEMENT\_SIZE}
+($520$~B) so $196$--$325$~B signatures relay on \texttt{regtest}. All 5 \texttt{wotsc\_tests} Boost suites
 (validating all 10/10 positive and 16/16 negative shared vectors) and a targeted subset of 70 Bitcoin Core
 consensus/script regression suites (75 targeted Boost cases total, not the full upstream
 \texttt{test\_bitcoin} matrix) pass with zero regressions, while the live \texttt{bitcoind -regtest}
@@ -1335,7 +1401,7 @@ from \texttt{test\_bitcoin}.
     Profile & Radices / Mode & Sig (B) & $\SHATWO$ Ops & ARM64 Latency (Rate) & x86\_64 Latency (Rate) & Key Property \\
     \midrule
     \texttt{0x01} (\texttt{196B}) & $1024^{12}$, $b_z{=}8$ ($G{\le}2^{20}$) & $196$ & $5{,}143$ & $153.53~\mu\mathrm{s}$ ($6{,}513$/s) & $356.05~\mu\mathrm{s}$ ($2{,}809$/s) & Live \texttt{regtest} $785~\WU$ / $197~\vB$ \\
-    \texttt{0x05} (\texttt{196B} opt) & $1626^6{\cdot}1625^6$, $b_z{=}0$ & \textbf{196} & \textbf{4,463} & \textbf{136.71~$\mu\mathrm{s}$} ($7{,}315$/s) & \textbf{319.90~$\mu\mathrm{s}$} ($3{,}126$/s) & $-11\%$ CPU; $0.79\%$ of $V_{\min}{=}4{,}426$ \\
+    \texttt{0x05} (\texttt{196B} opt) & $1626^6{\cdot}1625^6$, $b_z{=}0$ & \textbf{196} & \textbf{4,463} & \textbf{136.71~$\mu\mathrm{s}$} ($7{,}315$/s) & \textbf{319.90~$\mu\mathrm{s}$} ($3{,}126$/s) & $-11\%$ CPU; $0.79\%$ of $V_{\mathrm{SB}}{=}4{,}426$ \\
     \texttt{259B} fast & $256^{16}$, $G{\le}2^{12}$ & \textbf{259} & \textbf{1,493} & \textbf{46.05~$\mu\mathrm{s}$} (\textbf{21,717/s}) & \textbf{103.27~$\mu\mathrm{s}$} (\textbf{9,683/s}) & Live \texttt{regtest} $850~\WU$ / $213~\vB$ \\
     \texttt{0x06} (\texttt{243B} fast) & $371^8{\cdot}370^7$, $W/N{\le}2^{16}$ & \textbf{243} & \textbf{1,592} & \textbf{48.26~$\mu\mathrm{s}$} ($20{,}719$/s) & \textbf{119.53~$\mu\mathrm{s}$} ($8{,}366$/s) & Beats P2QOP: $-8.6\%$ B, $-22.7\%$ ops \\
     \texttt{0x07} (\texttt{258B} fast) & $256^{16}$, $G{\le}2^{10}{=}1{,}024$ & \textbf{258} & \textbf{1,804} & \textbf{55.58~$\mu\mathrm{s}$} ($17{,}992$/s) & \textbf{135.18~$\mu\mathrm{s}$} ($7{,}397$/s) & Beats P2QOP: $-3.0\%$ B, $-12.4\%$ ops \\
@@ -1343,10 +1409,11 @@ from \texttt{test\_bitcoin}.
   \end{tabular}}
 \end{table}
 
-\subsection{Independent External Verifiers and 39/39 Negative Tamper Suite}
+\subsection{Independent External Verifiers and 45/45 Negative Tamper Suite}
 
-Beyond Lean~4 and our zero-dependency Rust reference verifier (\texttt{rust\_verifier/}, validating
-all 10 end-to-end Bitcoin Core \texttt{P2MR} vectors across profiles \texttt{0x01}--\texttt{0x08},
+Beyond Lean~4 (6/6 pure-kernel tamper rejections) and our zero-dependency Rust reference verifier
+(\texttt{rust\_verifier/}, validating official BIP-360~v0.13.0 \texttt{p2mr\_construction.json}
+vectors, all 10 end-to-end Bitcoin Core \texttt{P2MR} vectors across profiles \texttt{0x01}--\texttt{0x08},
 16/16 negative tamper vectors, 5 CAVP, 2 BIP-350, 3 interop, 5 exact-XOF vectors, and 24/24 BIP-360 economics rows,
 plus live 10/10 \texttt{regtest} \texttt{verify-witness} cross-verification), our strict C99 toolchain
 (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}) runs both \texttt{c99/reproduce\_pareto}
@@ -1356,15 +1423,15 @@ in $\sim 1.4$~s, plus \texttt{-\/-no-prune-check} confirming bit-for-bit equival
 security levels against a completely unpruned brute-force scan over all 1,586 combined frontier
 points) and \texttt{c99/verify\_btc\_pq\_sigs} (verifying 5/5 NIST CAVP vectors including
 $10^6$ \texttt{'a'}, 2/2 BIP-350 Bech32m vectors, 3/3 BIP-341/BIP-360 interop vectors, 5/5 live
-exact-XOF $\WOTSC$ + \texttt{P2MR} vectors, 5/5 end-to-end Bitcoin Core \texttt{P2MR} vectors,
+exact-XOF $\WOTSC$ + \texttt{P2MR} vectors, all 10/10 end-to-end Bitcoin Core \texttt{P2MR} vectors,
 24/24 BIP-360 economics rows, 46/46 stylized ROM/QROM centibit accounting rows and
-all 3 Stars-and-Bars impossibility thresholds in exact 3,328-bit integer arithmetic, and 11/11 negative tamper rejections including inflating a QROM
+all 3 Stars-and-Bars lower-bound thresholds in exact 3,328-bit integer arithmetic, and 11/11 negative tamper rejections including inflating a QROM
 bound by $+1$~bit or omitting the QROM factor~$8$). Our pure-stdlib Julia verifier parses Lean~4
 sources directly and independently verifies all 33 $\WOTSC$ records, all 1,438 Pareto points, all
 3 Stars-and-Bars thresholds, all 26 $\FORSC$ theorems, all
 46 ROM/QROM accounting theorems, and BIP-341/BIP-360 hashing in exact
 \texttt{BigInt}/\texttt{Rational\{BigInt\}}. Finally, our AST-audited zero-float Python verifier
-validates 7/7 \texttt{data/SHA256SUMS}, all 5 Bitcoin Core \texttt{P2MR} positive vectors + 9/9
+validates 7/7 \texttt{data/SHA256SUMS}, all 10/10 Bitcoin Core \texttt{P2MR} positive vectors + 16/16
 negative vectors, all 3 Stars-and-Bars thresholds, all 1,438 Pareto points, all 46 accounting profiles,
 JSON$\leftrightarrow$Lean$\leftrightarrow$\LaTeX\ synchronization, and 12/12 adversarial tamper
 rejections---specifically including Case~9 (exact XOF digest-domain audit bug), Case~10
@@ -1390,7 +1457,7 @@ $548$~B stateful minimum + $48$~B PK at $3{,}463$~tx/block), or as single-use UT
 Tapscript's 520-byte stack limit). Anchoring every combinatorial invariant, stars-and-bars
 information-theoretic lower bound, deterministic structural witness-extraction theorem, stylized
 ROM/QROM accounting ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
-\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 259/259 pure-kernel
+\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 261/261 pure-kernel
 Lean~4.37.0 proofs and five independent verification chains (including a zero-dependency Rust
 reference verifier) provides a transparent, audit-ready research foundation for post-quantum
 Bitcoin script design.
@@ -1414,7 +1481,9 @@ Bitcoin Improvement Proposal, 2020.
 \bibitem{bip360}
 H.~Beast, E.~Heilman, and I.~Foxen~Duke,
 \emph{BIP-360: Pay-to-Merkle-Root (P2MR)},
-Bitcoin Improvement Proposal Draft, 2025--2026.
+Bitcoin Improvement Proposal Draft, Version~0.13.0 (December~4, 2026;
+\texttt{bitcoin/bips/blob/master/bip-0360.mediawiki} and
+\texttt{bip-0360/ref-impl/common/tests/data/p2mr\_construction.json}), 2025--2026.
 
 \bibitem{bip363}
 M.~Casey, conduition, E.~Heilman, M.~Kudinov, O.~Kurbatov, B.~Nagaev, J.~Nick, and remix7531,

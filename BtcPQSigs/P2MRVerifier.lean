@@ -114,10 +114,12 @@ def evalChains (pkSeed : List Nat) (n : Nat) :
   | idx, st :: sts, cnt :: cnts, x :: xs =>
       chainIter pkSeed idx n st cnt x :: evalChains pkSeed n (idx + 1) sts cnts xs
 
-/-- Pure-kernel exact-XOF `WOTS+C` verification predicate (ZERO 128-bit truncation!). -/
+/-- Pure-kernel exact-XOF `WOTS+C` verification predicate (ZERO 128-bit truncation,
+    enforcing fixed `n`-byte chain elements matching consensus wire serialization). -/
 def verifyWotsC (radices : List Nat) (bz targetSum n : Nat)
     (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat)) : Bool :=
   if sigChains.length != radices.length then false
+  else if !(sigChains.all (fun s => s.length == n)) then false
   else
     let xofB := xofBitWidth (prodList radices)
     let raw := xofMsgNat pkSeed msg ctr (xofB + bz)
@@ -133,11 +135,21 @@ def foldMerklePath (cur : List Nat) : List (List Nat) → List Nat
   | [] => cur
   | sib :: rest => foldMerklePath (tapBranchHash cur sib) rest
 
-/-- Pure-kernel official BIP-360 P2MR control-block verification (`TapLeaf` + `CompactSize` + `TapBranch`). -/
+/-- Pure-kernel official BIP-360 P2MR leaf-and-Merkle verification (`TapLeaf` + `CompactSize` + `TapBranch`). -/
 def verifyP2MR (expectedRoot : List Nat) (leafVersion : Nat)
     (leafScript : List Nat) (merkleSiblings : List (List Nat)) : Bool :=
   let h0 := tapLeafHash leafVersion leafScript
   foldMerklePath h0 merkleSiblings == expectedRoot
+
+/-- Pure-kernel official BIP-360 v0.13.0 P2MR control-block verification:
+    enforces mandatory control-byte LSB `(controlByte &&& 1) == 1` (e.g., `0xc1` for Tapscript
+    leaf version `0xc0`, `0xfb` for leaf version `0xfa`), extracts `leafVersion = controlByte &&& 0xfe`,
+    checks Merkle depth `≤ 128`, and verifies the `TapLeaf`/`TapBranch` commitment. -/
+def verifyP2MRControlBlock (expectedRoot : List Nat) (controlByte : Nat)
+    (leafScript : List Nat) (merkleSiblings : List (List Nat)) : Bool :=
+  if (controlByte &&& 1) != 1 then false
+  else if merkleSiblings.length > 128 then false
+  else verifyP2MR expectedRoot (controlByte &&& 0xfe) leafScript merkleSiblings
 
 /-! ### Universal Exact-XOF Mixed-Radix Bijection & Uniformity Theorems -/
 
@@ -308,6 +320,7 @@ def evalChainsCounted (pkSeed : List Nat) (n : Nat) :
 def verifyWotsCCounted (radices : List Nat) (bz targetSum n : Nat)
     (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat)) : Bool × Nat :=
   if sigChains.length != radices.length then (false, 0)
+  else if !(sigChains.all (fun s => s.length == n)) then (false, 0)
   else
     let xofB := xofBitWidth (prodList radices)
     let (raw, xofCalls) := xofMsgNatCounted pkSeed msg ctr (xofB + bz)
@@ -389,12 +402,14 @@ theorem verifyWotsCCounted_fst_eq_verifyWotsC (radices : List Nat) (bz targetSum
   unfold verifyWotsCCounted verifyWotsC
   split
   · rfl
-  · simp only [xofMsgNatCounted_spec]
-    cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
-        radices (xofBitWidth (prodList radices)) targetSum with
-    | none => rfl
-    | some digits =>
-        simp [evalChainsCounted_fst]
+  · split
+    · rfl
+    · simp only [xofMsgNatCounted_spec]
+      cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
+          radices (xofBitWidth (prodList radices)) targetSum with
+      | none => rfl
+      | some digits =>
+          simp [evalChainsCounted_fst]
 
 /-- **Instrumented Execution Exact `SHA-256` Invocation Count Theorem**:
 Whenever `verifyWotsC` accepts a signature (with positive radices and `prodList radices ≤ 2^B`),
@@ -413,24 +428,27 @@ theorem verifyWotsCCounted_snd_exact_of_accept (radices : List Nat) (bz targetSu
   by_cases hlen : (sigChains.length != radices.length) = true
   · simp [hlen] at hacc
   · simp only [hlen, Bool.false_eq_true, ↓reduceIte] at hacc ⊢
-    have hlen_eq : sigChains.length = radices.length := by
-      revert hlen; cases h : (sigChains.length == radices.length) <;> simp_all
-    simp only [xofMsgNatCounted_spec]
-    cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
-        radices (xofBitWidth (prodList radices)) targetSum with
-    | none =>
-        simp [hdec] at hacc
-    | some digits =>
-        have hfs : FixedSum radices targetSum digits :=
-          ((decodeDigestXOF_iff radices (xofBitWidth (prodList radices)) targetSum _ digits hpos hB).mp hdec).1
-        have hdig_len : digits.length = radices.length := validDigits_length hfs.1
-        have hcnt_len : (verifySteps radices digits).length = radices.length :=
-          verifySteps_length hdig_len.symm
-        have hev := evalChainsCounted_spec pkSeed n 0 digits (verifySteps radices digits) sigChains
-          (hdig_len.trans hcnt_len.symm) (hcnt_len.trans hlen_eq.symm)
-        simp only [hev]
-        rw [fixedSum_verify_cost_exact hfs]
-        omega
+    by_cases hwid : (!(sigChains.all (fun s => s.length == n))) = true
+    · simp [hwid] at hacc
+    · simp only [hwid, Bool.false_eq_true, ↓reduceIte] at hacc ⊢
+      have hlen_eq : sigChains.length = radices.length := by
+        revert hlen; cases h : (sigChains.length == radices.length) <;> simp_all
+      simp only [xofMsgNatCounted_spec]
+      cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
+          radices (xofBitWidth (prodList radices)) targetSum with
+      | none =>
+          simp [hdec] at hacc
+      | some digits =>
+          have hfs : FixedSum radices targetSum digits :=
+            ((decodeDigestXOF_iff radices (xofBitWidth (prodList radices)) targetSum _ digits hpos hB).mp hdec).1
+          have hdig_len : digits.length = radices.length := validDigits_length hfs.1
+          have hcnt_len : (verifySteps radices digits).length = radices.length :=
+            verifySteps_length hdig_len.symm
+          have hev := evalChainsCounted_spec pkSeed n 0 digits (verifySteps radices digits) sigChains
+            (hdig_len.trans hcnt_len.symm) (hcnt_len.trans hlen_eq.symm)
+          simp only [hev]
+          rw [fixedSum_verify_cost_exact hfs]
+          omega
 
 /-! ### Universal Completeness Theorems -/
 
@@ -534,10 +552,11 @@ theorem live_hybrid_wotsc_verifies :
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot vecSighash vecCtr vecChains = true := by
   decide +kernel
 
-/-- Live 2-leaf official BIP-360 P2MR control block (`TapLeaf` + `TapBranch` + `bc1z`) verifies! -/
+/-- Live 2-leaf official BIP-360 v0.13.0 P2MR control block (`0xc1`, `TapLeaf` + `TapBranch` + `bc1z`) verifies! -/
 theorem live_p2mr_control_block_verifies :
     tapLeafHash 0xc0 vecLeaf1Script = vecLeaf1Hash ∧
     verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [vecLeaf1Hash] = true ∧
+    verifyP2MRControlBlock vecP2MRRoot 0xc1 vecLeaf0Script [vecLeaf1Hash] = true ∧
     p2mrBech32mAddress vecP2MRRoot = "bc1zs6enhc0pg5qag79jte26rcszvxykkkrdkphtswws868yp0gq8g0qs489q6" := by
   decide +kernel
 
@@ -603,16 +622,69 @@ def coreVec196RootM1 : List Nat := [
 ]
 
 /-- Pure-kernel verification of the end-to-end Bitcoin Core `P2MR_WOTSC_196B_m0_SingleLeaf` and
-    `P2MR_WOTSC_196B_m1_TwoLeaf` vectors from `data/bitcoin_core_p2mr_vectors.json` (`TapLeaf`,
-    `TapBranch`, `p2mrScriptPubKey`, and `bc1z` Bech32m address). -/
+    `P2MR_WOTSC_196B_m1_TwoLeaf` vectors from `data/bitcoin_core_p2mr_vectors.json` (`0xc1` control byte,
+    `TapLeaf`, `TapBranch`, `p2mrScriptPubKey`, and `bc1z` Bech32m address). -/
 theorem live_bitcoin_core_p2mr_196B_witness_verifies :
     coreVec196Leaf0.length = 34 ∧
-    verifyP2MR coreVec196RootM0 0xc0 coreVec196Leaf0 [] = true ∧
+    verifyP2MRControlBlock coreVec196RootM0 0xc1 coreVec196Leaf0 [] = true ∧
     p2mrBech32mAddress coreVec196RootM0 =
       "bc1zfyxcyv9qt8lhy9ard89nyafude9suga6ra9ufje4dw3qpc988mfq276eax" ∧
-    verifyP2MR coreVec196RootM1 0xc0 coreVec196M1Leaf0 [vecLeaf1Hash] = true ∧
+    verifyP2MRControlBlock coreVec196RootM1 0xc1 coreVec196M1Leaf0 [vecLeaf1Hash] = true ∧
     p2mrBech32mAddress coreVec196RootM1 =
       "bc1z6tavfyam0chqgq3px2efk32jc9kf0nvsqhvrnws2suspzjm4trws79gfwr" := by
+  decide +kernel
+
+/-! ### Official `bitcoin/bips` BIP-360 v0.13.0 `p2mr_construction.json` Test Vectors & Mandatory `c[0] & 1 == 1` Rule -/
+
+def bip360SingleLeafScript : List Nat := [
+  0x20,
+  0xb6, 0x17, 0x29, 0x85, 0x52, 0xa7, 0x2a, 0xde, 0x07, 0x06, 0x67, 0xe8, 0x6c, 0xa6, 0x3b, 0x8f,
+  0x57, 0x89, 0xa9, 0xfe, 0x87, 0x31, 0xef, 0x91, 0x20, 0x2a, 0x91, 0xc9, 0xf3, 0x45, 0x90, 0x07,
+  0xac
+]
+def bip360SingleLeafRoot : List Nat := [
+  0xc5, 0x25, 0x71, 0x4a, 0x7f, 0x49, 0xc2, 0x8a, 0xed, 0xbb, 0xba, 0x78, 0xc0, 0x05, 0x93, 0x1a,
+  0x81, 0xc2, 0x34, 0xb2, 0xf6, 0xc9, 0x9a, 0x73, 0xe4, 0xd0, 0x60, 0x82, 0xad, 0xc8, 0xbf, 0x2b
+]
+def bip360DiffVerLeaf0Script : List Nat := [
+  0x20,
+  0x38, 0x76, 0x71, 0x35, 0x3e, 0x27, 0x32, 0x64, 0xc4, 0x95, 0x65, 0x6e, 0x27, 0xe3, 0x9b, 0xa8,
+  0x99, 0xea, 0x8f, 0xee, 0x3b, 0xb6, 0x9f, 0xb2, 0xa6, 0x80, 0xe2, 0x20, 0x93, 0x44, 0x7d, 0x48,
+  0xac
+]
+def bip360DiffVerLeaf1Script : List Nat := [0x06, 0x42, 0x49, 0x50, 0x33, 0x34, 0x31]
+def bip360DiffVerLeaf0Hash : List Nat := [
+  0x8a, 0xd6, 0x9e, 0xc7, 0xcf, 0x41, 0xc2, 0xa4, 0x00, 0x1f, 0xd1, 0xf7, 0x38, 0xbf, 0x1e, 0x50,
+  0x5c, 0xe2, 0x27, 0x7a, 0xcd, 0xca, 0xa6, 0x3f, 0xe4, 0x76, 0x51, 0x92, 0x49, 0x7f, 0x47, 0xa7
+]
+def bip360DiffVerLeaf1Hash : List Nat := [
+  0xf2, 0x24, 0xa9, 0x23, 0xcd, 0x00, 0x21, 0xab, 0x20, 0x2a, 0xb1, 0x39, 0xcc, 0x56, 0x80, 0x2d,
+  0xdb, 0x92, 0xdc, 0xfc, 0x17, 0x2b, 0x92, 0x12, 0x26, 0x1a, 0x53, 0x9d, 0xf7, 0x9a, 0x11, 0x2a
+]
+def bip360DiffVerRoot : List Nat := [
+  0x6c, 0x2d, 0xc1, 0x06, 0xab, 0x81, 0x6b, 0x73, 0xf9, 0xd0, 0x7e, 0x3c, 0xd1, 0xef, 0x2c, 0x8c,
+  0x12, 0x56, 0xf5, 0x19, 0x74, 0x8e, 0x08, 0x13, 0xe4, 0xed, 0xd2, 0x40, 0x5d, 0x27, 0x7b, 0xef
+]
+
+/-- Pure-kernel verification of official `bitcoin/bips` BIP-360 v0.13.0 `p2mr_construction.json`
+    vectors (`p2mr_single_leaf_script_tree` with control byte `0xc1` and
+    `p2mr_different_version_leaves` with control bytes `0xc1` and `0xfb`). -/
+theorem official_bip360_v013_test_vectors_verify :
+    verifyP2MRControlBlock bip360SingleLeafRoot 0xc1 bip360SingleLeafScript [] = true ∧
+    p2mrBech32mAddress bip360SingleLeafRoot =
+      "bc1zc5jhzjnlf8pg4mdmhfuvqpvnr2quyd9j7mye5uly6psg9twghu4ssr0v9k" ∧
+    verifyP2MRControlBlock bip360DiffVerRoot 0xc1 bip360DiffVerLeaf0Script [bip360DiffVerLeaf1Hash] = true ∧
+    verifyP2MRControlBlock bip360DiffVerRoot 0xfb bip360DiffVerLeaf1Script [bip360DiffVerLeaf0Hash] = true ∧
+    p2mrBech32mAddress bip360DiffVerRoot =
+      "bc1zdskuzp4ts94h87ws0c7drmev3sf9dagewj8qsylyahfyqhf800hsam4d6e" := by
+  decide +kernel
+
+/-- Negative tamper test 6 (pure kernel): BIP-360 v0.13.0 mandates `c[0] & 1 == 1`, so zero parity
+    bit control bytes (`0xc0`, `0xfa`) are strictly REJECTED. -/
+theorem tamper_zero_parity_control_byte_rejected :
+    verifyP2MRControlBlock bip360SingleLeafRoot 0xc0 bip360SingleLeafScript [] = false ∧
+    verifyP2MRControlBlock bip360DiffVerRoot 0xfa bip360DiffVerLeaf1Script [bip360DiffVerLeaf0Hash] = false ∧
+    verifyP2MRControlBlock coreVec196RootM0 0xc0 coreVec196Leaf0 [] = false := by
   decide +kernel
 
 end BtcPQSigs.P2MRVerifier

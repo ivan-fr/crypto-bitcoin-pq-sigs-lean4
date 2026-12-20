@@ -251,7 +251,7 @@ static int p2mr_verify_control_block(const uint8_t expected_root[32],
                                      const uint8_t *leaf_script, size_t leaf_script_len,
                                      const uint8_t *cb, size_t cb_len) {
     if (cb_len < 1 || ((cb_len - 1) % 32) != 0) return 0;
-    if ((cb[0] & 0x01U) != 0U) return 0; /* BIP-360 P2MR requires zero parity bit */
+    if ((cb[0] & 0x01U) != 1U) return 0; /* Official BIP-360 v0.13.0 P2MR mandates c[0] & 1 == 1 */
     uint8_t leaf_version = (uint8_t)(cb[0] & 0xfeU);
     uint8_t cur[32];
     tap_leaf_hash(leaf_version, leaf_script, leaf_script_len, cur);
@@ -1397,13 +1397,13 @@ int main(void) {
             free(core_json);
             return 1;
         }
-        /* Negative tamper: non-zero BIP-360 parity bit (0xc1) MUST fail */
+        /* Negative tamper: zero BIP-360 v0.13.0 parity bit (0xc0) MUST fail */
         {
             uint8_t bad_cb[64];
             memcpy(bad_cb, cb, cb_len);
-            bad_cb[0] |= 0x01U;
+            bad_cb[0] &= 0xfeU;
             if (p2mr_verify_control_block(root, leaf, l_len, bad_cb, cb_len)) {
-                fprintf(stderr, "FAIL: non-zero P2MR parity bit accepted on %s\n", name);
+                fprintf(stderr, "FAIL: zero P2MR parity bit accepted on %s\n", name);
                 free(core_json);
                 return 1;
             }
@@ -1483,7 +1483,7 @@ int main(void) {
             return 1;
         }
     }
-    printf("[PASS] Chain 2F: Verified all 3 Stars-and-Bars impossibility thresholds (V_min=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B.\n");
+    printf("[PASS] Chain 2F: Verified all 3 Stars-and-Bars relaxed lower-bound thresholds (V_SB=4426/3439, AvilaLabs 2060 impossible @ G<=2^32) + profiles 0x05/0x06/0x07/259B.\n");
     printf("[PASS] Chain 2G: All 11/11 adversarial tamper rejection tests passed (incl. QROM +1-bit inflation & factor-8 omission).\n");
     return 0;
 }

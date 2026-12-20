@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on ALL 259/259 Public Theorems — 100% Coverage Across All 9 Modules)
+# Pure-Kernel Axiom Audit (`#print axioms` on ALL 261/261 Public Theorems — 100% Coverage Across All 9 Modules)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -167,7 +167,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.Bip360Economics.bip360_m1_flagship_exact
 #print axioms BtcPQSigs.Bip360Economics.fast_verify_p2mr_weights_exact
 
--- 6. Exact-XOF Bijection, Instrumented SHA-256 Invocation Count, P2MR Completeness & Live Kernel Verification (21 theorems)
+-- 6. Exact-XOF Bijection, Instrumented SHA-256 Invocation Count, P2MR Completeness & Live Kernel Verification (23 theorems)
 #print axioms BtcPQSigs.P2MRVerifier.reconstructNat_lt_prodList
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_reconstructNat
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_valid
@@ -189,6 +189,8 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.P2MRVerifier.tamper_merkle_sibling_rejected
 #print axioms BtcPQSigs.P2MRVerifier.tamper_legacy_tag_rejected
 #print axioms BtcPQSigs.P2MRVerifier.live_bitcoin_core_p2mr_196B_witness_verifies
+#print axioms BtcPQSigs.P2MRVerifier.official_bip360_v013_test_vectors_verify
+#print axioms BtcPQSigs.P2MRVerifier.tamper_zero_parity_control_byte_rejected
 
 -- 7. Deterministic Structural Witness Extraction, Non-Vacuity & Symbolic ROM/QROM Bounds (38 universal theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.list_componentwiseLe_of_forall_getD

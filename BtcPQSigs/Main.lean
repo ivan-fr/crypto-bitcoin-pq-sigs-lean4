@@ -8,7 +8,7 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.2`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.3`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
 stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,
@@ -121,29 +121,35 @@ theorem master_bip360_witness_inversion :
    baseline_avilalabs_p2qop_exact.2.2.1,
    baseline_avilalabs_p2qop_exact.2.2.2⟩
 
-/-- **Master Theorem 5 (End-to-End Official BIP-341/BIP-350/BIP-360 & Exact-XOF Verification)**:
-Unifies official `TapLeaf`/`TapBranch`/`CompactSize`/`bc1z`, live exact-XOF hybrid `WOTS+C`
-+ 2-leaf P2MR verification, 260-byte long-script 3-byte `CompactSize` verification, and
-5/5 pure-kernel negative tamper rejection proofs. -/
+/-- **Master Theorem 5 (End-to-End Official BIP-341/BIP-350/BIP-360 v0.13.0 & Exact-XOF Verification)**:
+Unifies official `TapLeaf`/`TapBranch`/`CompactSize`/`bc1z`, BIP-360 v0.13.0 mandatory control-byte
+LSB `c[0] & 1 == 1` (`0xc1`/`0xfb`), live exact-XOF hybrid `WOTS+C` + 2-leaf P2MR verification,
+official `bitcoin/bips` `p2mr_construction.json` test vectors, 260-byte long-script 3-byte
+`CompactSize` verification, and 6/6 pure-kernel negative tamper rejection proofs (including rejecting
+zero-parity control bytes `0xc0`/`0xfa`). -/
 theorem master_sha256_and_p2mr_e2e :
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot vecSighash vecCtr vecChains = true ∧
-    verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [vecLeaf1Hash] = true ∧
+    verifyP2MRControlBlock vecP2MRRoot 0xc1 vecLeaf0Script [vecLeaf1Hash] = true ∧
+    verifyP2MRControlBlock bip360SingleLeafRoot 0xc1 bip360SingleLeafScript [] = true ∧
     verifyP2MR vecAuditOpaqueRoot 0xc0 vecLeaf0Script [vecOpaqueSibling] = true ∧
     verifyP2MR vecLongScriptRoot 0xc0 vecLongScript260 [vecOpaqueSibling] = true ∧
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot (0xfc :: vecSighash.tail) vecCtr vecChains = false ∧
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot vecSighash vecCtr ([0xf0, 0x66] :: vecChains.tail) = false ∧
     verifyWotsC vecRadices 6 10 2 vecPkSeed vecPkRoot vecSighash (vecCtr + 1) vecChains = false ∧
     verifyP2MR vecP2MRRoot 0xc0 vecLeaf0Script [0x5a :: vecLeaf1Hash.tail] = false ∧
+    verifyP2MRControlBlock bip360SingleLeafRoot 0xc0 bip360SingleLeafScript [] = false ∧
     taggedHash "P2MRLeaf" (0xc0 :: encodeCompactSize vecLeaf0Script.length ++ vecLeaf0Script) ≠
       tapLeafHash 0xc0 vecLeaf0Script :=
   ⟨live_hybrid_wotsc_verifies,
-   live_p2mr_control_block_verifies.2.1,
+   live_p2mr_control_block_verifies.2.2.1,
+   official_bip360_v013_test_vectors_verify.1,
    live_p2mr_audit_and_long_script_verify.1,
    live_p2mr_audit_and_long_script_verify.2,
    tamper_sighash_rejected,
    tamper_chain_rejected,
    tamper_counter_rejected,
    tamper_merkle_sibling_rejected,
+   tamper_zero_parity_control_byte_rejected.1,
    tamper_legacy_tag_rejected⟩
 
 /-- **Master Theorem 6 (Symbolic QROM Composition & Bit-Exact Stylized Security Accounting)**:
@@ -189,8 +195,8 @@ theorem master_quantum_euf_cma_and_accounting
 Unifies the universal mixed-radix stars-and-bars cardinality upper bound
 `N(ws, S) <= choose (V + l - 1) (l - 1)`, the universal inclusion-exclusion-to-DP equivalence
 `ieCountHybrid w1 l1 w2 l2 S = countValidSum (replicate l1 w1 ++ replicate l2 w2) S`,
-the exact `196 B` (`l = 12`) impossibility corollaries (`V_min = 4,426` at `G <= 2^20`,
-`V_min = 3,439` at `G <= 2^24`, and `V = 2,060` impossible at `G <= 2^32`), and exact certification
+the universal `196 B` (`l = 12`) relaxed stars-and-bars lower-bound corollaries (`V_SB = 4,426` at `G <= 2^20`,
+`V_SB = 3,439` at `G <= 2^24`, and `V = 2,060` impossible at `G <= 2^32`), and exact certification
 + `countValidSum` continuity of profiles `0x05` (`196 B`, `4,463` ops), `0x06` (`243 B`, `1,592` ops),
 `0x07` (`258 B`, `1,804` ops), and `259 B` (`1,493` ops). -/
 theorem master_stars_and_bars_and_fast_verify
