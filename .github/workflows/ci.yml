@@ -1,4 +1,4 @@
-name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.5.1)
+name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.5.2)
 
 on:
   push:
@@ -96,7 +96,7 @@ jobs:
           EOF
 
   c99-verifier:
-    name: "Chain 2 — Strict C99 (-Werror) BIP-360 & QROM Verifier (11/11 Tamper) & 1,439-Point Pareto"
+    name: "Chain 2 — Strict C99 (-Werror) BIP-360 & QROM Verifier (11/11 Tamper) & 1,439/1,436 Pareto"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +109,7 @@ jobs:
           ./c99/reproduce_pareto --no-prune-check
 
   julia-verifier:
-    name: "Chain 3 — Pure-Stdlib Julia Exact BigInt/Rational Direct-Lean & 1,439-Point Pareto Verifier"
+    name: "Chain 3 — Pure-Stdlib Julia Exact BigInt/Rational Direct-Lean & 1,439/1,436 Pareto Verifier"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

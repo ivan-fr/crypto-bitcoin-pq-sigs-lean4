@@ -931,8 +931,27 @@ int main(int argc, char **argv) {
             return 1;
         }
         free(existing);
-        printf("[PASS] Chain 2-Pareto: Exhaustively reproduced all %zu/%zu hybrid-dominance Pareto points (128:%u, 160:%u, 192:%u, 256:%u) — 100%% bit-for-bit match with %s!\n",
-               dom_count, dom_count, counts_by_sec[0], counts_by_sec[1], counts_by_sec[2], counts_by_sec[3], path);
+        size_t distinct_count = 0;
+        for (size_t i = 0; i < dom_count; ++i) {
+            int dup = 0;
+            for (size_t j = 0; j < i; ++j) {
+                if (doms[i].sec_bits == doms[j].sec_bits &&
+                    cand_equal(&doms[i].hybrid, &doms[j].hybrid)) {
+                    dup = 1;
+                    break;
+                }
+            }
+            if (!dup) distinct_count++;
+        }
+        if (dom_count != 1439U || distinct_count != 1436U) {
+            fprintf(stderr, "FAIL: expected 1439 slice entries / 1436 distinct hybrid tuples, got %zu / %zu!\n",
+                    dom_count, distinct_count);
+            free(sb.data);
+            free(doms);
+            return 1;
+        }
+        printf("[PASS] Chain 2-Pareto: Exhaustively reproduced all %zu/%zu slice-level hybrid-dominance entries (%zu distinct hybrid tuples; 128:%u, 160:%u, 192:%u, 256:%u) — 100%% bit-for-bit match with %s!\n",
+               dom_count, dom_count, distinct_count, counts_by_sec[0], counts_by_sec[1], counts_by_sec[2], counts_by_sec[3], path);
     }
 
     free(sb.data);

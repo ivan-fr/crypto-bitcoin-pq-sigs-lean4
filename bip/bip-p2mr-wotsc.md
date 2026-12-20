@@ -17,7 +17,7 @@ This document specifies `OP_CHECKSIG_WOTSC` (`0xbc`, redefining Tapscript `OP_SU
 
 BIP-360 `P2MR` removes Taproot's exposed key-path public key by committing outputs solely to a 32-byte Merkle root (`OP_2 <32B root>`), eliminating long-exposure quantum key harvesting. However, BIP-360 itself defines no post-quantum signature opcode, and revealing a public key inside a `P2MR` witness leaf script penalizes lattice schemes (`ML-DSA-44`: `1,312 B` PK + `2,420 B` sig; `FALCON-512`: `897 B` PK + `666 B` sig) relative to 32-byte hash-based keys.
 
-Pure-`SHA-256` hash-based signatures require no new algebraic hardness assumptions, no floating-point Gaussian sampling, and reuse Bitcoin's existing consensus hash primitive. By pairing exact counter-mode `SHA-256` XOF digest decoding with power-of-two hybrid radices and asymmetric fixed-sum slices, `WOTS+C` (`196 B`–`243 B`) and stateful `XMSS-WOTS+C` (`325 B`, `q = 256`) achieve 197–237 vB for standard 1-in, 2-out `P2MR` transactions while remaining under Tapscript's 520-byte stack element limit.
+Pure-`SHA-256` hash-based signatures require no new algebraic hardness assumptions, no floating-point Gaussian sampling, and reuse Bitcoin's existing consensus hash primitive. By pairing exact counter-mode `SHA-256` XOF digest decoding with power-of-two hybrid radices and asymmetric fixed-sum slices, `WOTS+C` (`196 B`–`259 B`) and stateful `XMSS-WOTS+C` (`325 B`, `q = 256`) achieve 197–237 vB for standard 1-in, 2-out `P2MR` transactions while remaining under Tapscript's 520-byte stack element limit.
 
 ## Specification
 
@@ -33,7 +33,7 @@ This proposal builds directly on BIP-341, BIP-342, BIP-350, and draft BIP-360 (`
 
 ### 2. Tapscript Leaf Version and `OP_CHECKSIG_WOTSC` (`0xbc`)
 
-- **Leaf version:** Standard Tapscript `0xc0` (all four profiles below are `<= 325 B <= 520 B`, requiring no change to `MAX_SCRIPT_ELEMENT_SIZE`). Future stateless `BTC-SLH-DSA-C` profiles (`> 520 B`) are deferred to a separate leaf version (e.g., `0xc2`) that lifts the 520-byte element limit.
+- **Leaf version:** Standard Tapscript `0xc0` (all five primary profiles below—as well as the `0x05`–`0x07` extensions—are `<= 325 B <= 520 B`, requiring no change to `MAX_SCRIPT_ELEMENT_SIZE`). Future stateless `BTC-SLH-DSA-C` profiles (`> 520 B`) are deferred to a separate leaf version (e.g., `0xc2`) that lifts the 520-byte element limit.
 - **Opcode:** `0xbc` (previously `OP_SUCCESS188` in BIP-342 Tapscript `0xc0`) is redefined as `OP_CHECKSIG_WOTSC`.
 - **Canonical leaf script (34 bytes):**
   ```text
@@ -75,7 +75,7 @@ Also certified in Lean 4 (`WotsCExactDP.lean`, `StarsAndBarsBound.lean`), implem
 
 By our Lean-proved universal **Stars-and-Bars Information-Theoretic Lower Bound** (`StarsAndBarsBound.lean`), ANY 12-chain (`196 B`) 128-bit fixed-sum `WOTS+C` scheme requires at least `V_min = 4,426` chain hashes at `G <= 2^20` and `V_min = 3,439` at `G <= 2^24` (and `V <= 2,060` is mathematically impossible for any `G <= 2^32`). Profile `0x05` (`4,461` chain hashes) lands within **`0.79%`** of the universal `4,426` limit, while `0x06`, `0x07`, and `259 B` strictly dominate AvilaLabs `P2QOP` (`266 B` / `~2,060` compressions) on **both** size and verification cost simultaneously (noting that compression counts include message + root compression excluding transaction validation, and no common comparative benchmark or equivalence of full protocol guarantees is claimed).
 
-#### 3.1 `WOTS+C` Wire Layout (`196 B`, `211 B`, `243 B`)
+#### 3.1 `WOTS+C` Wire Layout (`196 B`, `211 B`, `243 B`, `259 B`, plus `0x05`–`0x07`)
 
 ```text
 raw_sig = ctr_be (c bytes) || sigma_0 (16 B) || sigma_1 (16 B) || ... || sigma_{l-1} (16 B)
@@ -163,13 +163,13 @@ Raw signature byte size alone does **not** determine protocol suitability; schem
 | **Ours: `WOTS+C` (`259 B`, `G<=2^12` fast)** | `SHA-256` only | 32 | **259** | **213** (`4,705`) | 1-time fast consensus (`256^16`, `W/N = 2^128/N <= 4,096`, **`1,493` ops**, **`46.05 µs`** ARM64 / `21,717/s`; QROM `61.33` T / `58.49` C); live in `bitcoin-p2mr-wotsc` |
 | **AvilaLabs `P2QOP` (W-leaf)** | `SHA-256` (W) + `secp256k1` (E) | 32 | `266` | `215` (`4,667`)\* | 1-time `16×256` (`S = 2040`, `~748` avg grinding, `~2,060` verify ops); \*native witness-v3 `P2QOP` (`h = 2` 4-key tree) is `126.25 vB`/input (`~222 vB` 1-in 2-out), with `66.00 vB` Schnorr E-path, `41.75 vB` tx-wide followers (`0x04`), dated recovery, and an experimental Bitcoin Core branch |
 | **Ours: `XMSS-WOTS+C` (`q = 256`)** | `SHA-256` only | 32 | **325** | **229** (`4,366`) | Stateful 256-leaf tree (`5,151` verify ops); pair with a stateless recovery leaf in `P2MR` for backup safety |
-| **`SHRINCS` (BIP-363 Current Spec)** | `SHA-256` only | 48 | `548`–`4,615` (sf) / `5,777` (sl) | `289` (`3,463`) / `1,596` (`626`) | Revised from earlier Aug 2026 `324 B` draft to `48 B` PK and `548 B` min (`w = 16`, 32 chains) for lower verify ops/byte; built-in `5,777 B` stateless fallback protects against lost state |
+| **`SHRINCS` (BIP-363 v0.2.0)** | `SHA-256` only | 48 | `548`–`4,615` (sf) / `5,777` (sl) | `289` (`3,463`) / `1,596` (`626`) | BIP-363 v0.2.0 (`bitcoin/bips` PR #2407 / `SHRINCS/shrincs-bip`, Dec. 2026): `48 B` PK, `548–4,615 B` stateful FXMSS (`w = 16`, 32 chains, `255–509` compressions), and `5,777 B` stateless SLH-DSA (`q = 2^40`, `467–2,792` compressions), superseding the Aug. 2026 `324 B` draft |
 | **`FALCON-512` (FN-DSA)** | NTRU Lattice + FFT | 897 | `666` | `532` (`1,881`) | Stateless; relies on lattice hardness + floating-point Gaussian sampling; exceeds 520 B element limit |
 | **`ML-DSA-44` (FIPS 204)** | Module-LWE / SIS | 1,312 | `2,420` | `1,074` (`931`) | Stateless NIST Cat-2 standard; large PK penalizes BIP-360 P2MR witnesses |
 | **`SLH-DSA-SHA2-128s` (FIPS 205)** | `SHA-256` only | 32 | `7,856` | `2,112` (`473`) | Stateless NIST standard (`q = 2^64`), zero grinding, highest block-space cost |
 
 ## Security & Operational Considerations
 
-1. **Strict one-time / stateful discipline:** A `WOTS+C` key (`196 B`, `211 B`, `243 B`) MUST NEVER sign two distinct sighashes. Wallets requiring Replace-by-Fee (RBF), multi-device signing, or seed-only recovery MUST use either stateful `XMSS-WOTS+C` (`325 B`, `q = 256`) with durable monotonic counters and fee-bump anchors (P2A / TRUC), a `SHRINCS`-style stateless fallback leaf inside the `P2MR` Merkle tree, or a fully stateless `BTC-SLH-DSA-C` leaf.
+1. **Strict one-time / stateful discipline:** A `WOTS+C` key (`196 B`, `211 B`, `243 B`, `258 B`, `259 B`) MUST NEVER sign two distinct sighashes. Wallets requiring Replace-by-Fee (RBF), multi-device signing, or seed-only recovery MUST use either stateful `XMSS-WOTS+C` (`325 B`, `q = 256`) with durable monotonic counters and fee-bump anchors (P2A / TRUC), a `SHRINCS`-style stateless recovery leaf inside the `P2MR` Merkle tree, or a fully stateless `BTC-SLH-DSA-C` leaf.
 2. **Conservative chain-hybrid QROM margin:** As formally proved in `BtcPQSigs/QuantumEUFCMA.lean` across all 46 profiles, high-radix `w = 1024` profiles achieve `61.33` tight QROM bits (matching NIST FIPS 205 `128s` at `61.20` bits) and `57.49` conservative standard-model chain-hybrid QROM bits (`-2.84` bits vs. FIPS 205's `60.33` due to the `1/2 log2(w_max)` chain-hybrid factor), while `0x05` (`w_max = 1626, B = 129`) achieves `61.41` tight / `57.16` conservative QROM bits, `0x06` (`w_max = 371, B = 129`) achieves `61.41` tight / `58.22` conservative QROM bits, and `0x07` / `259 B` (`w_max = 256`) achieve `61.33` tight / `58.49` conservative QROM bits. Deployments prioritizing maximum conservative standard-model margin should select lower-radix certified profiles (e.g., `w <= 64` at `59.47` conservative QROM bits).
 3. **Research status:** This Draft BIP and its reference implementations are research artifacts and have not been audited for mainnet deployment.

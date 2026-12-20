@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,439-Point Pareto Verifier, and LaTeX Table Checker (v1.5.0).
+Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,439/1,436 Pareto Verifier, and LaTeX Table Checker (v1.5.2).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -225,12 +225,18 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
         if str(g_frac.numerator) != rec["grind_ratio_num"] or str(g_frac.denominator) != rec["grind_ratio_den"]:
             raise AssertionError(f"Exact grinding Fraction mismatch in {rec['id']}")
 
-    # Independently verify ALL 1,439 hybrid-dominance Pareto points in exact int/Fraction!
+    # Independently verify ALL 1,439 slice-level hybrid-dominance entries (1,436 distinct tuples) in exact int/Fraction!
     found_466_g8_le_259 = False
+    distinct_hybrid_tuples: set[tuple[int, int, int, int, int, int, int, int]] = set()
     for pt in pdata["points"]:
         sec = pt["security_bits"]
         nb = pt["n_bytes"]
         g_log2 = pt["grind_budget_log2"]
+        hyb = pt["hybrid"]
+        distinct_hybrid_tuples.add((
+            sec, hyb["w1"], hyb["l1"], hyb["w2"], hyb["l2"],
+            hyb["b_z"], hyb["target_sum"], hyb["ctr_bytes"],
+        ))
         if sec == 128 and g_log2 == 8 and pt["hybrid"]["sig_bytes"] == 466:
             if pt["hybrid"]["verif_ops"] > 259:
                 raise AssertionError(
@@ -266,6 +272,10 @@ def verify_wotsc_json_and_pareto(repo_dir: Path) -> tuple[int, int, int]:
                 raise AssertionError("Non-positive Pareto savings")
     if not found_466_g8_le_259:
         raise AssertionError("Missing required 128-bit 466B G<=2^8 zero-pruning frontier point (verif_ops <= 259)")
+    if len(distinct_hybrid_tuples) != 1436:
+        raise AssertionError(
+            f"Expected 1436 distinct hybrid parameter tuples across the 1439 slice entries, got {len(distinct_hybrid_tuples)}"
+        )
 
     # Sync check against Lean WotsCExactDP.lean
     lean_src = repo_dir.joinpath("BtcPQSigs", "WotsCExactDP.lean").read_text(encoding="utf-8")
@@ -1022,6 +1032,7 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("ieCountHybrid", "Universal IE=DP continuity theorem ieCountHybrid_eq_dpCount"),
         ("228", "228 audited Lean 4.37.0 theorems"),
         ("46", "46 certified QROM/ROM accounting profiles"),
+        ("1436", "1,436 distinct hybrid parameter tuples across 1,439 slice entries"),
     ]
     for tok, desc in v150_tokens:
         if tok not in tex_nocomma:
@@ -1032,7 +1043,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.5.1)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.5.2)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")
@@ -1046,7 +1057,7 @@ def main() -> int:
     print(f"[PASS] Chain 4A: All {n_sha}/{n_sha} data/SHA256SUMS entries verified.")
 
     n_wots, n_lean_wots, n_pareto = verify_wotsc_json_and_pareto(args.repo_dir)
-    print(f"[PASS] Chain 4B: Verified {n_wots} flagship/dominance WOTS+C records, {n_lean_wots} Lean tuples & ALL {n_pareto}/1439 certified Pareto points under exact XOF domain.")
+    print(f"[PASS] Chain 4B: Verified {n_wots} flagship/dominance WOTS+C records, {n_lean_wots} Lean tuples & ALL {n_pareto}/1439 slice entries (1436 distinct hybrid tuples) under exact XOF domain.")
 
     n_slh, n_fips = verify_slh_json_and_lean(args.repo_dir)
     print(f"[PASS] Chain 4C: Verified {n_slh} stateless BTC-SLH-DSA-C + {n_fips} FIPS 205 bounds in exact Fraction.")

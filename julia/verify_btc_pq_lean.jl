@@ -202,10 +202,12 @@ function verify_lean_wotsc_and_pareto()
     @assert length(pmatches) == 1439 "Expected 1439 certified Pareto points, got $(length(pmatches))"
 
     found_466_le_259 = false
+    distinct_hybrids = Set{NTuple{8,Int}}()
     for pm in pmatches
         sec, nb, g_log2 = parse.(Int, pm.captures[1:3])
         hw1, hl1, hw2, hl2, hbz, hB, hS, hctr, hsig, hvops = parse.(Int, pm.captures[4:13])
         hnv = parse(BigInt, pm.captures[14])
+        push!(distinct_hybrids, (sec, hw1, hl1, hw2, hl2, hbz, hS, hctr))
         if sec == 128 && g_log2 == 8 && hsig == 466 && hvops <= 259
             found_466_le_259 = true
         end
@@ -231,7 +233,8 @@ function verify_lean_wotsc_and_pareto()
         end
     end
     @assert found_466_le_259 "Regression: 128-bit 466B G<=2^8 frontier point with verif_ops <= 259 missing!"
-    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1439 certified Pareto dominance pairs in exact BigInt/Rational{BigInt}!")
+    @assert length(distinct_hybrids) == 1436 "Expected 1436 distinct hybrid tuples across 1439 slice entries, got $(length(distinct_hybrids))"
+    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1439 slice entries ($(length(distinct_hybrids)) distinct hybrid tuples) in exact BigInt/Rational{BigInt}!")
 end
 
 function verify_lean_fors_c()
