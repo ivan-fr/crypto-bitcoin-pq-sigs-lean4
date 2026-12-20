@@ -1,5 +1,5 @@
 /*
- * Standalone Strictly Zero-Float C99 Exhaustive Pareto Frontier Reproducer (v1.2.0)
+ * Standalone Strictly Zero-Float C99 Exhaustive Pareto Frontier Reproducer (v1.3.0)
  * for Mixed-Radix WOTS+C under the Exact XOF Verifier Domain 2^(B + b_z) <= 2^G * N(w, S).
  *
  * Compile:
@@ -26,14 +26,16 @@
  *       satisfying 2^MAX_BZ * w1^l1 * w2^l2 >= 2^sec — ZERO early break on l1!
  *   - Prefix zero bits: b_z in {0..12} with 2^(b_z) * W >= 2^sec.
  *       [Provably sound reduction: for fixed (w1, l1, w2, l2, c, G), increasing b_z strictly
- *        tightens both lower bounds on N(w, S) without reducing sig_bytes or verif_ops, so the
- *        minimal feasible b_z is mathematically optimal.]
+ *        tightens both lower bounds on N(w, S) and never decreases XOF block count
+ *        m = ceil((B + b_z)/256) without reducing sig_bytes, so the minimal feasible b_z
+ *        is mathematically optimal.]
  *   - Target sum: ALL S in [0, max_s].
  *       [Provably sound reduction: dp[s] = N(w, s) is symmetric (dp[s] = dp[max_s - s]) and
  *        log-concave hence unimodal (convolution of discrete uniform distributions), while
- *        verif_ops = max_s - S + 2 strictly increases as S decreases; therefore scanning S
- *        downward from max_s to ceil(max_s/2) (binary search on lo = max_s - S in [0, floor(max_s/2)])
- *        and taking the FIRST feasible S is mathematically exact.]
+ *        verif_ops = (max_s - S) + ceil((B + b_z) / 256) + 1 (exact SHA-256 invocations)
+ *        strictly increases as S decreases; therefore scanning S downward from max_s to
+ *        ceil(max_s/2) (binary search on lo = max_s - S in [0, floor(max_s/2)]) and taking
+ *        the FIRST feasible S is mathematically exact.]
  *   - Counter width: c in {2, 3, 4} bytes enforcing exact zero-float signing failure bound
  *       1000 * 2^(8c) * N(w, S) >= 44362 * 2^(B + b_z)
  *     (which strictly implies (1 - N / 2^(B + b_z))^(2^(8c)) < 2^(-64))
@@ -435,7 +437,8 @@ static void eval_config(uint32_t n_bytes, uint32_t sec_bits,
 
             /* Provably sound: dp[0..half] is non-decreasing and dp[max_s - lo] = dp[lo].
              * The smallest lo with dp[lo] >= need yields the largest feasible S = max_s - lo,
-             * which uniquely minimizes verif_ops = (max_s - S) + 2 = lo + 2. */
+             * which uniquely minimizes exact SHA-256 invocations
+             * verif_ops = (max_s - S) + ceil((B + b_z)/256) + 1 = lo + ceil(e/256) + 1. */
             uint32_t lo = 0, hi = half;
             while (lo < hi) {
                 uint32_t mid = lo + (hi - lo) / 2U;
@@ -447,7 +450,7 @@ static void eval_config(uint32_t n_bytes, uint32_t sec_bits,
             }
             cand_t c;
             c.sig_bytes = l_tot * n_bytes + ctr;
-            c.verif_ops = lo + 2U;
+            c.verif_ops = lo + ((e + 255U) / 256U) + 1U;
             c.w1 = w1;
             c.l1 = l1;
             c.w2 = w2;
@@ -510,7 +513,7 @@ static void eval_config_bruteforce(uint32_t n_bytes, uint32_t sec_bits,
                 if (found) {
                     cand_t c;
                     c.sig_bytes = l_tot * n_bytes + ctr;
-                    c.verif_ops = (max_s - best_S) + 2U;
+                    c.verif_ops = (max_s - best_S) + ((e + 255U) / 256U) + 1U;
                     c.w1 = w1;
                     c.l1 = l1;
                     c.w2 = w2;
@@ -836,12 +839,13 @@ int main(int argc, char **argv) {
     /* Format deterministic JSON */
     strbuf_t sb;
     sb_init(&sb);
-    char hdr[1536];
+    char hdr[4096];
     snprintf(hdr, sizeof(hdr),
              "{\n"
-             "  \"schema_version\": \"1.2.0\",\n"
-             "  \"description\": \"Truly exhaustive (zero premature pruning) zero-float WOTS+C hybrid-dominance Pareto points under exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S)\",\n"
+             "  \"schema_version\": \"1.3.0\",\n"
+             "  \"description\": \"Truly exhaustive (zero premature pruning) zero-float WOTS+C hybrid-dominance Pareto points under exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S) and exact SHA-256 invocation count (S_max - S) + ceil((B + b_z)/256) + 1\",\n"
              "  \"search_grid\": {\n"
+             "    \"verif_ops_metric\": \"exact SHA-256 message-hash invocations: (S_max - S) + ceil((B + b_z) / 256) + 1\",\n"
              "    \"radix_grid_128\": [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512, 1024],\n"
              "    \"radix_grid_160_192_256\": [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256],\n"
              "    \"uniform_chain_range\": \"all l in [l_min(w), l_0(w) + 4] (verified invariant up to +12)\",\n"
@@ -943,8 +947,8 @@ int main(int argc, char **argv) {
             }
             if (!dup) distinct_count++;
         }
-        if (dom_count != 1439U || distinct_count != 1436U) {
-            fprintf(stderr, "FAIL: expected 1439 slice entries / 1436 distinct hybrid tuples, got %zu / %zu!\n",
+        if (dom_count != 1438U || distinct_count != 1435U) {
+            fprintf(stderr, "FAIL: expected 1438 slice entries / 1435 distinct hybrid tuples, got %zu / %zu!\n",
                     dom_count, distinct_count);
             free(sb.data);
             free(doms);

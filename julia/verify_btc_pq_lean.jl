@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.5.1)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.6.0)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:
@@ -11,8 +11,10 @@ for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds
      - BtcPQSigs/QuantumEUFCMA.lean (46 SecurityProfile defs & 46 exact centibit accounting theorems)
 2. Cross-checks EVERY parsed Lean record, ALL 46 Quantum EUF-CMA / Classical ROM security
    accounting profiles against data/quantum_euf_cma_accounting.json, AND EVERY SINGLE ONE of
-   the 1,439 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json under
-   the exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S) and exact counter failure bound.
+   the 1,438 hybrid-dominance Pareto points (1,435 distinct tuples) in
+   data/wotsc_hybrid_pareto_certified.json under the exact XOF verifier domain
+   2^(B + b_z) <= 2^G * N(w, S), exact SHA-256 invocation count
+   (S_max - S) + ceil((B + b_z)/256) + 1, and exact counter failure bound.
 3. Independently verifies official BIP-341/BIP-360 TapLeaf + CompactSize + TapBranch
    interoperability vectors (164dd6b5... & 260B 3-byte CompactSize) via stdlib SHA.
 =#
@@ -169,7 +171,7 @@ function p2mr_weight_wu(sig_bytes::Int, pk_bytes::Int, m::Int)::Int
 end
 
 # ------------------------------------------------------------------------------
-# 2. Direct Lean Source Parsing & Exact Verification (WOTS+C + 1,439 Pareto Points)
+# 2. Direct Lean Source Parsing & Exact Verification (WOTS+C + 1,438 Pareto Points)
 # ------------------------------------------------------------------------------
 
 function verify_lean_wotsc_and_pareto()
@@ -195,11 +197,11 @@ function verify_lean_wotsc_and_pareto()
         end
     end
 
-    # Cross-check ALL 1,439 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json!
+    # Cross-check ALL 1,438 hybrid-dominance Pareto points in data/wotsc_hybrid_pareto_certified.json!
     pjson = read("data/wotsc_hybrid_pareto_certified.json", String)
     ppat = r"\{\"security_bits\":(\d+),\"n_bytes\":(\d+),\"grind_budget_log2\":(\d+),\"hybrid\":\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\},\"dominance_type\":\"([^\"]+)\",\"best_uniform\":(null|\{\"w1\":(\d+),\"l1\":(\d+),\"w2\":(\d+),\"l2\":(\d+),\"b_z\":(\d+),\"xof_bits\":(\d+),\"target_sum\":(\d+),\"ctr_bytes\":(\d+),\"sig_bytes\":(\d+),\"verif_ops\":(\d+),\"n_valid\":\"(\d+)\"\}),\"verif_savings_ops\":(null|\d+)\}"
     pmatches = collect(eachmatch(ppat, pjson))
-    @assert length(pmatches) == 1439 "Expected 1439 certified Pareto points, got $(length(pmatches))"
+    @assert length(pmatches) == 1438 "Expected 1438 certified Pareto points, got $(length(pmatches))"
 
     found_466_le_259 = false
     distinct_hybrids = Set{NTuple{8,Int}}()
@@ -218,7 +220,7 @@ function verify_lean_wotsc_and_pareto()
         @assert Rational{BigInt}(hxof, hnv) <= Rational{BigInt}(big(1) << g_log2, 1)
         @assert 1000 * (big(1) << (8 * hctr)) * hnv >= 44362 * hxof
         @assert hsig == (hl1 + hl2) * nb + hctr
-        @assert hvops == hl1 * (hw1 - 1) + hl2 * (hw2 - 1) - hS + 2
+        @assert hvops == hl1 * (hw1 - 1) + hl2 * (hw2 - 1) - hS + div(hB + hbz + 255, 256) + 1
 
         if pm.captures[16] != "null"
             uw1, ul1, uw2, ul2, ubz, uB, uS, uctr, usig, uvops = parse.(Int, pm.captures[17:26])
@@ -229,12 +231,13 @@ function verify_lean_wotsc_and_pareto()
             uxof = big(1) << (uB + ubz)
             @assert dp_count_hybrid(uw1, ul1, uw2, ul2, uS) == unv
             @assert Rational{BigInt}(uxof, unv) <= Rational{BigInt}(big(1) << g_log2, 1)
+            @assert uvops == ul1 * (uw1 - 1) + ul2 * (uw2 - 1) - uS + div(uB + ubz + 255, 256) + 1
             @assert usig <= hsig && uvops - hvops == sav && sav > 0
         end
     end
     @assert found_466_le_259 "Regression: 128-bit 466B G<=2^8 frontier point with verif_ops <= 259 missing!"
-    @assert length(distinct_hybrids) == 1436 "Expected 1436 distinct hybrid tuples across 1439 slice entries, got $(length(distinct_hybrids))"
-    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1439 slice entries ($(length(distinct_hybrids)) distinct hybrid tuples) in exact BigInt/Rational{BigInt}!")
+    @assert length(distinct_hybrids) == 1435 "Expected 1435 distinct hybrid tuples across 1438 slice entries, got $(length(distinct_hybrids))"
+    println("[PASS] Chain 3A: Independently verified $(length(records)) Lean WotsCRecord defs + ALL $(length(pmatches))/1438 slice entries ($(length(distinct_hybrids)) distinct hybrid tuples) in exact BigInt/Rational{BigInt}!")
 end
 
 function verify_lean_fors_c()
@@ -442,5 +445,5 @@ verify_lean_fors_c()
 verify_lean_bip360_and_tapleaf()
 verify_lean_quantum_euf_cma()
 verify_stars_and_bars_and_fast_verify()
-println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean, Stars-and-Bars, Quantum EUF-CMA & 1,439-point Pareto audit succeeded.")
+println("[PASS] Chain 3 COMPLETE: Pure-stdlib Julia exact BigInt/Rational{BigInt} direct-Lean, Stars-and-Bars, Quantum EUF-CMA & 1,438-point Pareto audit succeeded.")
 flush(stdout)

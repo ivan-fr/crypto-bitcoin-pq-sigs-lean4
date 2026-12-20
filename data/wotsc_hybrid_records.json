@@ -1,12 +1,12 @@
 {
-  "schema_version": "1.5.0",
+  "schema_version": "1.6.0",
   "description": "Exact zero-float WOTS+C flagship records and hybrid-vs-uniform Pareto dominance certificates under exact XOF verifier domain 2^(B + b_z) <= 2^G * N(w, S)",
   "pareto_dominance_counts": {
     "bits_128": 268,
     "bits_160": 308,
     "bits_192": 371,
-    "bits_256": 492,
-    "total": 1439
+    "bits_256": 491,
+    "total": 1438
   },
   "flagship_records": [
     {

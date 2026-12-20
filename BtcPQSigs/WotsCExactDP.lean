@@ -1114,7 +1114,10 @@ def WotsCRecord.mFull (r : WotsCRecord) : Nat := r.wProd * 2 ^ r.bz
 def WotsCRecord.xofBits (r : WotsCRecord) : Nat := xofBitWidth r.wProd
 def WotsCRecord.xofDomain (r : WotsCRecord) : Nat := 2 ^ (r.xofBits + r.bz)
 def WotsCRecord.maxS (r : WotsCRecord) : Nat := r.l1 * (r.w1 - 1) + r.l2 * (r.w2 - 1)
-def WotsCRecord.verifOps (r : WotsCRecord) : Nat := r.maxS - r.targetSum + 2
+def WotsCRecord.xofBlocks (r : WotsCRecord) : Nat := (r.xofBits + r.bz + 255) / 256
+/-- Exact message-level `SHA-256` invocation count of `verifyWotsC`:
+    `(S_max - S)` chain calls + `ceil((B + b_z) / 256)` XOF calls + `1` `WOTSC_PK` root call. -/
+def WotsCRecord.verifOps (r : WotsCRecord) : Nat := r.maxS - r.targetSum + r.xofBlocks + 1
 def WotsCRecord.sigBytesNoR (r : WotsCRecord) : Nat := (r.l1 + r.l2) * r.nBytes + r.ctrBytes
 def WotsCRecord.nValid (r : WotsCRecord) : Nat := ieCountHybrid r.w1 r.l1 r.w2 r.l2 r.targetSum
 

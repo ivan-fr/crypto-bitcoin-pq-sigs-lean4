@@ -8,13 +8,13 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.5.1`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.0`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
 stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,
-quantum EUF-CMA structural reduction & bit-exact QROM/ROM security accounting, and Bitcoin
-witness-economics theorems into unified master certification theorems verified solely by
-Lean 4.37.0's pure kernel (`[propext, Classical.choice, Quot.sound]`).
+deterministic structural forgery witness extraction, symbolic QROM/ROM security accounting,
+and Bitcoin witness-economics theorems into unified master certification theorems verified
+solely by Lean 4.37.0's pure kernel (`[propext, Classical.choice, Quot.sound]`).
 -/
 
 namespace BtcPQSigs.Main
@@ -146,10 +146,11 @@ theorem master_sha256_and_p2mr_e2e :
    tamper_merkle_sibling_rejected,
    tamper_legacy_tag_rejected⟩
 
-/-- **Master Theorem 6 (Quantum EUF-CMA Security Reduction & Bit-Exact QROM/ROM Accounting)**:
-Unifies universal classical ROM and quantum QROM advantage bounds (`8 (Q + 1)^2 * c.total`)
-with pure-kernel centibit-exact (`0.01`-bit) certifications across flagship 1-time `WOTS+C`,
-stateful `XMSS-WOTS+C`, stateless `BTC-SLH-DSA-C`, and NIST FIPS 205 baselines. -/
+/-- **Master Theorem 6 (Symbolic QROM Composition & Bit-Exact Stylized Security Accounting)**:
+Unifies symbolic `RatQ` QROM advantage aggregation (`8 (Q + 1)^2 * c.total` under `QuantumQROMModel`)
+with pure-kernel centibit-exact (`0.01`-bit) certifications under the declared tight and conservative
+chain-hybrid accounting model across flagship 1-time `WOTS+C`, stateful `XMSS-WOTS+C`, stateless
+`BTC-SLH-DSA-C`, and NIST FIPS 205 baselines. -/
 theorem master_quantum_euf_cma_and_accounting
     (Q : Nat) (c : ProfileCoeffs) (p : PrimAdvantages)
     (hqrom : QuantumQROMModel Q c p) :

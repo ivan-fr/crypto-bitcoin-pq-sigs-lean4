@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on 228 Core, Universal IE=DP, Stars-and-Bars, Reduction, Accounting & Master Theorems)
+# Pure-Kernel Axiom Audit (`#print axioms` on 233 Core, Universal IE=DP, Stars-and-Bars, Witness-Extraction, Accounting & Master Theorems)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -151,12 +151,13 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.Bip360Economics.bip360_m1_flagship_exact
 #print axioms BtcPQSigs.Bip360Economics.fast_verify_p2mr_weights_exact
 
--- 6. Exact-XOF Bijection, P2MR Completeness & Live Kernel Verification (18 theorems)
+-- 6. Exact-XOF Bijection, Exact SHA-256 Invocation Count, P2MR Completeness & Live Kernel Verification (19 theorems)
 #print axioms BtcPQSigs.P2MRVerifier.reconstructNat_lt_prodList
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_reconstructNat
 #print axioms BtcPQSigs.P2MRVerifier.extractDigits_valid
 #print axioms BtcPQSigs.P2MRVerifier.reconstructNat_extractDigits
 #print axioms BtcPQSigs.P2MRVerifier.decodeDigestXOF_iff
+#print axioms BtcPQSigs.P2MRVerifier.verifyWotsC_sha256_invocations_exact
 #print axioms BtcPQSigs.P2MRVerifier.chainIter_add
 #print axioms BtcPQSigs.P2MRVerifier.chainIter_split_valid
 #print axioms BtcPQSigs.P2MRVerifier.evalChains_complete
@@ -171,7 +172,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.P2MRVerifier.tamper_legacy_tag_rejected
 #print axioms BtcPQSigs.P2MRVerifier.live_bitcoin_core_p2mr_196B_witness_verifies
 
--- 7. Quantum EUF-CMA Structural Reductions & Game-Hopping Bounds (26 universal theorems)
+-- 7. Deterministic Structural Witness Extraction, Non-Vacuity & Symbolic ROM/QROM Bounds (30 universal theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.antichain_exists_strict_backward_chain
 #print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_eq_chainIter
 #print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_add
@@ -187,6 +188,8 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.QuantumEUFCMA.wotsc_1time_euf_cma_bound
 #print axioms BtcPQSigs.QuantumEUFCMA.xmss_wotsc_euf_cma_bound
 #print axioms BtcPQSigs.QuantumEUFCMA.slhdsa_c_euf_cma_bound
+#print axioms BtcPQSigs.QuantumEUFCMA.classicalROMModel_nonvacuous
+#print axioms BtcPQSigs.QuantumEUFCMA.quantumQROMModel_nonvacuous
 #print axioms BtcPQSigs.QuantumEUFCMA.classical_rom_euf_cma_bound
 #print axioms BtcPQSigs.QuantumEUFCMA.quantum_qrom_euf_cma_bound
 #print axioms BtcPQSigs.QuantumEUFCMA.classical_work_factor_of_coeff_bound
@@ -197,7 +200,9 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.QuantumEUFCMA.checkClassicalExactCb_implies_ratQ
 #print axioms BtcPQSigs.QuantumEUFCMA.checkQromExactCb_implies_ratQ
 #print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_classical_work_factor
+#print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_classical_work_factor_cons
 #print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_qrom_work_factor
+#print axioms BtcPQSigs.QuantumEUFCMA.certified_profile_qrom_work_factor_cons
 
 -- 8. Bit-Exact Classical ROM & Quantum QROM Security Accounting Across All 46 Profiles (46 theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.acct_wots_128_196B_g20

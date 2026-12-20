@@ -152,10 +152,10 @@ def main() -> int:
             assert_rejected("8. Desynchronized LaTeX table value in paper (4,912 -> 4,911)", run_verifier(d8, check_paper=True))
         else:
             j8 = json.loads((d8 / "data" / "wotsc_hybrid_records.json").read_text(encoding="utf-8"))
-            j8["pareto_dominance_counts"]["total"] = 1438
+            j8["pareto_dominance_counts"]["total"] = 1437
             (d8 / "data" / "wotsc_hybrid_records.json").write_text(json.dumps(j8, indent=2), encoding="utf-8")
             update_sha256sums(d8)
-            assert_rejected("8. Tampered total Pareto dominance count (1439 -> 1438)", run_verifier(d8))
+            assert_rejected("8. Tampered total Pareto dominance count (1438 -> 1437)", run_verifier(d8))
 
         # Case 9: Exact audit-bug regression test — inject a non-power-of-2 record (96^4 * 64^17, S=761, G=2^8)
         # that passes W * 2^bz <= G * N (255.0 <= 256) but FAILS exact XOF domain 2^(B + bz) <= G * N (403.0 > 256)!

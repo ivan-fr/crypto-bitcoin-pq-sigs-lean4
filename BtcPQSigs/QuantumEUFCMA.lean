@@ -5,11 +5,11 @@ import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.P2MRVerifier
 
 /-!
-# Pure-Kernel Quantum EUF-CMA Formal Security Reduction & Bit-Exact Security Accounting (`v1.5.1`)
+# Pure-Kernel Deterministic Structural Forgery Extraction, Symbolic ROM/QROM Composition & Bit-Exact Security Accounting (`v1.6.0`)
 
-Three-layer, non-circular, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0:
+Three-layer, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0 with an explicit formal scope:
 
-1. **Layer A — Structural Cryptographic Reduction Witnesses (Universally Proved):**
+1. **Layer A — Deterministic Structural Forgery-to-Hash-Break Witness Extraction (Universally Proved):**
    - `antichain_exists_strict_backward_chain`: Directly from `WotsCAntichain.fixedSum_antichain`,
      any two distinct equal-length fixed-sum digit vectors `d₁ ≠ d₂` possess an index `j`
      with a strictly backward step `d₂[j] < d₁[j]`.
@@ -23,28 +23,33 @@ Three-layer, non-circular, zero-Mathlib, zero-`axiom` formalization in Lean 4.37
      `WOTSC_PK` compression collision, or backward-chain preimage/collision).
    - `tapbranch_same_path_implies_collision`, `merkle_diff_leaf_implies_tapbranch_collision`,
      and `merkle_positional_diff_leaf_implies_collision`: Universal Merkle / BIP-341/360
-     `TapBranch` and positional XMSS/hypertree collision extraction.
+     `TapBranch` and positional XMSS/hypertree collision extraction along a fixed leaf index.
    - `xmss_p2mr_forgery_implies_break` and `hypertree_forgery_implies_break`: Universal
-     reductions for stateful `XMSS-WOTS+C` and `d`-layer stateless `BTC-SLH-DSA-C` hypertrees
-     (proved by induction on hypertree depth `d`).
+     deterministic witness extraction for stateful `XMSS-WOTS+C` and `d`-layer `BTC-SLH-DSA-C`
+     hypertrees along a fixed leaf index path (carrying `forgedRoot 0 = honestRoot 0` in the
+     base case; probabilistic/QROM game simulation remains external to Lean 4).
 
-2. **Layer B — Exact Game-Hopping EUF-CMA Advantage Theorems (Classical ROM & Quantum QROM):**
-   - Zero custom Lean `axiom`s: classical ROM (`ClassicalROMModel`) and quantum QROM
-     (`QuantumQROMModel`, following Hülsing–Rijneveld–Song PKC 2016 & Bernstein et al. CCS 2019 /
-     Zhandry compressed oracle `8 (Q + 1)^2` multi-target bounds) are passed as explicit
-     mathematical `structure` hypotheses in exact `RatQ`.
-   - Proves `game_hop_telescoping`, `wotsc_1time_euf_cma_bound`, `xmss_wotsc_euf_cma_bound`,
-     `slhdsa_c_euf_cma_bound`, `classical_rom_euf_cma_bound`, `quantum_qrom_euf_cma_bound`,
-     `classical_work_factor_of_coeff_bound`, `quantum_work_factor_of_coeff_bound`,
-     `classical_centibit_sound`, and `quantum_centibit_sound`.
+2. **Layer B — Symbolic `RatQ` Advantage Composition & Work-Factor Arithmetic:**
+   - Zero custom Lean `axiom`s: externally supplied game-hop inequalities and literature ROM/QROM
+     query bounds (`ClassicalROMModel`, `QuantumQROMModel`, proved non-vacuous via explicit
+     inhabitants `classicalROMModel_nonvacuous` and `quantumQROMModel_nonvacuous`) are encoded
+     in exact `RatQ`.
+   - Proves algebraic telescoping (`game_hop_telescoping`, `wotsc_1time_euf_cma_bound`,
+     `xmss_wotsc_euf_cma_bound`, `slhdsa_c_euf_cma_bound`), common-factor aggregation
+     (`classical_rom_euf_cma_bound`, `quantum_qrom_euf_cma_bound`), and work-factor / centibit
+     scaling (`classical_work_factor_of_coeff_bound`, `quantum_work_factor_of_coeff_bound`,
+     `classical_centibit_sound`, `quantum_centibit_sound`). Probabilistic adversary semantics and
+     QROM compressed-oracle proofs remain external cryptographic theory (HRS 2016, Bernstein et al.
+     CCS 2019, Zhandry 2019, SPHINCS+C S&P 2023).
 
-3. **Layer C — Bit-Exact Classical & Quantum Security Accounting Across All 46 Profiles:**
+3. **Layer C — Bit-Exact Classical & Quantum Accounting Across All 46 Profiles (Stylized Model):**
    - Pure-kernel (`decide +kernel`) certification of exact `0.01`-bit (centibit) lower AND
-     sharpness (`+0.01` bit fails) bounds for both tight QROM/ROM and conservative
-     standard-model chain-hybrid (`w_max - 1`) models across all 17 flagship `WOTS+C`
-     (including `0x05` `196 B`, `0x06` `243 B`, `0x07` `258 B`, and `259 B` fast-verify),
-     3 stateful `XMSS-WOTS+C`, 22 stateless `BTC-SLH-DSA-C`, and 4 NIST FIPS 205 baselines,
-     directly composing with `ForsCRationalBound`!
+     sharpness (`+0.01` bit fails) bounds under a declared stylized coefficient model
+     (`mTight`: unit weight per active primitive + `cXof` + `cFors`; `mCons`: conservative
+     `(w_max - 1)` chain-hybrid weight on `SM-UD`) across all 17 flagship `WOTS+C`, 3 stateful
+     `XMSS-WOTS+C`, 22 stateless `BTC-SLH-DSA-C`, and 4 NIST FIPS 205 baselines, directly
+     composing with `ForsCRationalBound` and proved for both tight and conservative bounds
+     (`certified_profile_*_work_factor` and `certified_profile_*_work_factor_cons`).
 -/
 
 namespace BtcPQSigs.QuantumEUFCMA
@@ -482,34 +487,37 @@ theorem merkle_positional_diff_leaf_implies_collision {α : Type} (H : Nat → �
               ⟨k, l₁, r₁, l₂, r₂, hlo, hhi, hdiff, hk⟩
             exact ⟨k, l₁, r₁, l₂, r₂, by omega, by simp; omega, hdiff, hk⟩
 
-/-! ### A5. Universal Stateful `XMSS-WOTS+C` & Stateless `d`-Layer Hypertree Reductions -/
+/-! ### A5. Deterministic Stateful `XMSS-WOTS+C` & `d`-Layer Hypertree Witness Extraction (Fixed Target Index) -/
 
-/-- Explicit cryptographic break witness extracted from a stateful `XMSS-WOTS+C` forgery. -/
+/-- Explicit deterministic break witness extracted from a stateful `XMSS-WOTS+C` forgery
+    at a fixed leaf index `idxStar` matching the honest tree's positional path `dirOf idxStar`. -/
 inductive XmssBreakWitness (H : Nat → List Nat → List Nat → List Nat) (hXmss : Nat)
-    (ws : List Nat) (bz n : Nat) (pkSeed : List Nat)
+    (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat)
     (honestPk : Nat → List Nat) (idxStar : Nat) (mStar : List Nat)
     (ctrStar : Nat) (sigStar : List (List Nat)) : Prop
   | merkleCollision (hwit : PositionalMerkleCollision H 0 hXmss)
   | wotsQueriedBreak (m1 : List Nat) (ctr1 : Nat) (sig1 : List (List Nat))
       (hwit : WotsCBreakWitness ws bz n pkSeed m1 mStar ctr1 ctrStar sig1)
   | unqueriedKeyForgery
-      (hver : verifyWotsC ws bz (sumList (verifySteps ws [])) n pkSeed (honestPk idxStar) mStar ctrStar sigStar = true ∨
-              ∃ S, verifyWotsC ws bz S n pkSeed (honestPk idxStar) mStar ctrStar sigStar = true)
+      (hver : verifyWotsC ws bz S n pkSeed (honestPk idxStar) mStar ctrStar sigStar = true)
 
-/-- **Universal Stateful `XMSS-WOTS+C` Structural Reduction Theorem**:
+/-- **Universal Stateful `XMSS-WOTS+C` Deterministic Witness-Extraction Theorem (Fixed Leaf Index)**:
 Given an `XMSS-WOTS+C` tree of height `hXmss` with honest leaf public keys `honestPk idx`
-and honest authentication paths `honestPath idx` (all computing `xmssRoot`), ANY valid forgery
-`(idxStar, mStar, ctrStar, sigStar, pkRootStar, authPathStar)` against `xmssRoot` yields:
+and honest authentication paths `honestPath idx` along positional direction `dirOf idxStar`
+(all computing `xmssRoot`), ANY valid forgery `(idxStar, mStar, ctrStar, sigStar, pkRootStar, authPathStar)`
+against `xmssRoot` yields:
 1. An explicit positional Merkle node-hash collision (if `pkRootStar ≠ honestPk idxStar`), OR
-2. An explicit `WotsCBreakWitness` via `wotsc_forgery_implies_hash_break` (if leaf `idxStar` was
-   queried once on `m1 ≠ mStar`), OR
-3. A valid `WOTS+C` forgery directly against an unqueried honest leaf key `honestPk idxStar`! -/
+2. An explicit `WotsCBreakWitness` via `wotsc_forgery_implies_hash_break` whenever `queriedSig = some (m1, ctr1, sig1)`
+   records a valid signature on `m1 ≠ mStar` at leaf `idxStar`, OR
+3. A valid `WOTS+C` forgery directly against the unqueried honest leaf key `honestPk idxStar`
+   (when `queriedSig = none`). -/
 theorem xmss_p2mr_forgery_implies_break
     (H : Nat → List Nat → List Nat → List Nat) (hXmss : Nat)
     (ws : List Nat) (bz S n : Nat) (pkSeed xmssRoot : List Nat)
     (dirOf : Nat → List Bool) (honestPk : Nat → List Nat) (honestPath : Nat → List (List Nat))
     (idxStar : Nat) (mStar pkRootStar : List Nat) (ctrStar : Nat)
     (sigStar authPathStar : List (List Nat))
+    (queriedSig : Option (List Nat × Nat × List (List Nat)))
     (hpos : ∀ w ∈ ws, 0 < w)
     (hB : prodList ws ≤ 2 ^ xofBitWidth (prodList ws))
     (hdir_len : (dirOf idxStar).length = hXmss)
@@ -518,15 +526,20 @@ theorem xmss_p2mr_forgery_implies_break
     (hhon_root : merklePosEval H 0 (honestPk idxStar) (dirOf idxStar) (honestPath idxStar) = xmssRoot)
     (hfor_root : merklePosEval H 0 pkRootStar (dirOf idxStar) authPathStar = xmssRoot)
     (hfor_wots : verifyWotsC ws bz S n pkSeed pkRootStar mStar ctrStar sigStar = true)
-    (hquery : (∃ m1 ctr1 sig1, mStar ≠ m1 ∧ verifyWotsC ws bz S n pkSeed (honestPk idxStar) m1 ctr1 sig1 = true) ∨ True) :
-    XmssBreakWitness H hXmss ws bz n pkSeed honestPk idxStar mStar ctrStar sigStar := by
+    (hqueried : ∀ m1 ctr1 sig1, queriedSig = some (m1, ctr1, sig1) →
+      mStar ≠ m1 ∧ verifyWotsC ws bz S n pkSeed (honestPk idxStar) m1 ctr1 sig1 = true) :
+    XmssBreakWitness H hXmss ws bz S n pkSeed honestPk idxStar mStar ctrStar sigStar := by
   by_cases hpk : pkRootStar = honestPk idxStar
   · subst hpk
-    rcases hquery with ⟨m1, ctr1, sig1, hne, hver1⟩ | _
-    · exact .wotsQueriedBreak m1 ctr1 sig1
-        (wotsc_forgery_implies_hash_break ws bz S n pkSeed (honestPk idxStar)
-          m1 mStar ctr1 ctrStar sig1 sigStar hpos hB hne hver1 hfor_wots)
-    · exact .unqueriedKeyForgery (Or.inr ⟨S, hfor_wots⟩)
+    cases hq : queriedSig with
+    | none =>
+        exact .unqueriedKeyForgery hfor_wots
+    | some t =>
+        rcases t with ⟨m1, ctr1, sig1⟩
+        rcases hqueried m1 ctr1 sig1 hq with ⟨hne, hver1⟩
+        exact .wotsQueriedBreak m1 ctr1 sig1
+          (wotsc_forgery_implies_hash_break ws bz S n pkSeed (honestPk idxStar)
+            m1 mStar ctr1 ctrStar sig1 sigStar hpos hB hne hver1 hfor_wots)
   · have hcol := merkle_positional_diff_leaf_implies_collision H 0
       (dirOf idxStar) authPathStar (honestPath idxStar) pkRootStar (honestPk idxStar)
       (hdir_len.trans hpath_for.symm) (hdir_len.trans hpath_hon.symm) hpk
@@ -542,11 +555,12 @@ structure HypertreeLayerSig where
   wotsSig   : List (List Nat)
   authPath  : List (List Nat)
 
-/-- Explicit break witness extracted by induction over a `d`-layer `BTC-SLH-DSA-C` hypertree. -/
+/-- Explicit deterministic break witness extracted by induction over a `d`-layer
+    `BTC-SLH-DSA-C` hypertree along a fixed leaf-index path `honestDir`. -/
 inductive HypertreeBreakWitness (H : Nat → List Nat → List Nat → List Nat)
-    (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat) : Prop
-  | forsInstanceMatch (forsPk : List Nat)
-      -- Forgery reached the honest bottom-layer FORS+C public key -> reduces to FORS+C ITSR / PRF_msg / FORS-Merkle
+    (ws : List Nat) (bz S n : Nat) (pkSeed honestForsPk : List Nat) : Prop
+  | forsInstanceMatch (forsPk : List Nat) (heq : forsPk = honestForsPk)
+      -- Forgery reached the honest bottom-layer FORS+C public key (`forgedRoot 0 = honestRoot 0`)
   | layerMerkleCollision (layer height : Nat)
       (hwit : PositionalMerkleCollision H 0 height)
   | layerWotsBreak (layer : Nat) (m1 mStar : List Nat) (ctr1 ctrStar : Nat) (sig1 : List (List Nat))
@@ -554,15 +568,15 @@ inductive HypertreeBreakWitness (H : Nat → List Nat → List Nat → List Nat)
   | layerUnqueriedWots (layer : Nat) (pkRoot mStar : List Nat) (ctrStar : Nat) (sigStar : List (List Nat))
       (hver : verifyWotsC ws bz S n pkSeed pkRoot mStar ctrStar sigStar = true)
 
-/-- **Universal `d`-Layer `BTC-SLH-DSA-C` Hypertree Reduction Theorem (Induction on `d`)**:
+/-- **Universal `d`-Layer `BTC-SLH-DSA-C` Hypertree Deterministic Witness-Extraction Theorem**:
 For ANY hypertree of depth `d` whose honest layer roots `honestRoot k` (`0 ≤ k ≤ d`, with
-`honestRoot 0 = honestForsPk` and `honestRoot d = htRoot`) are authenticated upward via
-honest `WOTS+C` keys and Merkle paths: ANY forged chain of layer roots `forgedRoot k`
-(`forgedRoot d = htRoot`) with valid `WOTS+C` + Merkle layer signatures EITHER matches
-the honest `FORS+C` root (`forgedRoot 0 = honestRoot 0`, reducing directly to `FORS+C ITSR` /
-`PRF_msg`), OR at the highest divergent layer `k < d` (`forgedRoot k ≠ honestRoot k`,
-`forgedRoot (k + 1) = honestRoot (k + 1)`) constructively extracts either an explicit positional
-Merkle collision, an explicit `WotsCBreakWitness`, or an unqueried honest `WOTS+C` forgery! -/
+`honestRoot 0 = honestForsPk` and `honestRoot d = htRoot`) are authenticated upward along
+fixed positional directions `honestDir k`: ANY forged chain of layer roots `forgedRoot k`
+(`forgedRoot d = htRoot`) with valid `WOTS+C` + Merkle layer signatures along `honestDir k`
+EITHER explicitly matches the honest `FORS+C` root (`forgedRoot 0 = honestRoot 0`), OR at the
+highest divergent layer `k < d` (`forgedRoot k ≠ honestRoot k`, `forgedRoot (k + 1) = honestRoot (k + 1)`)
+constructively extracts an explicit positional Merkle collision, an explicit `WotsCBreakWitness`,
+or an unqueried honest `WOTS+C` forgery. -/
 theorem hypertree_forgery_implies_break
     (H : Nat → List Nat → List Nat → List Nat)
     (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat)
@@ -586,9 +600,9 @@ theorem hypertree_forgery_implies_break
         verifyWotsC ws bz S n pkSeed (forgedLayer k).wotsPk (forgedRoot k) (forgedLayer k).wotsCtr (forgedLayer k).wotsSig = true ∧
         (∀ ctr1 sig1, honestWotsSig k = some (ctr1, sig1) →
           verifyWotsC ws bz S n pkSeed (honestWotsPk k) (honestRoot k) ctr1 sig1 = true)) →
-      HypertreeBreakWitness H ws bz S n pkSeed
+      HypertreeBreakWitness H ws bz S n pkSeed (honestRoot 0)
   | 0, _, honestRoot, forgedRoot, _, _, _, _, _, htop, _ =>
-      .forsInstanceMatch (forgedRoot 0)
+      .forsInstanceMatch (forgedRoot 0) htop
   | d + 1, layerH, honestRoot, forgedRoot, honestWotsPk, honestDir, honestPath, forgedLayer, honestWotsSig, htop, hvalid => by
       by_cases hmid : forgedRoot d = honestRoot d
       · exact hypertree_forgery_implies_break H ws bz S n pkSeed hpos hB d
@@ -619,7 +633,7 @@ theorem hypertree_forgery_implies_break
           exact .layerMerkleCollision d (layerH d) hcol
 
 /-! ============================================================================
-    LAYER B — Game-Hopping EUF-CMA Advantage Theorems (ROM & QROM in Exact `RatQ`)
+    LAYER B — Symbolic `RatQ` Advantage Composition & Work-Factor Arithmetic
     ============================================================================ -/
 
 /-! ### B1. Exact `RatQ` Algebraic Helpers -/
@@ -876,6 +890,32 @@ structure QuantumQROMModel (Q : Nat) (c : ProfileCoeffs) (p : PrimAdvantages) : 
   wotsUd_le   : RatQ.le p.advWotsUd   (RatQ.mul (RatQ.ofNat (8 * (Q + 1) * (Q + 1))) c.cWotsUd)
   merkle_le   : RatQ.le p.advMerkle   (RatQ.mul (RatQ.ofNat (8 * (Q + 1) * (Q + 1))) c.cMerkle)
   forsItsr_le : RatQ.le p.advForsItsr (RatQ.mul (RatQ.ofNat (8 * (Q + 1) * (Q + 1))) c.cForsItsr)
+
+/-- Concrete zero-advantage bundle witnessing joint satisfiability (non-vacuity) of both
+    `ClassicalROMModel` and `QuantumQROMModel` for every `Q` and `c`. -/
+def zeroPrimAdvantages : PrimAdvantages :=
+  { advPrf := RatQ.ofNat 0, advPrfMsg := RatQ.ofNat 0, advXofTcr := RatQ.ofNat 0,
+    advWotsPre := RatQ.ofNat 0, advWotsTcr := RatQ.ofNat 0, advWotsUd := RatQ.ofNat 0,
+    advMerkle := RatQ.ofNat 0, advForsItsr := RatQ.ofNat 0 }
+
+private theorem ratQ_zero_le (x : RatQ) : RatQ.le (RatQ.ofNat 0) x := by
+  unfold RatQ.le RatQ.ofNat
+  simp only [Nat.zero_mul]
+  exact Nat.zero_le _
+
+/-- Explicit non-vacuity inhabitant proving `ClassicalROMModel` is jointly satisfiable for all `Q, c`. -/
+theorem classicalROMModel_nonvacuous (Q : Nat) (c : ProfileCoeffs) :
+    ClassicalROMModel Q c zeroPrimAdvantages :=
+  ClassicalROMModel.mk
+    (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _)
+    (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _)
+
+/-- Explicit non-vacuity inhabitant proving `QuantumQROMModel` is jointly satisfiable for all `Q, c`. -/
+theorem quantumQROMModel_nonvacuous (Q : Nat) (c : ProfileCoeffs) :
+    QuantumQROMModel Q c zeroPrimAdvantages :=
+  QuantumQROMModel.mk
+    (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _)
+    (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _) (ratQ_zero_le _)
 
 /-- Helper factoring a common multiplier `f` out of the 8-term advantage sum. -/
 private theorem factor_slh_sum (f : RatQ) (c : ProfileCoeffs) (p : PrimAdvantages)
@@ -1178,10 +1218,10 @@ theorem checkQromExactCb_implies_ratQ (M hashBits cb : Nat)
     exact hle
   exact quantum_centibit_sound _ cb hpow
 
-/-- **End-to-End Classical ROM Work-Factor Theorem**:
+/-- **End-to-End Classical ROM Work-Factor Theorem (Tight Coefficient Model)**:
 Chains `certifyProfileAccounting`, `classical_rom_euf_cma_bound`, `checkClassicalExactCb_implies_ratQ`,
-and `classical_work_factor_of_coeff_bound`: for EVERY classical adversary making `Q + 1 ≤ 2^(clT/100 - tau)`
-queries (`tau ≤ clT/100`), total EUF-CMA advantage is strictly `≤ 2^(-tau)`! -/
+and `classical_work_factor_of_coeff_bound`: under `ClassicalROMModel Q c adv` with `c.total ≤ mTight / 2^(8n+16)`,
+`Q + 1 ≤ 2^(clT/100 - tau)` (`tau ≤ clT/100`) implies `slhDsaCAdvSum adv ≤ 2^(-tau)`. -/
 theorem certified_profile_classical_work_factor
     (p : SecurityProfile) (expMT expMC clT clC qT qC tau Q : Nat)
     (c : ProfileCoeffs) (adv : PrimAdvantages)
@@ -1200,10 +1240,30 @@ theorem certified_profile_classical_work_factor
     ⟨p.mTight, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩ (clT / 100) tau Q hcl htau hQ
   exact RatQ.le_trans h1 (RatQ.le_trans h2 h3)
 
-/-- **End-to-End Quantum QROM Work-Factor Theorem**:
-Chains `certifyProfileAccounting`, `quantum_qrom_euf_cma_bound`, `checkQromExactCb_implies_ratQ`,
-and `quantum_work_factor_of_coeff_bound`: for EVERY quantum adversary making `Q + 1 ≤ 2^(qT/100 - tau)`
-superposition queries (`tau ≤ qT/100`), total EUF-CMA advantage is strictly `≤ 2^(-2 * tau)`! -/
+/-- **End-to-End Classical ROM Work-Factor Theorem (Conservative `(w_max - 1)` Chain-Hybrid Model)**:
+Under `ClassicalROMModel Q c adv` with `c.total ≤ mCons / 2^(8n+16)`,
+`Q + 1 ≤ 2^(clC/100 - tau)` (`tau ≤ clC/100`) implies `slhDsaCAdvSum adv ≤ 2^(-tau)`. -/
+theorem certified_profile_classical_work_factor_cons
+    (p : SecurityProfile) (expMT expMC clT clC qT qC tau Q : Nat)
+    (c : ProfileCoeffs) (adv : PrimAdvantages)
+    (hcert : certifyProfileAccounting p expMT expMC clT clC qT qC = true)
+    (hctot : RatQ.le c.total ⟨p.mCons, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩)
+    (hrom : ClassicalROMModel Q c adv)
+    (htau : tau ≤ clC / 100)
+    (hQ : Q + 1 ≤ 2 ^ (clC / 100 - tau)) :
+    RatQ.le (slhDsaCAdvSum adv) (RatQ.invTwoPow tau) := by
+  unfold certifyProfileAccounting at hcert
+  simp only [Bool.and_eq_true] at hcert
+  have hcl := checkClassicalExactCb_implies_ratQ p.mCons p.hashBits clC hcert.1.1.2
+  have h1 := classical_rom_euf_cma_bound Q c adv hrom
+  have h2 := RatQ.mul_le_mul (RatQ.le_refl (RatQ.ofNat (Q + 1))) hctot
+  have h3 := classical_work_factor_of_coeff_bound
+    ⟨p.mCons, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩ (clC / 100) tau Q hcl htau hQ
+  exact RatQ.le_trans h1 (RatQ.le_trans h2 h3)
+
+/-- **End-to-End Quantum QROM Work-Factor Theorem (Tight Coefficient Model)**:
+Under `QuantumQROMModel Q c adv` with `c.total ≤ mTight / 2^(8n+16)`,
+`Q + 1 ≤ 2^(qT/100 - tau)` (`tau ≤ qT/100`) implies `slhDsaCAdvSum adv ≤ 2^(-2 * tau)`. -/
 theorem certified_profile_qrom_work_factor
     (p : SecurityProfile) (expMT expMC clT clC qT qC tau Q : Nat)
     (c : ProfileCoeffs) (adv : PrimAdvantages)
@@ -1220,6 +1280,27 @@ theorem certified_profile_qrom_work_factor
   have h2 := RatQ.mul_le_mul (RatQ.le_refl (RatQ.ofNat (8 * (Q + 1) * (Q + 1)))) hctot
   have h3 := quantum_work_factor_of_coeff_bound
     ⟨p.mTight, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩ (qT / 100) tau Q hq htau hQ
+  exact RatQ.le_trans h1 (RatQ.le_trans h2 h3)
+
+/-- **End-to-End Quantum QROM Work-Factor Theorem (Conservative `(w_max - 1)` Chain-Hybrid Model)**:
+Under `QuantumQROMModel Q c adv` with `c.total ≤ mCons / 2^(8n+16)`,
+`Q + 1 ≤ 2^(qC/100 - tau)` (`tau ≤ qC/100`) implies `slhDsaCAdvSum adv ≤ 2^(-2 * tau)`. -/
+theorem certified_profile_qrom_work_factor_cons
+    (p : SecurityProfile) (expMT expMC clT clC qT qC tau Q : Nat)
+    (c : ProfileCoeffs) (adv : PrimAdvantages)
+    (hcert : certifyProfileAccounting p expMT expMC clT clC qT qC = true)
+    (hctot : RatQ.le c.total ⟨p.mCons, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩)
+    (hqrom : QuantumQROMModel Q c adv)
+    (htau : tau ≤ qC / 100)
+    (hQ : Q + 1 ≤ 2 ^ (qC / 100 - tau)) :
+    RatQ.le (slhDsaCAdvSum adv) (RatQ.invTwoPow (2 * tau)) := by
+  unfold certifyProfileAccounting at hcert
+  simp only [Bool.and_eq_true] at hcert
+  have hq := checkQromExactCb_implies_ratQ p.mCons p.hashBits qC hcert.2
+  have h1 := quantum_qrom_euf_cma_bound Q c adv hqrom
+  have h2 := RatQ.mul_le_mul (RatQ.le_refl (RatQ.ofNat (8 * (Q + 1) * (Q + 1)))) hctot
+  have h3 := quantum_work_factor_of_coeff_bound
+    ⟨p.mCons, 2 ^ (p.hashBits + acctPrecBits), Nat.pow_pos (by decide)⟩ (qC / 100) tau Q hq htau hQ
   exact RatQ.le_trans h1 (RatQ.le_trans h2 h3)
 
 /-! ### C1. All 17 Flagship 1-Time `WOTS+C` Profiles (Exact Classical & QROM Accounting) -/

@@ -249,6 +249,25 @@ theorem decodeDigestXOF_iff (ws : List Nat) (xofBits targetSum raw : Nat) (ds : 
       simp [decide_eq_true hlt]
     simp only [h1, Bool.false_eq_true, ↓reduceIte, h2, hrec, beq_self_eq_true, hsum, Bool.and_self]
 
+/-- Exact message-level `SHA-256` invocation count executed by `verifyWotsC` on a valid
+    fixed-sum digit vector `digits`: `ceil((B + b_z) / 256)` XOF calls + chain calls + 1 `compressPk` call. -/
+def verifyWotsCSha256Invocations (radices : List Nat) (bz : Nat) (digits : List Nat) : Nat :=
+  (xofBitWidth (prodList radices) + bz + 255) / 256 + sumList (verifySteps radices digits) + 1
+
+/-- **Universal Exact `verifyWotsC` `SHA-256` Invocation Count Theorem**:
+For EVERY mixed-radix list `ws`, prefix zero width `bz`, target sum `S`, and valid
+fixed-sum digit vector `ds ∈ A_S(ws)`, the exact number of message-level `SHA-256`
+invocations executed by `verifyWotsC` equals
+`(maxSum ws - S) + (xofBitWidth (prodList ws) + bz + 255) / 256 + 1`,
+strictly independent of the message `msg`. -/
+theorem verifyWotsC_sha256_invocations_exact (ws : List Nat) (bz S : Nat) (ds : List Nat)
+    (h : FixedSum ws S ds) :
+    verifyWotsCSha256Invocations ws bz ds =
+      (maxSum ws - S) + (xofBitWidth (prodList ws) + bz + 255) / 256 + 1 := by
+  unfold verifyWotsCSha256Invocations
+  rw [fixedSum_verify_cost_exact h]
+  omega
+
 /-! ### Universal Completeness Theorems -/
 
 /-- **Universal Chain-Splitting Theorem**:
