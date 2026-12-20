@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.6.0)
+Chain 3 — Pure-Stdlib Julia Exact BigInt / Rational{BigInt} Direct-Lean & Pareto Verifier (v1.6.1)
 for crypto-bitcoin-pq-sigs-lean4 (ZERO external packages, ZERO Float64 in bounds!).
 
 1. Parses Lean 4 source records directly from:

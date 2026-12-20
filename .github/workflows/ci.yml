@@ -1,4 +1,4 @@
-name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.6.0)
+name: Pure-Kernel 5-Chain Zero-Float Verification & AMS Paper Build (v1.6.1)
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 
 jobs:
   lean4-pure-kernel:
-    name: "Chain 1 — Pure-Kernel Lean 4.37.0 Build, Token Scan & 233-Theorem Axiom Audit"
+    name: "Chain 1 — Pure-Kernel Lean 4.37.0 Build, Token Scan & 259/259 (100%) Axiom Audit"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,12 +71,14 @@ jobs:
           print(f"[PASS] Forbidden-token scan clean across {len(lean_files)} Lean files.")
           EOF
 
-      - name: Multi-line pure-kernel axiom audit (233 theorems)
+      - name: Multi-line pure-kernel axiom audit (259/259 = 100% public theorem coverage)
         run: |
           lake env lean BtcPQSigs/Audit.lean > /tmp/audit_axioms.txt 2>&1
           cat /tmp/audit_axioms.txt
           python3 - << 'EOF'
           import re
+          from pathlib import Path
+
           text = open("/tmp/audit_axioms.txt", encoding="utf-8").read()
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           entries = re.findall(
@@ -84,7 +86,7 @@ jobs:
               text,
               re.S,
           )
-          assert len(entries) == 233, f"Expected 233 audited theorems, found {len(entries)}"
+          assert len(entries) == 259, f"Expected 259 audited theorems, found {len(entries)}"
           bad = []
           for name, ax_str in entries:
               axs = [a.strip() for a in ax_str.split(",") if a.strip()] if ax_str else []
@@ -92,7 +94,51 @@ jobs:
               if extra:
                   bad.append((name, extra))
           assert not bad, f"Non-standard axioms found: {bad}"
-          print(f"[PASS] Multi-line axiom audit passed for all {len(entries)}/233 theorems.")
+
+          def strip_lean_comments(src: str) -> str:
+              out, i, n, depth = [], 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  else:
+                      if depth == 0:
+                          out.append(src[i])
+                      i += 1
+              return "".join(out)
+
+          audited = {name for name, _ in entries}
+          missing = []
+          for lf in sorted(Path("BtcPQSigs").glob("*.lean")):
+              if lf.name == "Audit.lean":
+                  continue
+              clean = strip_lean_comments(lf.read_text(encoding="utf-8"))
+              ns_stack = []
+              for line in clean.splitlines():
+                  s = line.strip()
+                  m_ns = re.match(r"^namespace\s+([A-Za-z0-9_\.]+)", s)
+                  if m_ns:
+                      ns_stack.append(m_ns.group(1))
+                      continue
+                  m_end = re.match(r"^end\s+([A-Za-z0-9_\.]+)", s)
+                  if m_end and ns_stack:
+                      ns_stack.pop()
+                      continue
+                  if s.startswith("private "):
+                      continue
+                  m = re.match(r"^(?:public\s+|protected\s+)?(?:noncomputable\s+)?(?:theorem|lemma)\s+([A-Za-z_][A-Za-z0-9_\.]*)", s)
+                  if m:
+                      fq = ".".join(ns_stack + [m.group(1)])
+                      if fq not in audited:
+                          missing.append((lf.name, fq))
+          assert not missing, f"Public theorems missing from Audit.lean: {missing}"
+          print(f"[PASS] Multi-line 100% axiom audit passed for all {len(entries)}/259 public theorems.")
           EOF
 
   c99-verifier:

@@ -8,7 +8,7 @@ import BtcPQSigs.P2MRVerifier
 import BtcPQSigs.QuantumEUFCMA
 
 /-!
-# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.0`)
+# Master Synthesis Theorems for `crypto-bitcoin-pq-sigs-lean4` (`v1.6.1`)
 
 Aggregates all core mathematical, cryptographic, combinatorial, information-theoretic
 stars-and-bars impossibility, BIP-341/BIP-350/BIP-360 conformance, exact-XOF uniformity,

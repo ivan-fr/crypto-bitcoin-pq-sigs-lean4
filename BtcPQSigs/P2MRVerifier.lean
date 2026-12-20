@@ -257,7 +257,7 @@ def verifyWotsCSha256Invocations (radices : List Nat) (bz : Nat) (digits : List 
 /-- **Universal Exact `verifyWotsC` `SHA-256` Invocation Count Theorem**:
 For EVERY mixed-radix list `ws`, prefix zero width `bz`, target sum `S`, and valid
 fixed-sum digit vector `ds ∈ A_S(ws)`, the exact number of message-level `SHA-256`
-invocations executed by `verifyWotsC` equals
+invocations in the cost model `verifyWotsCSha256Invocations ws bz ds` equals
 `(maxSum ws - S) + (xofBitWidth (prodList ws) + bz + 255) / 256 + 1`,
 strictly independent of the message `msg`. -/
 theorem verifyWotsC_sha256_invocations_exact (ws : List Nat) (bz S : Nat) (ds : List Nat)
@@ -267,6 +267,170 @@ theorem verifyWotsC_sha256_invocations_exact (ws : List Nat) (bz S : Nat) (ds : 
   unfold verifyWotsCSha256Invocations
   rw [fixedSum_verify_cost_exact h]
   omega
+
+/-- Instrumented counter-mode `SHA-256` XOF block generator returning `(bytes, sha256Calls)`.
+    Increments the call counter by `+1` on every `sha256` invocation. -/
+def xofBlocksLoopCounted (pkSeed msg : List Nat) (ctr : Nat) : Nat → Nat → List Nat × Nat
+  | 0, _ => ([], 0)
+  | rem + 1, j =>
+      let blk := sha256 (asciiBytes "WOTSC_MSG" ++ pkSeed ++ msg ++ u32ToBE ctr ++ [j])
+      let (rest, c) := xofBlocksLoopCounted pkSeed msg ctr rem (j + 1)
+      (blk ++ rest, c + 1)
+
+/-- Instrumented `xofMsgNat` returning `(rawNat, xofSha256Calls)`. -/
+def xofMsgNatCounted (pkSeed msg : List Nat) (ctr totalBits : Nat) : Nat × Nat :=
+  let numBlocks := (totalBits + 255) / 256
+  let (rawBytes, calls) := xofBlocksLoopCounted pkSeed msg ctr numBlocks 0
+  (bytesToNatBE rawBytes % (2 ^ totalBits), calls)
+
+/-- Instrumented `chainIter` returning `(tip, chainSha256Calls)`.
+    Increments the call counter by `+1` on every `chainStep` (`sha256`) invocation. -/
+def chainIterCounted (pkSeed : List Nat) (chainIdx n : Nat) : Nat → Nat → List Nat → List Nat × Nat
+  | _, 0, x => (x, 0)
+  | startStep, count + 1, x =>
+      let next := chainStep pkSeed chainIdx startStep n x
+      let (tip, c) := chainIterCounted pkSeed chainIdx n (startStep + 1) count next
+      (tip, c + 1)
+
+/-- Instrumented `evalChains` returning `(tips, totalChainSha256Calls)`. -/
+def evalChainsCounted (pkSeed : List Nat) (n : Nat) :
+    Nat → List Nat → List Nat → List (List Nat) → List (List Nat) × Nat
+  | _, [], _, _ => ([], 0)
+  | _, _, [], _ => ([], 0)
+  | _, _, _, [] => ([], 0)
+  | idx, st :: sts, cnt :: cnts, x :: xs =>
+      let (tip, c1) := chainIterCounted pkSeed idx n st cnt x
+      let (tips, c2) := evalChainsCounted pkSeed n (idx + 1) sts cnts xs
+      (tip :: tips, c1 + c2)
+
+/-- Call-counting instrumented `WOTS+C` verifier returning `(accepted, exactSha256Invocations)`:
+    counts every `sha256` call executed in XOF generation, chain iteration, and `compressPk`. -/
+def verifyWotsCCounted (radices : List Nat) (bz targetSum n : Nat)
+    (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat)) : Bool × Nat :=
+  if sigChains.length != radices.length then (false, 0)
+  else
+    let xofB := xofBitWidth (prodList radices)
+    let (raw, xofCalls) := xofMsgNatCounted pkSeed msg ctr (xofB + bz)
+    match decodeDigestXOF raw radices xofB targetSum with
+    | none => (false, xofCalls)
+    | some digits =>
+        let counts := verifySteps radices digits
+        let (tips, chainCalls) := evalChainsCounted pkSeed n 0 digits counts sigChains
+        (compressPk pkSeed tips n == pkRoot, xofCalls + chainCalls + 1)
+
+private theorem xofBlocksLoopCounted_spec (pkSeed msg : List Nat) (ctr : Nat) :
+    ∀ rem j, xofBlocksLoopCounted pkSeed msg ctr rem j = (xofBlocksLoop pkSeed msg ctr rem j, rem)
+  | 0, _ => rfl
+  | rem + 1, j => by
+      simp [xofBlocksLoopCounted, xofBlocksLoop, xofBlocksLoopCounted_spec pkSeed msg ctr rem (j + 1)]
+
+private theorem xofMsgNatCounted_spec (pkSeed msg : List Nat) (ctr totalBits : Nat) :
+    xofMsgNatCounted pkSeed msg ctr totalBits =
+      (xofMsgNat pkSeed msg ctr totalBits, (totalBits + 255) / 256) := by
+  unfold xofMsgNatCounted xofMsgNat
+  dsimp only
+  rw [xofBlocksLoopCounted_spec]
+
+private theorem chainIterCounted_spec (pkSeed : List Nat) (chainIdx n : Nat) :
+    ∀ startStep count x,
+      chainIterCounted pkSeed chainIdx n startStep count x =
+        (chainIter pkSeed chainIdx n startStep count x, count)
+  | _, 0, _ => rfl
+  | startStep, count + 1, x => by
+      simp [chainIterCounted, chainIter,
+        chainIterCounted_spec pkSeed chainIdx n (startStep + 1) count
+          (chainStep pkSeed chainIdx startStep n x)]
+
+private theorem evalChainsCounted_fst (pkSeed : List Nat) (n : Nat) :
+    ∀ idx sts cnts xs,
+      (evalChainsCounted pkSeed n idx sts cnts xs).1 = evalChains pkSeed n idx sts cnts xs
+  | _, [], _, _ => rfl
+  | _, _ :: _, [], _ => rfl
+  | _, _ :: _, _ :: _, [] => rfl
+  | idx, st :: sts, cnt :: cnts, x :: xs => by
+      simp [evalChainsCounted, evalChains, chainIterCounted_spec,
+        evalChainsCounted_fst pkSeed n (idx + 1) sts cnts xs]
+
+private theorem evalChainsCounted_spec (pkSeed : List Nat) (n : Nat) :
+    ∀ idx sts cnts xs,
+      sts.length = cnts.length →
+      cnts.length = xs.length →
+      evalChainsCounted pkSeed n idx sts cnts xs =
+        (evalChains pkSeed n idx sts cnts xs, sumList cnts)
+  | _, [], [], [], _, _ => rfl
+  | _, [], _ :: _, _, h1, _ => by cases h1
+  | _, _ :: _, [], _, h1, _ => by cases h1
+  | _, _ :: _, _ :: _, [], _, h2 => by cases h2
+  | idx, st :: sts, cnt :: cnts, x :: xs, h1, h2 => by
+      simp only [List.length_cons, Nat.succ.injEq] at h1 h2
+      simp [evalChainsCounted, evalChains, sumList, chainIterCounted_spec,
+        evalChainsCounted_spec pkSeed n (idx + 1) sts cnts xs h1 h2]
+
+private theorem validDigits_length : ∀ {ws ds : List Nat}, ValidDigits ws ds → ds.length = ws.length
+  | [], [], .nil => rfl
+  | _ :: _, _ :: _, .cons _ h => by simp [validDigits_length h]
+
+private theorem verifySteps_length : ∀ {ws ds : List Nat},
+    ws.length = ds.length → (verifySteps ws ds).length = ws.length
+  | [], [], _ => rfl
+  | [], _ :: _, h => by cases h
+  | _ :: _, [], h => by cases h
+  | _ :: ws, _ :: ds, h => by
+      simp only [List.length_cons, Nat.succ.injEq] at h
+      simp [verifySteps, verifySteps_length h]
+
+/-- **Instrumented Verifier Functional Equivalence Theorem**:
+The call-counting instrumented verifier `verifyWotsCCounted` computes the exact same
+Boolean acceptance result as `verifyWotsC` on ALL inputs. -/
+theorem verifyWotsCCounted_fst_eq_verifyWotsC (radices : List Nat) (bz targetSum n : Nat)
+    (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat)) :
+    (verifyWotsCCounted radices bz targetSum n pkSeed pkRoot msg ctr sigChains).1 =
+      verifyWotsC radices bz targetSum n pkSeed pkRoot msg ctr sigChains := by
+  unfold verifyWotsCCounted verifyWotsC
+  split
+  · rfl
+  · simp only [xofMsgNatCounted_spec]
+    cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
+        radices (xofBitWidth (prodList radices)) targetSum with
+    | none => rfl
+    | some digits =>
+        simp [evalChainsCounted_fst]
+
+/-- **Instrumented Execution Exact `SHA-256` Invocation Count Theorem**:
+Whenever `verifyWotsC` accepts a signature (with positive radices and `prodList radices ≤ 2^B`),
+the exact runtime `sha256` call counter returned by the instrumented verifier `verifyWotsCCounted`
+equals `(maxSum radices - targetSum) + (xofBitWidth (prodList radices) + bz + 255) / 256 + 1`,
+bridging the analytical cost model directly to instrumented execution of `verifyWotsC`. -/
+theorem verifyWotsCCounted_snd_exact_of_accept (radices : List Nat) (bz targetSum n : Nat)
+    (pkSeed pkRoot msg : List Nat) (ctr : Nat) (sigChains : List (List Nat))
+    (hpos : ∀ w ∈ radices, 0 < w)
+    (hB : prodList radices ≤ 2 ^ xofBitWidth (prodList radices))
+    (hacc : verifyWotsC radices bz targetSum n pkSeed pkRoot msg ctr sigChains = true) :
+    (verifyWotsCCounted radices bz targetSum n pkSeed pkRoot msg ctr sigChains).2 =
+      (maxSum radices - targetSum) + (xofBitWidth (prodList radices) + bz + 255) / 256 + 1 := by
+  unfold verifyWotsC at hacc
+  unfold verifyWotsCCounted
+  by_cases hlen : (sigChains.length != radices.length) = true
+  · simp [hlen] at hacc
+  · simp only [hlen, Bool.false_eq_true, ↓reduceIte] at hacc ⊢
+    have hlen_eq : sigChains.length = radices.length := by
+      revert hlen; cases h : (sigChains.length == radices.length) <;> simp_all
+    simp only [xofMsgNatCounted_spec]
+    cases hdec : decodeDigestXOF (xofMsgNat pkSeed msg ctr (xofBitWidth (prodList radices) + bz))
+        radices (xofBitWidth (prodList radices)) targetSum with
+    | none =>
+        simp [hdec] at hacc
+    | some digits =>
+        have hfs : FixedSum radices targetSum digits :=
+          ((decodeDigestXOF_iff radices (xofBitWidth (prodList radices)) targetSum _ digits hpos hB).mp hdec).1
+        have hdig_len : digits.length = radices.length := validDigits_length hfs.1
+        have hcnt_len : (verifySteps radices digits).length = radices.length :=
+          verifySteps_length hdig_len.symm
+        have hev := evalChainsCounted_spec pkSeed n 0 digits (verifySteps radices digits) sigChains
+          (hdig_len.trans hcnt_len.symm) (hcnt_len.trans hlen_eq.symm)
+        simp only [hev]
+        rw [fixedSum_verify_cost_exact hfs]
+        omega
 
 /-! ### Universal Completeness Theorems -/
 

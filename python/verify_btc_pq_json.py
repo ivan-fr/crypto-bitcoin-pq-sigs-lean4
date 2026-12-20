@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Chain 4 — Strictly Zero-Float Python 3 Synchronizer, SHA-256 Manifest Auditor,
-Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,438/1,435 Pareto Verifier, and LaTeX Table Checker (v1.6.0).
+Exact int/Fraction Cryptographic, Stars-and-Bars, Quantum EUF-CMA & 1,438/1,435 Pareto Verifier, and LaTeX Table Checker (v1.6.1).
 
 Design invariant (verified by --ast-zero-float):
   - ZERO floating-point literals
@@ -1026,13 +1026,13 @@ def check_paper_sync(repo_dir: Path) -> int:
         ("1804", "Profile 0x07 exact verify ops 1804"),
         ("2589", "259B fast-verify target sum S=2589"),
         ("1493", "259B fast-verify exact verify ops 1493"),
-        ("d902a18", "Experimental Bitcoin Core v30.5 branch commit d902a18"),
+        ("589fd5e", "Experimental Bitcoin Core v30.5 branch commit 589fd5e"),
         ("136.71", "Measured ARM64 verify latency 136.71 us for 0x05"),
         ("46.05", "Measured ARM64 verify latency 46.05 us for 259B fast"),
         ("48.26", "Measured ARM64 verify latency 48.26 us for 0x06"),
         ("55.58", "Measured ARM64 verify latency 55.58 us for 0x07"),
         ("ieCountHybrid", "Universal IE=DP continuity theorem ieCountHybrid_eq_dpCount"),
-        ("233", "233 audited Lean 4.37.0 theorems"),
+        ("259", "259/259 audited Lean 4.37.0 public theorems"),
         ("46", "46 certified QROM/ROM accounting profiles"),
         ("1435", "1,435 distinct hybrid parameter tuples across 1,438 slice entries"),
     ]
@@ -1045,7 +1045,7 @@ def check_paper_sync(repo_dir: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.0)")
+    parser = argparse.ArgumentParser(description="Strictly zero-float verifier for crypto-bitcoin-pq-sigs-lean4 (v1.6.1)")
     parser.add_argument("--repo-dir", type=Path, default=Path("."), help="Repository root directory")
     parser.add_argument("--check-paper", action="store_true", help="Also verify LaTeX manuscript tables against JSON")
     parser.add_argument("--ast-zero-float", action="store_true", help="Run AST zero-float self-audit")

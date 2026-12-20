@@ -5,7 +5,7 @@ import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.P2MRVerifier
 
 /-!
-# Pure-Kernel Deterministic Structural Forgery Extraction, Symbolic ROM/QROM Composition & Bit-Exact Security Accounting (`v1.6.0`)
+# Pure-Kernel Deterministic Structural Forgery Extraction, Symbolic ROM/QROM Composition & Bit-Exact Security Accounting (`v1.6.1`)
 
 Three-layer, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0 with an explicit formal scope:
 

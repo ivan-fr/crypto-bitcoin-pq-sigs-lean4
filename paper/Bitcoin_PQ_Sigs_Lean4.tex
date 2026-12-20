@@ -41,13 +41,13 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 233 audited theorems),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 259/259 public theorems audited),
   Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), live experimental Bitcoin Core \texttt{v30.5}
-  branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}, commit \texttt{d902a18}),
+  branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}, commit \texttt{589fd5e}),
   zero-dependency Rust reference verifier, end-to-end Bitcoin Core BIP-360 P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.0}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.1}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -61,12 +61,12 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits outputs solely to a 32-byte Merkle root, every spend reveals its
 public key inside the witness leaf script alongside the signature. We present a pure-kernel
 Lean~4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
-\texttt{native\_decide}, \textbf{233 kernel-audited theorems}) and exact zero-float combinatorial
+\texttt{native\_decide}, \textbf{259/259 kernel-audited public theorems}) and exact zero-float combinatorial
 optimization of pure-$\SHATWO$ hash-based signatures. Our Lean~4 proofs certify mixed-radix
 antichain immunity, exact DP cardinality and universal inclusion-exclusion-to-DP equivalence
 (\texttt{ieCountHybrid\_eq\_dpCount}), universal stars-and-bars information-theoretic lower
-bounds, exact deterministic counter-mode XOF bijection and message-level $\SHATWO$ invocation
-counting (\texttt{verifyWotsC\_sha256\_invocations\_exact}), zero-float rational $\FORSC$ bounds,
+bounds, exact deterministic counter-mode XOF bijection and instrumented verifier $\SHATWO$
+invocation counting (\texttt{verifyWotsCCounted\_snd\_exact\_of\_accept}), zero-float rational $\FORSC$ bounds,
 official BIP-341/350/360 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
 semantics, idealized BIP-141/360 block-weight accounting, deterministic structural forgery-to-hash-break
 witness extraction over executable verification, non-vacuous symbolic $\mathrm{RatQ}$ ROM/QROM
@@ -115,7 +115,7 @@ $5{,}095$~tx/block ($78.5\%$ of P2TR). Under our declared stylized ROM/QROM acco
 pure-kernel arithmetic certifies $61.00$--$61.50$ tight / $57.16$--$61.50$ conservative bits at
 $n{=}16$ across all 46 profiles, paired with a Draft BIP (\texttt{OP\_CHECKSIG\_WOTSC}),
 zero-dependency Rust verifier, five-chain verification (32/32 tamper rejections), and a live
-experimental Bitcoin Core~\texttt{v30.5} branch (\texttt{p2mr-wotsc}, commit~\texttt{d902a18})
+experimental Bitcoin Core~\texttt{v30.5} branch (\texttt{p2mr-wotsc}, commit~\texttt{589fd5e})
 confirming exact \texttt{regtest} weights and $46.05$--$153.53~\mu\mathrm{s}$ ARM64
 C++~\texttt{CSHA256} verification latency.
 \end{abstract}
@@ -207,7 +207,8 @@ We address these gaps with five verifiable contributions:
     and proving exact deterministic bijection of a counter-mode $\SHATWO$ XOF digest domain over
     $\{0,\dots,2^{B+b_z}-1\}$ (Theorem~\ref{thm:xof_bijection}) together with its exact
     message-level $\SHATWO$ invocation count $(S_{\max} - S) + \lceil (B + b_z)/256 \rceil + 1$
-    (\texttt{verifyWotsC\_sha256\_invocations\_exact}). Under the exact verifier-domain inequality
+    (both as a cost-model identity and directly over an instrumented call-counting verifier
+    proved functionally equivalent to \texttt{verifyWotsC}). Under the exact verifier-domain inequality
     $2^{B+b_z} \le G \cdot N(\mathbf{w}, S)$, our standalone 512-bit zero-float C99 reproducer
     (external to Lean~4) exhaustively enumerates \textbf{1,438 slice-level hybrid-dominance entries}
     across 20 $(\lambda, G)$ slices (\textbf{1,435 distinct hybrid tuples}) of an explicitly
@@ -247,12 +248,12 @@ We address these gaps with five verifiable contributions:
     chain-hybrid security levels across all 46 profiles under a declared stylized coefficient model
     (Theorem~\ref{thm:eufcma_accounting}(2); probabilistic/QROM adversary semantics remain external).
   \item \textbf{Official BIP-341/BIP-350/BIP-360 Conformance, Draft BIP, Live Bitcoin Core
-    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{233 theorems}
+    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{259/259 public theorems}
     in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
     \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
     paired with a Bitcoin-Core-ready Draft BIP (\texttt{bip/bip-p2mr-wotsc.md},
     \texttt{OP\_CHECKSIG\_WOTSC} = \texttt{0xbc}), a public experimental Bitcoin Core \texttt{v30.5}
-    branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, commit~\texttt{d902a18}, live \texttt{regtest}
+    branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, commit~\texttt{589fd5e}, live \texttt{regtest}
     mining and C++~\texttt{CSHA256} latency benchmarks), end-to-end Bitcoin Core \texttt{P2MR}
     transaction and witness vectors (\texttt{data/bitcoin\ub core\ub p2mr\ub vectors.json}), and
     five independent verification chains (Lean~4.37.0, strict C99 \texttt{-Werror}, pure-stdlib
@@ -352,8 +353,13 @@ accepted digit vector $\mathbf{d} \in \mathcal{A}_S(\mathbf{w})$, the executable
   = \bigl(S_{\max}(\mathbf{w}) - S\bigr) + \left\lceil \frac{B(\mathbf{w}) + b_z}{256} \right\rceil + 1
 \end{equation}
 message-level $\SHATWO$ invocations ($m = \lceil (B+b_z)/256 \rceil$ XOF calls, $S_{\max}-S$
-chain calls, and $1$ \texttt{WOTSC\_PK} root call; proved universally message-independent in
-\texttt{\small verifyWotsC\ub sha256\ub invocations\ub exact}). Note that message-level $\SHATWO$ invocations
+chain calls, and $1$ \texttt{WOTSC\_PK} root call): in \texttt{P2MRVerifier.lean}, we prove both
+the cost-model identity (\texttt{\small verifyWotsC\ub sha256\ub invocations\ub exact}) and a direct
+correspondence with a call-counting instrumented execution \texttt{verifyWotsCCounted} proved
+functionally identical to \texttt{verifyWotsC} on all inputs
+(\texttt{\small verifyWotsCCounted\ub fst\ub eq\ub verifyWotsC}) and returning exact runtime
+count~\eqref{eq:exact_verif_ops} on every accepted signature
+(\texttt{\small verifyWotsCCounted\ub snd\ub exact\ub of\ub accept}). Note that message-level $\SHATWO$ invocations
 differ from raw 64-byte $\SHATWO$ compression blocks: each XOF block hashes $46+n$ bytes ($2$
 compressions for $n \in \{16,20,24,32\}$), each \texttt{WOTSC\_F} chain call hashes $11+2n$ bytes
 ($1$ compression for $n \in \{16,20\}$, $2$ compressions for $n \in \{24,32\}$), and
@@ -1171,7 +1177,7 @@ mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{233} audited theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; multi-line audit \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{259/259} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 100\% audit \\
     Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 5 Core P2MR, 5 XOF, 46 QROM, 1,438 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
     Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 46 QROM, 1,438 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
     Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 5 Core P2MR, SB bounds, 46 QROM, 1,438 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper rejections \\
@@ -1222,7 +1228,10 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
   \item \texttt{P2MRVerifier.lean}: Exact counter-mode $\SHATWO$ XOF digest verification,
     universal mixed-radix deterministic bijection proof (Theorem~\ref{thm:xof_bijection}, yielding
     exact uniformity under an idealized uniform random oracle), exact message-level $\SHATWO$
-    invocation counting (\texttt{verifyWotsC\_sha256\_invocations\_exact}), universal chain-splitting
+    invocation counting both as a cost model (\texttt{\small verifyWotsC\ub sha256\ub invocations\ub exact})
+    and via a functionally identical call-counting instrumented execution
+    (\texttt{\small verifyWotsCCounted\ub fst\ub eq\ub verifyWotsC},
+    \texttt{\small verifyWotsCCounted\ub snd\ub exact\ub of\ub accept}), universal chain-splitting
     and two-leaf \texttt{P2MR} completeness, live pure-kernel verification of exact-XOF hybrid
     $\WOTSC$, 2-leaf \texttt{P2MR}, 260-byte long-script, and Bitcoin Core \texttt{P2MR} $196$~B
     vectors, plus 5/5 pure-kernel negative tamper rejections (including rejecting the non-standard
@@ -1235,8 +1244,8 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     stylized coefficient model (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Seven master synthesis theorems (including
     \texttt{master\ub stars\ub and\ub bars\ub and\ub fast\ub verify}) and \texttt{\#print axioms} over all
-    \textbf{233 audited theorems}, verified by a multi-line parser to depend strictly on
-    \texttt{[propext, Classical.choice, Quot.sound]}.
+    \textbf{259/259 public theorems} (100\% coverage enforced in CI), verified by a multi-line
+    parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
 \subsection{Draft BIP, Zero-Dependency Rust Verifier, and Bitcoin Core P2MR Vectors}
@@ -1283,21 +1292,25 @@ idealized weight formulas, we published an experimental Bitcoin Core~\texttt{v30
 implementing BIP-360 \texttt{P2MR} (\texttt{OP\_2}, \texttt{bc1z}/\texttt{bcrt1z}) and
 \texttt{OP\_CHECKSIG\_WOTSC} (\texttt{0xbc}) in native C++20 using Bitcoin Core's
 hardware-accelerated \texttt{CSHA256}~\cite{p2mrwotsc} (\texttt{ivan-fr/bitcoin-p2mr-wotsc},
-branch \texttt{p2mr-wotsc}, commit \texttt{d902a18}, CI run \texttt{50353801999} green).
-All four \texttt{wotsc\_tests} Boost suites and all 70/70 existing Bitcoin Core consensus
-regression suites pass with zero regressions, while the live \texttt{bitcoind -regtest} functional
-test (\texttt{test/functional/feature\_p2mr\_wotsc.py}) funds \texttt{P2MR} outputs, mines 7 valid
-spends into blocks, rejects 6 adversarial tamper classes, and confirms exact \texttt{getrawtransaction}
-transaction weights and virtual sizes bit-for-bit against Lean~4 (\texttt{196~B} $m{=}0$:
-$785~\WU$ / $197~\vB$; \texttt{259~B} fast $m{=}0$: $850~\WU$ / $213~\vB$; \texttt{325~B} XMSS
-$m{=}1$: $948~\WU$ / $237~\vB$). Table~\ref{tab:bitcoind_bench} summarizes the measured C++
-\texttt{CSHA256} verification latencies from \texttt{test\_bitcoin}.
+branch \texttt{p2mr-wotsc}, commit \texttt{589fd5e}, CI run \texttt{50385158006} green, wiring all
+8 profiles \texttt{0x01}--\texttt{0x08} directly into \texttt{OP\_CHECKSIG\_WOTSC} via backward-compatible
+32-byte untagged and 33-byte profile-tagged public keys). All 5 \texttt{wotsc\_tests} Boost suites
+and a targeted subset of 70 Bitcoin Core consensus/script regression suites (75 targeted Boost cases
+total, not the full upstream \texttt{test\_bitcoin} matrix) pass with zero regressions, while the
+live \texttt{bitcoind -regtest} functional test (\texttt{test/functional/feature\_p2mr\_wotsc.py})
+funds \texttt{P2MR} outputs, mines 10 valid spends covering all 8 profiles into blocks, rejects
+adversarial tamper classes, and confirms exact \texttt{getrawtransaction} transaction weights and
+virtual sizes bit-for-bit against Lean~4 (\texttt{196~B} $m{=}0$: $785~\WU$ / $197~\vB$;
+\texttt{259~B} fast $m{=}0$: $850~\WU$ / $213~\vB$; \texttt{325~B} XMSS $m{=}1$: $948~\WU$ /
+$237~\vB$; plus 33-byte tagged \texttt{0x05}--\texttt{0x07} at $+1~\WU$).
+Table~\ref{tab:bitcoind_bench} summarizes the measured C++ \texttt{CSHA256} verification latencies
+from \texttt{test\_bitcoin}.
 
 \begin{table}[htbp]
   \centering
   \caption{Measured real C++20 \texttt{CSHA256} verification latency and throughput in experimental
     Bitcoin Core~\texttt{v30.5} (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc},
-    commit \texttt{d902a18}, \texttt{test\_bitcoin --run\_test=wotsc\_tests}) across ARM64
+    commit \texttt{589fd5e}, \texttt{test\_bitcoin --run\_test=wotsc\_tests}) across ARM64
     (SHA-NI) and x86\_64 CI hardware.}
   \label{tab:bitcoind_bench}
   \resizebox{\textwidth}{!}{%
@@ -1360,7 +1373,7 @@ $548$~B stateful minimum + $48$~B PK at $3{,}463$~tx/block), or as single-use UT
 Tapscript's 520-byte stack limit). Anchoring every combinatorial invariant, stars-and-bars
 information-theoretic lower bound, deterministic structural witness-extraction theorem, stylized
 ROM/QROM accounting ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
-\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 233 pure-kernel
+\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 259/259 pure-kernel
 Lean~4.37.0 proofs and five independent verification chains (including a zero-dependency Rust
 reference verifier) provides a transparent, audit-ready research foundation for post-quantum
 Bitcoin script design.
@@ -1404,7 +1417,7 @@ I.~Be\v{s}evi\'{c},
   and \texttt{OP\_CHECKSIG\_WOTSC} (\texttt{0xbc})},
 Open-source C++20 prototype, \texttt{regtest} functional tests, and \texttt{CSHA256} verification
 benchmarks (\texttt{https://github.com/ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc},
-commit \texttt{d902a18}), 2026.
+commit \texttt{589fd5e}), 2026.
 
 \bibitem{p2qop}
 C.~Avila (AvilaLabs),
