@@ -154,6 +154,12 @@ RUSTFLAGS="-D warnings" cargo run --release --manifest-path rust_verifier/Cargo.
 
 ---
 
+## Acknowledgments
+
+We warmly thank the [`hexagonmath.org`](https://hexagonmath.org) moderation team for their thorough, constructive technical and editorial feedback during preprint review, which helped sharpen the finite-grid Pareto specification, draft BIP-363 `SHRINCS` comparison, draft BIP-360 v0.13.0 conformance, stars-and-bars bound wording, and full input-binding witness formalization in `BtcPQSigs/QuantumEUFCMA.lean`.
+
+---
+
 ## Citation
 
 If you use this formalization, parameter certificates, or BIP-360 economics analysis, please cite:
