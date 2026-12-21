@@ -1,7 +1,7 @@
 import BtcPQSigs
 
 /-!
-# Pure-Kernel Axiom Audit (`#print axioms` on ALL 262/262 Public Theorems — 100% Coverage Across All 9 Modules)
+# Pure-Kernel Axiom Audit (`#print axioms` on ALL 265/265 Public Theorems — 100% Coverage Across All 9 Modules)
 
 Every theorem printed below MUST depend exclusively on Lean 4's standard
 kernel axioms (`propext`, `Classical.choice`, `Quot.sound`) or no axioms at all —
@@ -193,7 +193,7 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.P2MRVerifier.official_bip360_v013_test_vectors_verify
 #print axioms BtcPQSigs.P2MRVerifier.tamper_zero_parity_control_byte_rejected
 
--- 7. Deterministic Structural Witness Extraction, Non-Vacuity & Symbolic ROM/QROM Bounds (38 universal theorems)
+-- 7. Deterministic Structural Witness Extraction, Non-Vacuity & Symbolic ROM/QROM Bounds (41 universal theorems)
 #print axioms BtcPQSigs.QuantumEUFCMA.list_componentwiseLe_of_forall_getD
 #print axioms BtcPQSigs.QuantumEUFCMA.antichain_exists_strict_backward_chain
 #print axioms BtcPQSigs.QuantumEUFCMA.chainIterTweak_eq_chainIter
@@ -207,7 +207,10 @@ NEVER `sorryAx`, `Lean.ofReduceBool`, `Lean.trustCompiler`, or custom axioms.
 #print axioms BtcPQSigs.QuantumEUFCMA.merkle_diff_leaf_implies_tapbranch_collision
 #print axioms BtcPQSigs.QuantumEUFCMA.merkle_positional_diff_leaf_implies_collision
 #print axioms BtcPQSigs.QuantumEUFCMA.xmss_p2mr_forgery_implies_break
+#print axioms BtcPQSigs.QuantumEUFCMA.xmss_break_queried_implies_wots_break
 #print axioms BtcPQSigs.QuantumEUFCMA.hypertree_forgery_implies_break
+#print axioms BtcPQSigs.QuantumEUFCMA.hypertree_break_zero_layers_implies_bottom_eq
+#print axioms BtcPQSigs.QuantumEUFCMA.hypertree_break_distinct_bottom_implies_highest_divergent_layer
 #print axioms BtcPQSigs.QuantumEUFCMA.ratQ_le_of_eq
 #print axioms BtcPQSigs.QuantumEUFCMA.ratQ_add_zero_le
 #print axioms BtcPQSigs.QuantumEUFCMA.ratQ_zero_add_le

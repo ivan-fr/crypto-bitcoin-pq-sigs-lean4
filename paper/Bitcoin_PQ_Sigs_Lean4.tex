@@ -41,13 +41,13 @@
 \address{Independent Researcher}
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
-  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 262/262 public theorems audited),
+  Complete pure-kernel Lean 4.37.0 formalization (zero Mathlib, 265/265 public theorems audited),
   Draft BIP (\texttt{bip/bip-p2mr-wotsc.md}), live experimental Bitcoin Core \texttt{v30.5}
   branch (\texttt{ivan-fr/bitcoin-p2mr-wotsc}, branch \texttt{p2mr-wotsc}),
   zero-dependency Rust reference verifier, official BIP-360~v0.13.0 and Bitcoin Core P2MR vectors,
   standalone zero-pruning C99 Pareto frontier reproducer, independent C99, Julia, and zero-float
   Python verifiers, and SHA-256 certificate manifests are archived in the companion repository
-  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.4}).}
+  \texttt{crypto-bitcoin-pq-sigs-lean4} (\texttt{v1.6.5}).}
 
 \subjclass[2020]{94A60, 68V15, 68V20, 05A15}
 \keywords{Post-quantum cryptography, Bitcoin BIP-360, P2MR, BIP-363 SHRINCS, hash-based signatures,
@@ -61,7 +61,7 @@ Migrating Bitcoin to quantum-resistant signatures under draft BIP-360 Pay-to-Mer
 because \texttt{P2MR} commits outputs solely to a 32-byte Merkle root, every spend reveals its
 public key inside the witness leaf script alongside the signature. We present a pure-kernel
 Lean~4.37.0 formalization (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
-\texttt{native\_decide}, \textbf{262/262 kernel-audited public theorems}) and exact zero-float combinatorial
+\texttt{native\_decide}, \textbf{265/265 kernel-audited public theorems}) and exact zero-float combinatorial
 optimization of pure-$\SHATWO$ hash-based signatures. Our Lean~4 proofs certify mixed-radix
 antichain immunity, exact DP cardinality and universal inclusion-exclusion-to-DP equivalence
 (\texttt{ieCountHybrid\_eq\_dpCount}), universal stars-and-bars information-theoretic lower
@@ -71,7 +71,9 @@ rational $\FORSC$ bounds (\texttt{certifyForsC\_sound}),
 official BIP-341/350/360~v0.13.0 \texttt{TapLeaf}/\texttt{TapBranch}/\texttt{CompactSize}/\texttt{bc1z}
 and mandatory control-byte LSB (\texttt{0xc1}/\texttt{0xfb}) semantics, idealized BIP-141/360
 block-weight accounting, deterministic structural 1-time $\WOTSC$ and \texttt{TapBranch} witness
-extraction plus abstract fixed-index Merkle/hypertree structural dichotomies, non-vacuous symbolic
+extraction plus pairwise-disjoint abstract fixed-index Merkle+$\WOTSC$ and $d$-layer hypertree
+structural dichotomies (retaining all supplied bottom/layer roots, leaf keys, and query records),
+non-vacuous symbolic
 $\mathrm{RatQ}$ ROM/QROM advantage-composition and work-factor arithmetic, and exact $0.01$-bit
 integer accounting across all 46 profiles under a declared stylized per-primitive coefficient model
 (full probabilistic and QROM game-hopping reductions, concrete multi-target constants, concrete
@@ -250,8 +252,9 @@ We address these gaps with five verifiable contributions:
     \texttt{axiom}s), we prove deterministic 1-time $\WOTSC$ forgery-to-hash-break witness
     extraction directly over executable \texttt{verifyWotsC} (including distinct-input
     \texttt{WOTSC\_PK} byte-string collisions), BIP-341/360 \texttt{TapBranch} same-path collision
-    and equal-length sibling-merge/collision dichotomies, and abstract fixed-index Merkle+$\WOTSC$ /
-    $d$-layer hypertree structural dichotomies parameterized by an abstract node hash~$H$
+    and equal-length sibling-merge/collision dichotomies, and pairwise-disjoint abstract
+    fixed-index Merkle+$\WOTSC$ / $d$-layer hypertree structural dichotomies parameterized by an
+    abstract node hash~$H$ and retaining all supplied root, layer, leaf-key, and query bindings
     (Theorem~\ref{thm:eufcma_struct}(1)--(2)); certify symbolic $\mathrm{RatQ}$ advantage
     telescoping, scalar factoring, and work-factor scaling over externally supplied hop and
     ROM/QROM query-bound hypotheses (proved non-vacuous via explicit inhabitants;
@@ -261,7 +264,7 @@ We address these gaps with five verifiable contributions:
     probabilistic/QROM adversary semantics and executable $\mathrm{XMSS}$/$\FORSC$ verification
     remain external).
   \item \textbf{Official BIP-341/BIP-350/BIP-360~v0.13.0 Conformance, Draft BIP, Live Bitcoin Core
-    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{262/262 public theorems}
+    \texttt{v30.5} Branch, and 5-Chain Verification (Section~\ref{sec:verification}).} All \textbf{265/265 public theorems}
     in standalone Lean~4.37.0 (zero Mathlib, zero \texttt{sorry}, zero \texttt{axiom}, zero
     \texttt{native\_decide}) are audited strictly within \texttt{[propext, Classical.choice, Quot.sound]},
     including pure-kernel verification of official \texttt{bitcoin/bips} BIP-360~v0.13.0
@@ -294,8 +297,9 @@ and geometric-tail soundness), (d)~official BIP-341, BIP-350, and BIP-360~v0.13.
 hashing/validation, exact deterministic XOF bijection, exact message-level $\SHATWO$ invocation
 counting, and verifier completeness, (e)~exact BIP-141 and draft BIP-360 weight and idealized
 homogeneous 4~MWU throughput accounting, and (f)~deterministic 1-time $\WOTSC$ and
-\texttt{TapBranch} witness extraction, abstract fixed-index Merkle/hypertree structural
-dichotomies, non-vacuous symbolic $\mathrm{RatQ}$ advantage telescoping and work-factor arithmetic,
+\texttt{TapBranch} witness extraction, pairwise-disjoint abstract fixed-index Merkle+$\WOTSC$
+and $d$-layer hypertree structural dichotomies (retaining supplied root, layer, leaf-key, and
+query bindings), non-vacuous symbolic $\mathrm{RatQ}$ advantage telescoping and work-factor arithmetic,
 and exact $0.01$-bit integer accounting across all 46 profiles under a declared stylized coefficient
 model. Crucially, Lean~4 does \emph{not} formalize probabilistic/quantum adversary semantics,
 oracle reprogramming, Zhandry compressed-oracle proofs, executable wire-level
@@ -1003,11 +1007,16 @@ $\mathrm{RatQ}$ composition theorems hold universally:
         $\prod w_i \le 2^B$, $n \le 32$, and any two valid signatures $(m_1, \mathrm{ctr}_1, \sigma_1)$
         and $(m^\ast, \mathrm{ctr}^\ast, \sigma^\ast)$ with $m^\ast \ne m_1$ under the same
         $(\mathrm{pk\_seed}, \mathrm{pk\_root})$, Lean~4 constructs an explicit
-        \texttt{WotsCBreakWitness}: an XOF target collision ($m^\ast \ne m_1$ with identical
-        \texttt{xofMsgNat}), a genuine distinct-input \texttt{WOTSC\_PK} byte-string collision
-        (\texttt{tipsStar.flatten} $\ne$ \texttt{tips1.flatten} with identical \texttt{compressPk}),
-        or an index $j$ with $d^\ast_j < d_{1,j}$ and a \texttt{chainStep} preimage of $\sigma_{1,j}$
-        or same-tweak \texttt{chainStep} collision.
+        \texttt{WotsCBreakWitness} parameterized by all supplied inputs
+        $(\mathbf{w}, b_z, S, n, \mathrm{pk\_seed}, \mathrm{pk\_root}, m_1, m^\ast,
+        \mathrm{ctr}_1, \mathrm{ctr}^\ast, \sigma_1, \sigma^\ast)$:
+        an XOF target collision ($m^\ast \ne m_1$ with identical \texttt{xofMsgNat}),
+        a genuine distinct-input \texttt{WOTSC\_PK} byte-string collision bound to the decoded
+        digits $\mathbf{d}_1, \mathbf{d}^\ast$ and evaluated chain tips
+        (\texttt{tipsStar.flatten} $\ne$ \texttt{tips1.flatten}, both compressing to
+        $\mathrm{pk\_root}$ under \texttt{compressPk}), or an index $j < |\mathbf{w}|$ with
+        $d^\ast_j < d_{1,j}$ for the exact decoded digits and a \texttt{chainStep} preimage of
+        $\sigma_{1,j}$ or same-tweak \texttt{chainStep} collision.
       \item \emph{BIP-341/360 \texttt{TapBranch} and abstract positional Merkle}
         (\texttt{\small tapbranch\ub same\ub path\ub implies\ub collision},
         \texttt{\small merkle\ub diff\ub leaf\ub implies\ub tapbranch\ub collision},
@@ -1029,16 +1038,42 @@ $\mathrm{RatQ}$ composition theorems hold universally:
         \texttt{\small hypertree\ub forgery\ub implies\ub break}):
         Parameterized by an \emph{abstract} positional node hash $H$ and externally supplied
         leaf/layer sequences sharing fixed positional directions (\texttt{dirOf idxStar} /
-        \texttt{honestDir k}), induction establishes a structural case split: either a
-        \texttt{\small Positional\discretionary{}{}{}MerkleCollision} for~$H$, a queried-key \texttt{WotsCBreakWitness} via
-        \texttt{wotsc\ub forgery\ub implies\ub hash\ub break}, an isolated valid executable
-        \texttt{verifyWotsC} transcript under an \emph{unqueried} honest leaf key
-        (\texttt{\small unqueried\discretionary{}{}{}KeyForgery} /
-        \texttt{\small layer\discretionary{}{}{}UnqueriedWots}, not reduced to a hash break
-        inside Lean~4), or (for the $d$-layer sequence) bottom-layer root equality
-        $\mathrm{forgedRoot}(0) = \mathrm{honestRoot}(0)$ (where $\mathrm{honestRoot}(0)$ is an
-        unconstrained abstract byte list; concrete wire-level \texttt{XMSS\_LEAF}/\texttt{XMSS\_NODE}
-        hashing and executable $\FORSC$ verification are not formalized inside Lean~4).
+        \texttt{honestDir k}), both witness types (\texttt{XmssBreakWitness} and
+        \texttt{HypertreeBreakWitness}) explicitly retain all supplied leaf-key, root, layer,
+        transcript, and query parameters, yielding pairwise-disjoint conclusions:
+        for the single-tree theorem, either
+        $\mathrm{pkRoot}^\ast \ne \mathrm{honestPk}(\mathrm{idx}^\ast)$ with a
+        \texttt{\small Positional\discretionary{}{}{}MerkleCollision} for~$H$ at height
+        $h_{\mathrm{XMSS}}$, or
+        $\mathrm{pkRoot}^\ast = \mathrm{honestPk}(\mathrm{idx}^\ast)$ together with
+        $\mathrm{queriedSig} = \mathrm{some}(m_1, \mathrm{ctr}_1, \sigma_1)$, $m^\ast \ne m_1$,
+        and a \texttt{WotsCBreakWitness} bound to that queried transcript, or
+        $\mathrm{pkRoot}^\ast = \mathrm{honestPk}(\mathrm{idx}^\ast)$,
+        $\mathrm{queriedSig} = \mathrm{none}$, and a valid executable \texttt{verifyWotsC}
+        transcript under $\mathrm{honestPk}(\mathrm{idx}^\ast)$ (branch disjointness confirmed by
+        \texttt{\small xmss\ub break\ub queried\ub implies\ub wots\ub break});
+        for the $d$-layer sequence with $\mathrm{forgedRoot}(d) = \mathrm{honestRoot}(d)$,
+        induction yields either \texttt{forsInstanceMatch} directly equating both supplied bottom
+        roots $\mathrm{forgedRoot}(0) = \mathrm{honestRoot}(0)$ and every layer root
+        $\mathrm{forgedRoot}(k) = \mathrm{honestRoot}(k)$ for all $k \le d$ (with no existential
+        bottom root), or a unique highest divergent layer $\mathrm{layer} < d$ satisfying
+        $\mathrm{forgedRoot}(\mathrm{layer}) \ne \mathrm{honestRoot}(\mathrm{layer})$,
+        $\mathrm{forgedRoot}(\mathrm{layer}+1) = \mathrm{honestRoot}(\mathrm{layer}+1)$, and
+        $\mathrm{forgedRoot}(k) = \mathrm{honestRoot}(k)$ for all $\mathrm{layer} < k \le d$, at
+        which either $(\mathrm{forgedLayer}(\mathrm{layer})).\mathrm{wotsPk} \ne
+        \mathrm{honestWotsPk}(\mathrm{layer})$ with a
+        \texttt{\small Positional\discretionary{}{}{}MerkleCollision} for~$H$ at height
+        $\mathrm{layerH}(\mathrm{layer})$, or equal leaf keys with
+        $\mathrm{honestWotsSig}(\mathrm{layer}) = \mathrm{some}(\mathrm{ctr}_1, \sigma_1)$ and a
+        \texttt{WotsCBreakWitness} bound to that layer's honest/forged child roots and signatures,
+        or equal leaf keys with $\mathrm{honestWotsSig}(\mathrm{layer}) = \mathrm{none}$ and a
+        valid executable \texttt{verifyWotsC} transcript under
+        $\mathrm{honestWotsPk}(\mathrm{layer})$ on $\mathrm{forgedRoot}(\mathrm{layer})$
+        (confirmed by \texttt{\small hypertree\ub break\ub zero\ub layers\ub implies\ub bottom\ub eq}
+        and \texttt{\small hypertree\ub break\ub distinct\ub bottom\ub implies\ub highest\ub divergent\ub layer};
+        unqueried-leaf transcripts are not reduced to a hash break inside Lean~4, and concrete
+        wire-level \texttt{XMSS\_LEAF}/\texttt{XMSS\_NODE} hashing and executable $\FORSC$
+        verification remain external to Lean~4).
     \end{itemize}
   \item \emph{Symbolic $\mathrm{RatQ}$ advantage telescoping}
     (\texttt{wotsc\ub 1time\ub euf\ub cma\ub bound}, \texttt{xmss\ub wotsc\ub euf\ub cma\ub bound},
@@ -1239,7 +1274,7 @@ mainnet block formalization of \texttt{btc-verified}~\cite{btcverified}.
     \toprule
     Chain & Implementation & Scope Verified & Integrity Checks \\
     \midrule
-    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{262/262} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 6/6 tamper; 100\% audit \\
+    Chain 1 & Lean 4.37.0 (zero Mathlib) & \textbf{265/265} public theorems across 9 modules & Zero \texttt{sorry}/\texttt{axiom}/\texttt{native\_decide}; 6/6 tamper; 100\% audit \\
     Chain 2 & Strict C99 (\texttt{-Werror}) & 5 CAVP, 10 Core P2MR, 5 XOF, 46 QROM, 1,438 Pareto, SB bounds & 3,328-bit QROM/SB check; \texttt{reproduce\_pareto}; 11/11 tamper \\
     Chain 3 & Pure-stdlib Julia & Direct Lean parser (33 WOTS, 18 P2MR), SB bounds, 46 QROM, 1,438 Pareto & Zero external packages; exact \texttt{BigInt}/\texttt{Rational} \\
     Chain 4 & Zero-float Python 3 & 7 \texttt{SHA256SUMS}, 10 Core P2MR, SB bounds, 46 QROM, 1,438 Pareto, \LaTeX\ sync & AST zero-float audit; 12/12 tamper + 16/16 Core neg.\ vectors \\
@@ -1306,15 +1341,16 @@ Our Lean~4 library comprises nine modules under \texttt{BtcPQSigs/}:
     rejections (including rejecting zero-parity control bytes \texttt{0xc0}/\texttt{0xfa} and the
     non-standard \texttt{P2MRLeaf} tag).
   \item \texttt{QuantumEUFCMA.lean}: Deterministic 1-time $\WOTSC$ (with distinct-input
-    \texttt{WOTSC\_PK} byte-string collision) and \texttt{TapBranch} witness extraction plus
-    abstract fixed-index Merkle/hypertree structural dichotomies
+    \texttt{WOTSC\_PK} byte-string collision and full input bindings) and \texttt{TapBranch}
+    witness extraction plus pairwise-disjoint abstract fixed-index Merkle+$\WOTSC$ and $d$-layer
+    hypertree structural dichotomies retaining all supplied root, layer, leaf-key, and query data
     (Theorem~\ref{thm:eufcma_struct}(1)--(2)), non-vacuous symbolic $\mathrm{RatQ}$ ROM/QROM
     advantage composition and centibit work-factor scaling (tight and conservative, zero custom
     axioms), and pure-kernel $0.01$-bit accounting across all 46 profiles under our declared
     stylized coefficient model (Theorem~\ref{thm:eufcma_accounting}).
   \item \texttt{Main.lean} and \texttt{Audit.lean}: Seven master synthesis theorems (including
     \texttt{master\ub stars\ub and\ub bars\ub and\ub fast\ub verify}) and \texttt{\#print axioms} over all
-    \textbf{262/262 public theorems} (100\% coverage enforced in CI), verified by a multi-line
+    \textbf{265/265 public theorems} (100\% coverage enforced in CI), verified by a multi-line
     parser to depend strictly on \texttt{[propext, Classical.choice, Quot.sound]}.
 \end{enumerate}
 
@@ -1467,7 +1503,7 @@ $548$~B stateful minimum + $48$~B PK at $3{,}463$~tx/block), or as single-use UT
 Tapscript's 520-byte stack limit). Anchoring every combinatorial invariant, stars-and-bars
 information-theoretic lower bound, deterministic structural witness-extraction theorem, stylized
 ROM/QROM accounting ledger, Draft BIP, Bitcoin Core \texttt{P2MR} test vector, live
-\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 262/262 pure-kernel
+\texttt{bitcoind v30.5} benchmark, and finite-grid Pareto certificate in 265/265 pure-kernel
 Lean~4.37.0 proofs and five independent verification chains (including a zero-dependency Rust
 reference verifier) provides a transparent, audit-ready research foundation for post-quantum
 Bitcoin script design.

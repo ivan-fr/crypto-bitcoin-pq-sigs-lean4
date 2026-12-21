@@ -1,5 +1,5 @@
 name = "BtcPQSigs"
-version = "1.6.4"
+version = "1.6.5"
 defaultTargets = ["BtcPQSigs"]
 
 [[lean_lib]]

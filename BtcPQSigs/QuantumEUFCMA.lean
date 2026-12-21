@@ -5,7 +5,7 @@ import BtcPQSigs.ForsCRationalBound
 import BtcPQSigs.P2MRVerifier
 
 /-!
-# Pure-Kernel Deterministic Structural Forgery Extraction, Symbolic ROM/QROM Composition & Bit-Exact Security Accounting (`v1.6.4`)
+# Pure-Kernel Deterministic Structural Forgery Extraction, Symbolic ROM/QROM Composition & Bit-Exact Security Accounting (`v1.6.5`)
 
 Three-layer, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0 with an explicit formal scope:
 
@@ -20,9 +20,12 @@ Three-layer, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0 with an exp
    - `wotsc_forgery_implies_hash_break`: Universally over executable `P2MRVerifier.verifyWotsC`
      (which enforces fixed `n`-byte chain elements for `n ≤ 32`), any distinct-message forgery
      `(m*, ctr*, sig*)` given a single queried valid signature `(m₁, ctr₁, sig₁)` yields an
-     explicit `WotsCBreakWitness`: an XOF target collision (`m* ≠ m₁`, identical `xofMsgNat`),
-     a genuine distinct-input `WOTSC_PK` byte-string collision (`tipsStar.flatten ≠ tips1.flatten`,
-     identical `compressPk`), or a backward-chain preimage/collision under `chainStep`.
+     explicit `WotsCBreakWitness` parameterized by all supplied inputs `(ws, bz, S, n, pkSeed,
+     pkRoot, m₁, m*, ctr₁, ctr*, sig₁, sig*)`: an XOF target collision (`m* ≠ m₁`, identical
+     `xofMsgNat`), a genuine distinct-input `WOTSC_PK` byte-string collision bound to the decoded
+     digits and evaluated chain tips (`tipsStar.flatten ≠ tips1.flatten`, both compressing to
+     `pkRoot`), or a backward-chain preimage/collision bound to the exact decoded digits
+     `dStar[j] < d1[j]` and `sig1[j]` under `chainStep`.
    - `tapbranch_same_path_implies_collision` and `merkle_diff_leaf_implies_tapbranch_collision`:
      Over executable BIP-341/360 commutative `foldMerklePath` (`tapBranchHash`), distinct leaves
      along the *same* path always yield a canonical `TapBranchCollision`; along *two arbitrary
@@ -33,12 +36,22 @@ Three-layer, zero-Mathlib, zero-`axiom` formalization in Lean 4.37.0 with an exp
    - `xmss_p2mr_forgery_implies_break` and `hypertree_forgery_implies_break`: Structural case-split
      dichotomies parameterized by an *abstract* positional node hash `H` and externally supplied
      leaf/layer sequences sharing fixed positional directions (`dirOf idxStar` / `honestDir k`).
-     They isolate: a `PositionalMerkleCollision` for `H`, a queried-key `WotsCBreakWitness`, a
-     valid executable `verifyWotsC` signature under an *unqueried* honest leaf key (not reduced to
-     a hash break inside Lean 4), or (for `d`-layer sequences) bottom-layer root equality
-     `forgedRoot 0 = honestRoot 0` (where `honestRoot 0` is an abstract `List Nat`; concrete
-     `XMSS_LEAF`/`XMSS_NODE` and `FORS+C` verification, as well as probabilistic/QROM game
-     simulation, remain external to Lean 4).
+     Their witness types (`XmssBreakWitness` and `HypertreeBreakWitness`) explicitly retain ALL
+     supplied root, layer, leaf-key, transcript, and query parameters (`pkRootStar`, `queriedSig`,
+     `d`, `layerH`, `honestRoot`, `forgedRoot`, `honestWotsPk`, `forgedLayer`, `honestWotsSig`),
+     making every branch pairwise disjoint: a `PositionalMerkleCollision` for `H` (at height `hXmss`
+     or `layerH layer`, with leaf-key inequality and highest-divergent-layer invariants), a
+     queried-key `WotsCBreakWitness` tied directly to `queriedSig = some (m1, ctr1, sig1)` or
+     `honestWotsSig layer = some (ctr1, sig1)`, an unqueried-key executable `verifyWotsC` transcript
+     tied directly to `queriedSig = none` or `honestWotsSig layer = none` (not reduced to a hash
+     break inside Lean 4), or (for `d`-layer sequences) exact bottom-layer and all-layer root
+     equality `forgedRoot 0 = honestRoot 0` and `∀ k ≤ d, forgedRoot k = honestRoot k`
+     (`forsInstanceMatch`, with zero existential bottom root; concrete `XMSS_LEAF`/`XMSS_NODE` and
+     `FORS+C` verification, as well as probabilistic/QROM game simulation, remain external to Lean 4).
+     Companion corollaries (`xmss_break_queried_implies_wots_break`,
+     `hypertree_break_zero_layers_implies_bottom_eq`,
+     `hypertree_break_distinct_bottom_implies_highest_divergent_layer`) confirm branch disjointness
+     and non-vacuity directly in the Lean kernel.
 
 2. **Layer B — Symbolic `RatQ` Advantage Composition & Work-Factor Arithmetic:**
    - Zero custom Lean `axiom`s: externally supplied game-hop inequalities and literature ROM/QROM
@@ -330,21 +343,36 @@ private theorem flatten_injective_of_same_len_uniform (n : Nat) :
       rw [hxy, htail]
 
 /-- Explicit cryptographic break witness extracted from a 1-time `WOTS+C` forgery `(mStar, ctrStar, sigStar)`
-    against a single queried valid signature `(m1, ctr1, sig1)` under the same `(pkSeed, pkRoot)`. -/
-inductive WotsCBreakWitness (ws : List Nat) (bz n : Nat) (pkSeed m1 mStar : List Nat)
-    (ctr1 ctrStar : Nat) (sig1 : List (List Nat)) : Prop
+    against a single queried valid signature `(m1, ctr1, sig1)` under the same `(pkSeed, pkRoot)`.
+    Every constructor retains exact bindings to all supplied inputs (`ws, bz, S, n, pkSeed, pkRoot,
+    m1, mStar, ctr1, ctrStar, sig1, sigStar`). -/
+inductive WotsCBreakWitness (ws : List Nat) (bz S n : Nat) (pkSeed pkRoot m1 mStar : List Nat)
+    (ctr1 ctrStar : Nat) (sig1 sigStar : List (List Nat)) : Prop
   | xofTargetCollision
       (hne : mStar ≠ m1)
       (hcol : xofMsgNat pkSeed mStar ctrStar (xofBitWidth (prodList ws) + bz) =
               xofMsgNat pkSeed m1 ctr1 (xofBitWidth (prodList ws) + bz))
-  | pkCompressionCollision (tips1 tipsStar : List (List Nat))
+  | pkCompressionCollision (d1 dStar : List Nat) (tips1 tipsStar : List (List Nat))
+      (hdec1 : decodeDigestXOF (xofMsgNat pkSeed m1 ctr1 (xofBitWidth (prodList ws) + bz))
+                 ws (xofBitWidth (prodList ws)) S = some d1)
+      (hdecS : decodeDigestXOF (xofMsgNat pkSeed mStar ctrStar (xofBitWidth (prodList ws) + bz))
+                 ws (xofBitWidth (prodList ws)) S = some dStar)
+      (htips1 : tips1 = evalChains pkSeed n 0 d1 (verifySteps ws d1) sig1)
+      (htipsS : tipsStar = evalChains pkSeed n 0 dStar (verifySteps ws dStar) sigStar)
       (hne : tipsStar ≠ tips1)
       (hflat_ne : tipsStar.flatten ≠ tips1.flatten)
+      (hpk1 : compressPk pkSeed tips1 n = pkRoot)
+      (hpkS : compressPk pkSeed tipsStar n = pkRoot)
       (hcol : compressPk pkSeed tipsStar n = compressPk pkSeed tips1 n)
-  | chainBreak (j d1j dStarj : Nat)
+  | chainBreak (d1 dStar : List Nat) (j : Nat)
+      (hdec1 : decodeDigestXOF (xofMsgNat pkSeed m1 ctr1 (xofBitWidth (prodList ws) + bz))
+                 ws (xofBitWidth (prodList ws)) S = some d1)
+      (hdecS : decodeDigestXOF (xofMsgNat pkSeed mStar ctrStar (xofBitWidth (prodList ws) + bz))
+                 ws (xofBitWidth (prodList ws)) S = some dStar)
       (hj : j < ws.length)
-      (hback : dStarj < d1j)
-      (hwit : ChainBreakWitness (fun s v => chainStep pkSeed j s n v) d1j (ws.getD j 0 - 1) (sig1.getD j []))
+      (hback : dStar.getD j 0 < d1.getD j 0)
+      (hwit : ChainBreakWitness (fun s v => chainStep pkSeed j s n v)
+                (d1.getD j 0) (ws.getD j 0 - 1) (sig1.getD j []))
 
 /-- Helper unpacking `verifyWotsC = true` into its length/element-width invariants, decoded digits, and verified tips. -/
 private theorem verifyWotsC_true_elim {ws : List Nat} {bz S n : Nat}
@@ -399,7 +427,7 @@ theorem wotsc_forgery_implies_hash_break
     (hne : mStar ≠ m1)
     (hver1 : verifyWotsC ws bz S n pkSeed pkRoot m1 ctr1 sig1 = true)
     (hverStar : verifyWotsC ws bz S n pkSeed pkRoot mStar ctrStar sigStar = true) :
-    WotsCBreakWitness ws bz n pkSeed m1 mStar ctr1 ctrStar sig1 := by
+    WotsCBreakWitness ws bz S n pkSeed pkRoot m1 mStar ctr1 ctrStar sig1 sigStar := by
   rcases verifyWotsC_true_elim hver1 with ⟨hlen1, hall1, d1, hdec1, hpk1⟩
   rcases verifyWotsC_true_elim hverStar with ⟨hlenS, hallS, dStar, hdecS, hpkS⟩
   have hiff1 := (decodeDigestXOF_iff ws (xofBitWidth (prodList ws)) S _ d1 hpos hB).mp hdec1
@@ -442,7 +470,7 @@ theorem wotsc_forgery_implies_hash_break
         (dStar.getD j 0) (d1.getD j 0) (ws.getD j 0 - 1)
         (sigStar.getD j []) (sig1.getD j [])
         hback hd1_le hch_eq
-      exact .chainBreak j (d1.getD j 0) (dStar.getD j 0) hj hback hwit
+      exact .chainBreak d1 dStar j hdec1 hdecS hj hback hwit
     · have htips1_len : tips1.length = d1.length :=
         evalChains_length pkSeed n 0 d1 (verifySteps ws d1) sig1 hvs1_len hs1_len
       have htipsS_len : tipsS.length = dStar.length :=
@@ -454,7 +482,8 @@ theorem wotsc_forgery_implies_hash_break
         evalChains_all_length pkSeed n hn 0 dStar (verifySteps ws dStar) sigStar hallS
       have hflat_ne : tipsS.flatten ≠ tips1.flatten := fun hfeq =>
         htips (flatten_injective_of_same_len_uniform n tipsS tips1 htips_len_eq htipsS_w htips1_w hfeq)
-      exact .pkCompressionCollision tips1 tipsS htips hflat_ne (hpkS.trans hpk1.symm)
+      exact .pkCompressionCollision d1 dStar tips1 tipsS hdec1 hdecS rfl rfl htips hflat_ne hpk1 hpkS
+        (hpkS.trans hpk1.symm)
 
 /-! ### A4. Universal Merkle / BIP-341/360 `TapBranch` & Positional Collision Extraction -/
 
@@ -600,28 +629,40 @@ theorem merkle_positional_diff_leaf_implies_collision {α : Type} (H : Nat → �
 /-! ### A5. Deterministic Stateful `XMSS-WOTS+C` & `d`-Layer Hypertree Witness Extraction (Fixed Target Index) -/
 
 /-- Explicit deterministic break witness extracted from a stateful `XMSS-WOTS+C` forgery
-    at a fixed leaf index `idxStar` matching the honest tree's positional path `dirOf idxStar`. -/
+    at a fixed leaf index `idxStar` matching the honest tree's positional path `dirOf idxStar`.
+    Retains the exact supplied forged leaf key `pkRootStar` and leaf query record `queriedSig`,
+    making all three alternatives pairwise disjoint. -/
 inductive XmssBreakWitness (H : Nat → List Nat → List Nat → List Nat) (hXmss : Nat)
     (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat)
-    (honestPk : Nat → List Nat) (idxStar : Nat) (mStar : List Nat)
-    (ctrStar : Nat) (sigStar : List (List Nat)) : Prop
-  | merkleCollision (hwit : PositionalMerkleCollision H 0 hXmss)
-  | wotsQueriedBreak (m1 : List Nat) (ctr1 : Nat) (sig1 : List (List Nat))
-      (hwit : WotsCBreakWitness ws bz n pkSeed m1 mStar ctr1 ctrStar sig1)
+    (honestPk : Nat → List Nat) (idxStar : Nat) (mStar pkRootStar : List Nat)
+    (ctrStar : Nat) (sigStar : List (List Nat))
+    (queriedSig : Option (List Nat × Nat × List (List Nat))) : Prop
+  | merkleCollision
+      (hpk_ne : pkRootStar ≠ honestPk idxStar)
+      (hwit : PositionalMerkleCollision H 0 hXmss)
+  | wotsQueriedBreak
+      (hpk_eq : pkRootStar = honestPk idxStar)
+      (m1 : List Nat) (ctr1 : Nat) (sig1 : List (List Nat))
+      (hquery : queriedSig = some (m1, ctr1, sig1))
+      (hne : mStar ≠ m1)
+      (hwit : WotsCBreakWitness ws bz S n pkSeed (honestPk idxStar) m1 mStar ctr1 ctrStar sig1 sigStar)
   | unqueriedKeyForgery
+      (hpk_eq : pkRootStar = honestPk idxStar)
+      (hunq : queriedSig = none)
       (hver : verifyWotsC ws bz S n pkSeed (honestPk idxStar) mStar ctrStar sigStar = true)
 
 /-- **Abstract Fixed-Index Merkle+`WOTS+C` Structural Dichotomy Theorem**:
 Parameterized by an *abstract* positional node hash `H`, a fixed leaf index `idxStar` with shared
 direction path `dirOf idxStar` of length `hXmss`, honest leaf key/path `(honestPk idxStar, honestPath idxStar)`,
-and forged leaf key/path `(pkRootStar, authPathStar)` both matching `xmssRoot` under `merklePosEval H`,
-any valid executable `verifyWotsC` signature on `mStar` under `pkRootStar` (for `n ≤ 32`) satisfies
-a three-way structural dichotomy:
-1. An explicit `PositionalMerkleCollision` for `H` (if `pkRootStar ≠ honestPk idxStar`), OR
-2. An explicit `WotsCBreakWitness` via `wotsc_forgery_implies_hash_break` whenever `queriedSig = some (m1, ctr1, sig1)`
-   records a valid signature on `m1 ≠ mStar` at leaf `idxStar`, OR
-3. An isolated valid `verifyWotsC` transcript against the unqueried honest leaf key `honestPk idxStar`
-   (when `queriedSig = none`; reducing an unqueried leaf forgery to a hash break is external to Lean 4).
+forged leaf key/path `(pkRootStar, authPathStar)` both matching `xmssRoot` under `merklePosEval H`,
+and leaf query record `queriedSig`, any valid executable `verifyWotsC` signature on `mStar` under
+`pkRootStar` (for `n ≤ 32`) satisfies a pairwise-disjoint three-way structural dichotomy retaining
+`pkRootStar` and `queriedSig`:
+1. `pkRootStar ≠ honestPk idxStar` and an explicit `PositionalMerkleCollision H 0 hXmss`, OR
+2. `pkRootStar = honestPk idxStar`, `queriedSig = some (m1, ctr1, sig1)`, `mStar ≠ m1`, and an
+   explicit `WotsCBreakWitness` bound to `(honestPk idxStar, m1, mStar, ctr1, ctrStar, sig1, sigStar)`, OR
+3. `pkRootStar = honestPk idxStar`, `queriedSig = none`, and a valid executable `verifyWotsC`
+   transcript against `honestPk idxStar` (reducing an unqueried leaf forgery to a hash break is external to Lean 4).
 *Scope note:* Concrete `XMSS_LEAF`/`XMSS_NODE` wire hashing is not instantiated here. -/
 theorem xmss_p2mr_forgery_implies_break
     (H : Nat → List Nat → List Nat → List Nat) (hXmss : Nat)
@@ -641,24 +682,47 @@ theorem xmss_p2mr_forgery_implies_break
     (hfor_wots : verifyWotsC ws bz S n pkSeed pkRootStar mStar ctrStar sigStar = true)
     (hqueried : ∀ m1 ctr1 sig1, queriedSig = some (m1, ctr1, sig1) →
       mStar ≠ m1 ∧ verifyWotsC ws bz S n pkSeed (honestPk idxStar) m1 ctr1 sig1 = true) :
-    XmssBreakWitness H hXmss ws bz S n pkSeed honestPk idxStar mStar ctrStar sigStar := by
+    XmssBreakWitness H hXmss ws bz S n pkSeed honestPk idxStar mStar pkRootStar ctrStar sigStar queriedSig := by
   by_cases hpk : pkRootStar = honestPk idxStar
-  · subst hpk
+  · have hfor_wots' : verifyWotsC ws bz S n pkSeed (honestPk idxStar) mStar ctrStar sigStar = true := by
+      rwa [hpk] at hfor_wots
     cases hq : queriedSig with
     | none =>
-        exact .unqueriedKeyForgery hfor_wots
+        exact .unqueriedKeyForgery hpk rfl hfor_wots'
     | some t =>
         rcases t with ⟨m1, ctr1, sig1⟩
         rcases hqueried m1 ctr1 sig1 hq with ⟨hne, hver1⟩
-        exact .wotsQueriedBreak m1 ctr1 sig1
+        exact .wotsQueriedBreak hpk m1 ctr1 sig1 rfl hne
           (wotsc_forgery_implies_hash_break ws bz S n pkSeed (honestPk idxStar)
-            m1 mStar ctr1 ctrStar sig1 sigStar hpos hB hn hne hver1 hfor_wots)
+            m1 mStar ctr1 ctrStar sig1 sigStar hpos hB hn hne hver1 hfor_wots')
   · have hcol := merkle_positional_diff_leaf_implies_collision H 0
       (dirOf idxStar) authPathStar (honestPath idxStar) pkRootStar (honestPk idxStar)
       (hdir_len.trans hpath_for.symm) (hdir_len.trans hpath_hon.symm) hpk
       (hfor_root.trans hhon_root.symm)
     rw [hdir_len] at hcol
-    exact .merkleCollision hcol
+    exact .merkleCollision hpk hcol
+
+/-- Branch-disjointness sanity corollary for `XmssBreakWitness`: whenever `pkRootStar = honestPk idxStar`
+    and `queriedSig = some (m1, ctr1, sig1)`, the witness cannot fall back to `merkleCollision` or
+    `unqueriedKeyForgery` and must supply a `WotsCBreakWitness` for that exact queried `(m1, ctr1, sig1)`. -/
+theorem xmss_break_queried_implies_wots_break
+    {H : Nat → List Nat → List Nat → List Nat} {hXmss : Nat}
+    {ws : List Nat} {bz S n : Nat} {pkSeed : List Nat}
+    {honestPk : Nat → List Nat} {idxStar : Nat} {mStar pkRootStar : List Nat}
+    {ctrStar : Nat} {sigStar : List (List Nat)}
+    {queriedSig : Option (List Nat × Nat × List (List Nat))}
+    {m1 : List Nat} {ctr1 : Nat} {sig1 : List (List Nat)}
+    (hpk : pkRootStar = honestPk idxStar)
+    (hquery : queriedSig = some (m1, ctr1, sig1))
+    (hw : XmssBreakWitness H hXmss ws bz S n pkSeed honestPk idxStar mStar pkRootStar ctrStar sigStar queriedSig) :
+    mStar ≠ m1 ∧ WotsCBreakWitness ws bz S n pkSeed (honestPk idxStar) m1 mStar ctr1 ctrStar sig1 sigStar := by
+  cases hw with
+  | merkleCollision hpk_ne _ => exact False.elim (hpk_ne hpk)
+  | unqueriedKeyForgery _ hunq _ => rw [hquery] at hunq; cases hunq
+  | wotsQueriedBreak _ m1' ctr1' sig1' hq hne hwit =>
+      rw [hquery] at hq
+      cases hq
+      exact ⟨hne, hwit⟩
 
 /-- A single abstract hypertree layer witness: signs `childRoot` under `wotsPk` via `verifyWotsC`,
     and authenticates `wotsPk` to `parentRoot` via a positional Merkle path under abstract `H`. -/
@@ -669,30 +733,106 @@ structure HypertreeLayerSig where
   authPath  : List (List Nat)
 
 /-- Explicit structural dichotomy extracted by induction over an abstract `d`-layer hypertree
-    sequence along fixed positional directions `honestDir`. Note that `honestBottomRoot`
-    (`honestRoot 0`) is an unconstrained abstract `List Nat` (no executable `FORS+C` verifier
-    is formalized in Lean 4). -/
+    sequence along fixed positional directions `honestDir`. Retains ALL supplied layer, root,
+    leaf-key, transcript, and query parameters (`d, layerH, honestRoot, forgedRoot, honestWotsPk,
+    forgedLayer, honestWotsSig`), with zero existential bottom root: `forsInstanceMatch` directly
+    equates the two supplied bottom roots `forgedRoot 0 = honestRoot 0` (and every layer root
+    `k ≤ d`), while the three layer alternatives isolate the unique highest divergent layer
+    `layer < d` (`forgedRoot layer ≠ honestRoot layer` and `∀ k, layer < k → k ≤ d →
+    forgedRoot k = honestRoot k`). Note that `honestRoot 0` and `forgedRoot 0` remain abstract
+    `List Nat` values (no executable `FORS+C` verifier is formalized in Lean 4). -/
 inductive HypertreeBreakWitness (H : Nat → List Nat → List Nat → List Nat)
-    (ws : List Nat) (bz S n : Nat) (pkSeed honestBottomRoot : List Nat) : Prop
-  | forsInstanceMatch (bottomRoot : List Nat) (heq : bottomRoot = honestBottomRoot)
-      -- Bottom-layer root equality `forgedRoot 0 = honestRoot 0` (abstract `List Nat`, not tied to executable FORS+C)
-  | layerMerkleCollision (layer height : Nat)
-      (hwit : PositionalMerkleCollision H 0 height)
-  | layerWotsBreak (layer : Nat) (m1 mStar : List Nat) (ctr1 ctrStar : Nat) (sig1 : List (List Nat))
-      (hwit : WotsCBreakWitness ws bz n pkSeed m1 mStar ctr1 ctrStar sig1)
-  | layerUnqueriedWots (layer : Nat) (pkRoot mStar : List Nat) (ctrStar : Nat) (sigStar : List (List Nat))
-      (hver : verifyWotsC ws bz S n pkSeed pkRoot mStar ctrStar sigStar = true)
+    (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat)
+    (d : Nat) (layerH : Nat → Nat)
+    (honestRoot forgedRoot honestWotsPk : Nat → List Nat)
+    (forgedLayer : Nat → HypertreeLayerSig)
+    (honestWotsSig : Nat → Option (Nat × List (List Nat))) : Prop
+  | forsInstanceMatch
+      (heq : forgedRoot 0 = honestRoot 0)
+      (hall : ∀ k, k ≤ d → forgedRoot k = honestRoot k)
+  | layerMerkleCollision (layer : Nat)
+      (hlayer : layer < d)
+      (hdiv : forgedRoot layer ≠ honestRoot layer)
+      (hparent : forgedRoot (layer + 1) = honestRoot (layer + 1))
+      (habove : ∀ k, layer < k → k ≤ d → forgedRoot k = honestRoot k)
+      (hpk_ne : (forgedLayer layer).wotsPk ≠ honestWotsPk layer)
+      (hwit : PositionalMerkleCollision H 0 (layerH layer))
+  | layerWotsBreak (layer : Nat)
+      (hlayer : layer < d)
+      (hdiv : forgedRoot layer ≠ honestRoot layer)
+      (hparent : forgedRoot (layer + 1) = honestRoot (layer + 1))
+      (habove : ∀ k, layer < k → k ≤ d → forgedRoot k = honestRoot k)
+      (hpk_eq : (forgedLayer layer).wotsPk = honestWotsPk layer)
+      (ctr1 : Nat) (sig1 : List (List Nat))
+      (hquery : honestWotsSig layer = some (ctr1, sig1))
+      (hwit : WotsCBreakWitness ws bz S n pkSeed (honestWotsPk layer)
+                (honestRoot layer) (forgedRoot layer) ctr1 (forgedLayer layer).wotsCtr
+                sig1 (forgedLayer layer).wotsSig)
+  | layerUnqueriedWots (layer : Nat)
+      (hlayer : layer < d)
+      (hdiv : forgedRoot layer ≠ honestRoot layer)
+      (hparent : forgedRoot (layer + 1) = honestRoot (layer + 1))
+      (habove : ∀ k, layer < k → k ≤ d → forgedRoot k = honestRoot k)
+      (hpk_eq : (forgedLayer layer).wotsPk = honestWotsPk layer)
+      (hunq : honestWotsSig layer = none)
+      (hver : verifyWotsC ws bz S n pkSeed (honestWotsPk layer)
+                (forgedRoot layer) (forgedLayer layer).wotsCtr (forgedLayer layer).wotsSig = true)
+
+private theorem hypertree_witness_lift_succ
+    {H : Nat → List Nat → List Nat → List Nat}
+    {ws : List Nat} {bz S n : Nat} {pkSeed : List Nat}
+    {d : Nat} {layerH : Nat → Nat}
+    {honestRoot forgedRoot honestWotsPk : Nat → List Nat}
+    {forgedLayer : Nat → HypertreeLayerSig}
+    {honestWotsSig : Nat → Option (Nat × List (List Nat))}
+    (htop : forgedRoot (d + 1) = honestRoot (d + 1))
+    (hw : HypertreeBreakWitness H ws bz S n pkSeed d layerH
+            honestRoot forgedRoot honestWotsPk forgedLayer honestWotsSig) :
+    HypertreeBreakWitness H ws bz S n pkSeed (d + 1) layerH
+      honestRoot forgedRoot honestWotsPk forgedLayer honestWotsSig := by
+  cases hw with
+  | forsInstanceMatch heq hall =>
+      refine .forsInstanceMatch heq ?_
+      intro k hk
+      by_cases hkd : k = d + 1
+      · subst hkd; exact htop
+      · exact hall k (by omega)
+  | layerMerkleCollision layer hlayer hdiv hparent habove hpk_ne hwit =>
+      refine .layerMerkleCollision layer (Nat.lt_succ_of_lt hlayer) hdiv hparent ?_ hpk_ne hwit
+      intro k hgt hk
+      by_cases hkd : k = d + 1
+      · subst hkd; exact htop
+      · exact habove k hgt (by omega)
+  | layerWotsBreak layer hlayer hdiv hparent habove hpk_eq ctr1 sig1 hquery hwit =>
+      refine .layerWotsBreak layer (Nat.lt_succ_of_lt hlayer) hdiv hparent ?_ hpk_eq ctr1 sig1 hquery hwit
+      intro k hgt hk
+      by_cases hkd : k = d + 1
+      · subst hkd; exact htop
+      · exact habove k hgt (by omega)
+  | layerUnqueriedWots layer hlayer hdiv hparent habove hpk_eq hunq hver =>
+      refine .layerUnqueriedWots layer (Nat.lt_succ_of_lt hlayer) hdiv hparent ?_ hpk_eq hunq hver
+      intro k hgt hk
+      by_cases hkd : k = d + 1
+      · subst hkd; exact htop
+      · exact habove k hgt (by omega)
 
 /-- **Abstract Fixed-Index `d`-Layer Hypertree Structural Dichotomy Theorem**:
 Parameterized by an *abstract* positional node hash `H` and externally supplied sequences of layer
 roots `honestRoot k`, `forgedRoot k` (`0 ≤ k ≤ d`, with `forgedRoot d = honestRoot d`), leaf keys,
-and authentication paths sharing fixed positional directions `honestDir k` (for `n ≤ 32`): induction
-on `d` yields a four-way structural dichotomy:
-1. Bottom-layer root equality `forgedRoot 0 = honestRoot 0` (`forsInstanceMatch`; note that
-   `honestRoot 0` is an abstract `List Nat` — executable `FORS+C` verification is external to Lean 4), OR
-2. At the highest divergent layer `k < d` (`forgedRoot k ≠ honestRoot k`, `forgedRoot (k + 1) = honestRoot (k + 1)`):
-   an explicit `PositionalMerkleCollision` for `H`, a queried-layer `WotsCBreakWitness`, or an
-   isolated valid `verifyWotsC` transcript under an unqueried `honestWotsPk k`. -/
+authentication paths sharing fixed positional directions `honestDir k`, and per-layer query records
+`honestWotsSig k` (for `n ≤ 32`): induction on `d` yields a pairwise-disjoint four-way structural
+dichotomy retaining ALL supplied functions and layer bounds:
+1. Exact bottom-layer (and all-layer) root equality `forgedRoot 0 = honestRoot 0` and
+   `∀ k ≤ d, forgedRoot k = honestRoot k` (`forsInstanceMatch`, equating the two supplied bottom
+   roots directly; note that executable `FORS+C` verification remains external to Lean 4), OR
+2. At the unique highest divergent layer `layer < d` (`forgedRoot layer ≠ honestRoot layer`,
+   `forgedRoot (layer + 1) = honestRoot (layer + 1)`, and `∀ k, layer < k → k ≤ d →
+   forgedRoot k = honestRoot k`):
+   - `(forgedLayer layer).wotsPk ≠ honestWotsPk layer` and `PositionalMerkleCollision H 0 (layerH layer)`, OR
+   - `(forgedLayer layer).wotsPk = honestWotsPk layer`, `honestWotsSig layer = some (ctr1, sig1)`, and
+     a `WotsCBreakWitness` bound to the exact layer key, honest/forged child roots, and signatures, OR
+   - `(forgedLayer layer).wotsPk = honestWotsPk layer`, `honestWotsSig layer = none`, and a valid
+     executable `verifyWotsC` transcript under `honestWotsPk layer` on `forgedRoot layer`. -/
 theorem hypertree_forgery_implies_break
     (H : Nat → List Nat → List Nat → List Nat)
     (ws : List Nat) (bz S n : Nat) (pkSeed : List Nat)
@@ -717,37 +857,94 @@ theorem hypertree_forgery_implies_break
         verifyWotsC ws bz S n pkSeed (forgedLayer k).wotsPk (forgedRoot k) (forgedLayer k).wotsCtr (forgedLayer k).wotsSig = true ∧
         (∀ ctr1 sig1, honestWotsSig k = some (ctr1, sig1) →
           verifyWotsC ws bz S n pkSeed (honestWotsPk k) (honestRoot k) ctr1 sig1 = true)) →
-      HypertreeBreakWitness H ws bz S n pkSeed (honestRoot 0)
+      HypertreeBreakWitness H ws bz S n pkSeed d layerH
+        honestRoot forgedRoot honestWotsPk forgedLayer honestWotsSig
   | 0, _, honestRoot, forgedRoot, _, _, _, _, _, htop, _ =>
-      .forsInstanceMatch (forgedRoot 0) htop
+      .forsInstanceMatch htop (fun k hk => by
+        have hk0 : k = 0 := by omega
+        subst hk0
+        exact htop)
   | d + 1, layerH, honestRoot, forgedRoot, honestWotsPk, honestDir, honestPath, forgedLayer, honestWotsSig, htop, hvalid => by
       by_cases hmid : forgedRoot d = honestRoot d
-      · exact hypertree_forgery_implies_break H ws bz S n pkSeed hpos hB hn d
-          layerH honestRoot forgedRoot honestWotsPk honestDir honestPath forgedLayer honestWotsSig
-          hmid (fun k hk => hvalid k (Nat.lt_succ_of_lt hk))
+      · exact hypertree_witness_lift_succ htop
+          (hypertree_forgery_implies_break H ws bz S n pkSeed hpos hB hn d
+            layerH honestRoot forgedRoot honestWotsPk honestDir honestPath forgedLayer honestWotsSig
+            hmid (fun k hk => hvalid k (Nat.lt_succ_of_lt hk)))
       · rcases hvalid d (Nat.lt_succ_self d) with
           ⟨hdir, hph, hpf, hmr_hon, hmr_for, hw_for, hw_hon⟩
         rw [htop] at hmr_for
+        have habove : ∀ k, d < k → k ≤ d + 1 → forgedRoot k = honestRoot k := by
+          intro k hgt hk
+          have hkd : k = d + 1 := by omega
+          subst hkd
+          exact htop
         by_cases hpk : (forgedLayer d).wotsPk = honestWotsPk d
-        · rw [hpk] at hw_for
+        · have hw_for' :
+              verifyWotsC ws bz S n pkSeed (honestWotsPk d) (forgedRoot d)
+                (forgedLayer d).wotsCtr (forgedLayer d).wotsSig = true := by
+            rwa [hpk] at hw_for
           cases hopt : honestWotsSig d with
           | none =>
-              exact .layerUnqueriedWots d (honestWotsPk d) (forgedRoot d)
-                (forgedLayer d).wotsCtr (forgedLayer d).wotsSig hw_for
+              exact .layerUnqueriedWots d (Nat.lt_succ_self d) hmid htop habove hpk hopt hw_for'
           | some p =>
               rcases p with ⟨ctr1, sig1⟩
               have hver1 := hw_hon ctr1 sig1 hopt
-              exact .layerWotsBreak d (honestRoot d) (forgedRoot d) ctr1 (forgedLayer d).wotsCtr sig1
+              exact .layerWotsBreak d (Nat.lt_succ_self d) hmid htop habove hpk ctr1 sig1 hopt
                 (wotsc_forgery_implies_hash_break ws bz S n pkSeed (honestWotsPk d)
                   (honestRoot d) (forgedRoot d) ctr1 (forgedLayer d).wotsCtr sig1 (forgedLayer d).wotsSig
-                  hpos hB hn hmid hver1 hw_for)
+                  hpos hB hn hmid hver1 hw_for')
         · have hcol := merkle_positional_diff_leaf_implies_collision H 0
             (honestDir d) (forgedLayer d).authPath (honestPath d)
             (forgedLayer d).wotsPk (honestWotsPk d)
             (hdir.trans hpf.symm) (hdir.trans hph.symm) hpk
             (hmr_for.trans hmr_hon.symm)
           rw [hdir] at hcol
-          exact .layerMerkleCollision d (layerH d) hcol
+          exact .layerMerkleCollision d (Nat.lt_succ_self d) hmid htop habove hpk hcol
+
+/-- Non-vacuity / retention sanity corollary for `HypertreeBreakWitness`: at `d = 0`, any witness
+    must directly equate the two supplied bottom roots `forgedRoot 0 = honestRoot 0`. -/
+theorem hypertree_break_zero_layers_implies_bottom_eq
+    {H : Nat → List Nat → List Nat → List Nat}
+    {ws : List Nat} {bz S n : Nat} {pkSeed : List Nat}
+    {layerH : Nat → Nat}
+    {honestRoot forgedRoot honestWotsPk : Nat → List Nat}
+    {forgedLayer : Nat → HypertreeLayerSig}
+    {honestWotsSig : Nat → Option (Nat × List (List Nat))}
+    (hw : HypertreeBreakWitness H ws bz S n pkSeed 0 layerH
+            honestRoot forgedRoot honestWotsPk forgedLayer honestWotsSig) :
+    forgedRoot 0 = honestRoot 0 := by
+  cases hw with
+  | forsInstanceMatch heq _ => exact heq
+  | layerMerkleCollision _ hlayer _ _ _ _ _ => omega
+  | layerWotsBreak _ hlayer _ _ _ _ _ _ _ _ => omega
+  | layerUnqueriedWots _ hlayer _ _ _ _ _ _ => omega
+
+/-- Branch-disjointness sanity corollary for `HypertreeBreakWitness`: whenever `forgedRoot 0 ≠ honestRoot 0`,
+    `forsInstanceMatch` is ruled out and the witness necessarily identifies the highest divergent layer
+    `layer < d` with `forgedRoot layer ≠ honestRoot layer` and `forgedRoot k = honestRoot k` for all
+    `layer < k ≤ d`. -/
+theorem hypertree_break_distinct_bottom_implies_highest_divergent_layer
+    {H : Nat → List Nat → List Nat → List Nat}
+    {ws : List Nat} {bz S n : Nat} {pkSeed : List Nat}
+    {d : Nat} {layerH : Nat → Nat}
+    {honestRoot forgedRoot honestWotsPk : Nat → List Nat}
+    {forgedLayer : Nat → HypertreeLayerSig}
+    {honestWotsSig : Nat → Option (Nat × List (List Nat))}
+    (hne : forgedRoot 0 ≠ honestRoot 0)
+    (hw : HypertreeBreakWitness H ws bz S n pkSeed d layerH
+            honestRoot forgedRoot honestWotsPk forgedLayer honestWotsSig) :
+    ∃ layer, layer < d ∧
+      forgedRoot layer ≠ honestRoot layer ∧
+      forgedRoot (layer + 1) = honestRoot (layer + 1) ∧
+      (∀ k, layer < k → k ≤ d → forgedRoot k = honestRoot k) := by
+  cases hw with
+  | forsInstanceMatch heq _ => exact False.elim (hne heq)
+  | layerMerkleCollision layer hlayer hdiv hparent habove _ _ =>
+      exact ⟨layer, hlayer, hdiv, hparent, habove⟩
+  | layerWotsBreak layer hlayer hdiv hparent habove _ _ _ _ _ =>
+      exact ⟨layer, hlayer, hdiv, hparent, habove⟩
+  | layerUnqueriedWots layer hlayer hdiv hparent habove _ _ _ =>
+      exact ⟨layer, hlayer, hdiv, hparent, habove⟩
 
 /-! ============================================================================
     LAYER B — Symbolic `RatQ` Advantage Composition & Work-Factor Arithmetic
